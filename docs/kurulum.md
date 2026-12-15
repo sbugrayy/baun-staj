@@ -103,8 +103,12 @@ Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'de
 ```bash
 docker compose logs -f api                # API günlükleri
 git pull && docker compose up -d --build  # güncelleme (göçler açılışta otomatik uygulanır)
+docker compose exec api node dist/scripts/seed.js   # yeni başlangıç verisini ekler; mevcut kayıtlara dokunmaz
 docker compose exec db pg_dump -U staj staj > yedek-$(date +%F).sql   # veritabanı yedeği
 ```
+
+Akademik takvim günde bir kez otomatik çekilir (`CALENDAR_SYNC_HOURS`, 0 kapatır). Sunucu takvim sayfasına
+erişemezse komisyon **Takvim** ekranından PDF yükleyebilir ya da tarihleri elle girebilir.
 
 Yüklenen belgeler `storage` adlı Docker biriminde, veritabanı `pgdata` biriminde durur; `docker compose down`
 bunları silmez (`down -v` siler).

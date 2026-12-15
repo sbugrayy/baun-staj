@@ -21,7 +21,7 @@ export async function metaRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
 
   app.get('/api/meta/calendar', async () =>
     sql`SELECT academic_year AS "academicYear", kind, title, start_date AS start, end_date AS "end", source
-        FROM academic_calendar_events ORDER BY start_date`,
+        FROM academic_calendar_events WHERE approved ORDER BY start_date`,
   );
 
   // Formda canlı iş günü önizlemesi

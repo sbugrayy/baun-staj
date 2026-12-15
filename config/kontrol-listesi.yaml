@@ -1,12 +1,12 @@
 # BAÜ Bilgisayar Mühendisliği — Staj başvurusu AI evrak kontrol listesi
-# Sürüm: taslak v0.2 (2026-12-15)
+# Sürüm: taslak v0.3 (2026-12-15)
 # Kapsam: başvuru aşaması (Google Form alanları, EK-1 / EK-1A, EK-2, EK-3, OBS transkripti). Defter ve sicil fişi kontrolleri kapsam dışı.
 # Kural: AI başvuruyu KABUL ETMEZ. "engelleyici" bulgu varsa gerekçesiyle geri çevirir;
 #        öğrenci gerekçe yazarak ısrar edebilir; son karar Bölüm Staj Komisyonu'nundur.
 #        "uyari" bulgular başvuruyu durdurmaz, komisyona not olarak gider.
 
 meta:
-  surum: 0.2-taslak
+  surum: 0.3-taslak
   tarih: '2026-12-15'
   dil: tr
   onem_dereceleri:
@@ -341,18 +341,20 @@ maddeler:
   - EK-1
   - EK-1A
   alan: Başvuru (gönderim) tarihi; Staj Başlama/Bitiş Tarihi
-  kural: Başvuru süresi sabit bir gün kuralına bağlanmaz. Sistem en güncel akademik takvimi https://oidb.balikesir.edu.tr/akademik-takvim adresinden çeker; başvurunun yapılabileceği aralığı ve stajın başlayabileceği en erken tarihi bu takvimdeki dönem, sınav, bütünleme ve yaz okulu tarihlerinden belirler. Başvuru tarihi bu aralığın dışındaysa geri çevrilir.
+  kural: 'Başvuru süresi sabit bir gün kuralına bağlanmaz. Sistem en güncel akademik takvimi (AT) çeker ve aşağıdaki ''takvim_kurallari'' ile pencereyi hesaplar. Kurallar, 2025-2026 takvimi ile bölümün 2026 yaz duyurusu (1 Haziran–15 Temmuz) eşleştirilerek çıkarıldı. Yaz stajı: başvuru, bahar yarıyıl sonu sınavlarının başladığı ayın 1''inde açılır ve bahar bütünleme sınavlarının bittiği günün ertesi kapanır. Staj en erken bütünleme bitişinden sonraki ilk Pazartesi başlar ve en geç bir sonraki güz yarıyılı başlamadan biter. Dönem içi staj: başvuru, stajın başlayacağı aydan önceki ayın 10''una kadar yapılır (bölüm kuralı); staj ara sınav, yarıyıl sonu ve bütünleme haftalarına denk gelemez.'
   yontem:
   - dis_veri
   - tarih_hesabi
-  nasil: 'Zamanlanmış iş (ör. günlük) akademik takvim sayfasını okur, en güncel eğitim-öğretim yılının PDF bağlantısını seçer, PDF''ten tarih aralıklarını çıkarır ve ''akademik_takvim'' tablosuna yazar; takvim değiştiğinde kayıt güncellenir ve yönetici panelinde gösterilir. Başvuru anında: staj türüne (yaz / dönem içi) göre takvimden türetilen başvuru penceresini ve staj başlangıcının o penceredeki uygunluğunu kontrol et. Takvim çekilemezse son başarılı sürüm kullanılır ve komisyona uyarı düşer.'
+  nasil: Zamanlanmış iş takvim sayfasını okur, en güncel eğitim-öğretim yılının PDF'ini seçer, Mühendislik Fakültesi'nin yer aldığı tablodan yarıyıl, ara sınav, yarıyıl sonu, bütünleme, tek ders ve yaz öğretimi tarihlerini çıkarır ve takvim_kurallari ile pencereleri hesaplayıp akademik takvim tablosuna yazar. Hesaplanan pencereler yönetici panelinde komisyonun onayına sunulur; komisyon tarihleri düzeltebilir. Başvuru anında başvuru tarihi ve staj tarihleri bu pencerelerle karşılaştırılır. Takvim çekilemezse son başarılı sürüm kullanılır ve komisyona uyarı düşer.
   hata_mesaji: Akademik takvime ({takvim_yili}) göre {staj_turu} staj başvuruları {pencere_baslangic}–{pencere_bitis} arasında yapılabiliyor ve stajınız en erken {en_erken_baslangic} tarihinde başlayabilir. Başvurunuz bu aralığın dışında kalıyor; lütfen tarihleri buna göre düzenleyin.
   onem: engelleyici
   dayanak:
-  - H (başvuru süresi akademik takvimden belirlenecek)
-  - AT
+  - H (başvuru süresi akademik takvimden belirlenecek; önceki yılın uygulaması bu yıla uygulanacak)
+  - AT 2025-2026 ve 2026-2027
+  - BS (yaz başvuruları 1 Haziran–15 Temmuz 2026; dönem içi her ayın 10'u)
+  - GF (sınav ve bütünleme dönemlerinde staj yapılamaz)
   oneri: false
-  not: Takvimden 'başvuru penceresi'ni türetme kuralı (ör. yaz stajı için bahar bütünleme bitişinden önceki X gün) uygulama tasarımında netleşecek; türetme parametreleri yönetici panelinden ayarlanabilir olmalı.
+  not: Bu başvuru sistemi 2026'da başladı; kural bu yüzden tek yılın eşleşmesine (2025-2026 takvimi ↔ 2026 yaz duyurusu) dayanıyor ve sonraki yıllarda komisyon onayıyla gözden geçirilmeli. Kapanış günü hafta sonuna denk gelirse ne yapılacağı komisyona bırakıldı.
 - id: T04
   baslik: Staj dönemi uygun (sınav/bütünleme/yaz okulu çakışması yok)
   evrak:
@@ -566,11 +568,62 @@ maddeler:
   - GF dosya alanları
   oneri: false
 celiskiler_ve_acik_sorular:
-- Akademik takvimden başvuru penceresi nasıl türetilecek? (Takvimde açık bir 'staj başvuru' satırı yoksa hangi tarih aralıkları esas alınacak; bölüm sayfasındaki '1 Haziran–15 Temmuz' ve 'her ayın 10'u' kuralları geçerli mi?)
 - Yönerge toplam staj süresini 40–60 iş günü diyor, bölüm 2 × 20. Formdaki '20 günden fazla olamaz' kuralı esas alındı.
 - Pazartesi dışı başlangıçta öğrencinin gerekçesi yeterli mi, yoksa doğrudan komisyona mı düşecek?
 - Transkriptin ne kadar güncel olması gerektiği (ör. son 30 gün) belirtilmemiş.
+- Takvim kuralları yalnızca 2025-2026 eşleşmesine dayanıyor (sistem 2026'da başladı, önceki yıl verisi yok).
 karar_gecmisi:
 - '2026-12-15: Resmi tatil günü iş gününden hiç sayılmaz; arife yarım gün kuralı yok (H).'
 - '2026-12-15: Başvuru süresi sabit kural değil, en güncel akademik takvimden belirlenir (H).'
 - '2026-12-15: EK-3 her başvuruda zorunlu; EK-2 yalnızca ücretli stajda; dönem içi stajda OBS transkripti zorunlu (GF).'
+- '2026-12-15: Başvuru penceresi önceki yılın takvimi ile bölüm uygulaması eşleştirilerek bulunan kuralla her yıl yeniden hesaplanır (H).'
+takvim_kurallari:
+  kaynak_tablo: AT PDF'inde 'Mühendislik Fakültesi'ni içeren tablo
+  yaz_stajı:
+    basvuru_acilis:
+      kural: bahar_yariyil_sonu_sinavlari.baslangic tarihinin ayının 1. günü
+      '2025_2026':
+        girdi: Yarıyıl sonu 17-30 Haziran 2026
+        sonuc: '2026-06-01'
+        bolum_duyurusu: 1 Haziran 2026
+        eslesme: true
+      '2026_2027':
+        girdi: Yarıyıl sonu 10-18 Haziran 2027
+        sonuc: '2027-06-01'
+    basvuru_kapanis:
+      kural: bahar_butunleme.bitis + 1 gün
+      '2025_2026':
+        girdi: Bütünleme 08-14 Temmuz 2026
+        sonuc: '2026-07-15'
+        bolum_duyurusu: 15 Temmuz 2026
+        eslesme: true
+      '2026_2027':
+        girdi: Bütünleme 28 Haziran-02 Temmuz 2027
+        sonuc: '2027-07-03'
+        not: Cumartesi; komisyon gerekirse ilk iş gününe kaydırır
+    en_erken_baslangic:
+      kural: bahar_butunleme.bitis sonrasındaki ilk Pazartesi
+      '2025_2026':
+        sonuc: '2026-07-20'
+      '2026_2027':
+        sonuc: '2027-07-05'
+    en_gec_bitis:
+      kural: sonraki güz yarıyılı başlangıcından önceki son iş günü
+      '2025_2026':
+        girdi: Güz 2026-2027 başlangıcı 14 Eylül 2026
+        sonuc: '2026-09-11'
+      '2026_2027':
+        sonuc: 2027-2028 takvimi yayımlanınca hesaplanır
+    yaz_ogretimi_haric:
+      kural: yaz öğretimine kayıtlı öğrenci için yaz_ogretimi + yaz_ogretimi_sinavlari aralığı staj yapılamaz
+      '2025_2026': 27 Temmuz-02 Eylül 2026
+      '2026_2027': 19 Temmuz-25 Ağustos 2027
+  donem_ici_staj:
+    basvuru_son_gun: stajın başlayacağı aydan önceki ayın 10. günü (bölüm kuralı, takvimden bağımsız)
+    yasak_araliklar_2026_2027:
+    - Ara sınav 31 Ekim-08 Kasım 2026
+    - Yarıyıl sonu 04-15 Ocak 2027
+    - Bütünleme 25-29 Ocak 2027
+    - Ara sınav 05-13 Nisan 2027
+    - Yarıyıl sonu 10-18 Haziran 2027
+    - Bütünleme 28 Haziran-02 Temmuz 2027

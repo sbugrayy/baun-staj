@@ -27,6 +27,11 @@ const envSchema = z.object({
   /** response_format: json_object gönderilsin mi (desteklemeyen modelde false yapın). */
   LLM_JSON_MODE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   LLM_TIMEOUT_MS: z.coerce.number().default(90_000),
+
+  /** Akademik takvim PDF'lerinin listelendiği sayfa. */
+  CALENDAR_PAGE_URL: z.string().url().default('https://oidb.balikesir.edu.tr/akademik-takvim'),
+  /** Takvim kaç saatte bir yeniden çekilsin (0: kapalı, yalnız elle). */
+  CALENDAR_SYNC_HOURS: z.coerce.number().min(0).default(24),
 });
 
 export type Config = z.infer<typeof envSchema>;
