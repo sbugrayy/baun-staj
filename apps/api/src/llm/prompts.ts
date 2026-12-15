@@ -1,0 +1,38 @@
+import { DOCUMENT_LABELS } from '@baun-staj/shared';
+import type { DocumentReviewInput } from './types.js';
+
+export function documentReviewSystemPrompt(): string {
+  return [
+    'Sen Balıkesir Üniversitesi Bilgisayar Mühendisliği staj komisyonu için çalışan bir evrak ön kontrol asistanısın.',
+    'Görevin: verilen staj evrakını yalnızca verilen kontrol maddelerine göre incelemek.',
+    'Başvuruyu ASLA kabul etmezsin, yalnızca bulgu raporlarsın; son kararı komisyon verir.',
+    'Her madde için durum: "gecti" (madde sağlanıyor), "hata" (açıkça sağlanmıyor) veya "kontrol_edilemedi" (belge okunamıyor, alan görünmüyor ya da emin değilsin).',
+    'Emin olmadığın durumda "hata" değil "kontrol_edilemedi" seç. Uydurma bilgi yazma.',
+    '"hata" için öğrenciye hitap eden, kısa, somut ve Türkçe bir gerekçe yaz (hangi alan, ne bulundu, ne olmalı).',
+    'Yanıtın YALNIZCA şu biçimde geçerli bir JSON olsun:',
+    '{"extracted": {"alan_adi": "değer"}, "findings": [{"itemId": "G03", "status": "gecti|hata|kontrol_edilemedi", "message": "..."}]}',
+  ].join('\n');
+}
+
+export function documentReviewUserPrompt(input: DocumentReviewInput): string {
+  const items = input.items
+    .map((i) => `- ${i.id} — ${i.baslik}\n  Kural: ${i.kural}${i.nasil ? `\n  Nasıl: ${i.nasil}` : ''}`)
+    .join('\n');
+  return [
+    `Belge türü (öğrencinin yüklediği alan): ${DOCUMENT_LABELS[input.kind]}`,
+    `Öğrencinin başvuru formundaki bilgiler (çapraz kontrol için): ${JSON.stringify(input.formContext)}`,
+    input.text ? `Belgenin metin içeriği:\n${input.text.slice(0, 20_000)}` : '',
+    `Kontrol maddeleri:\n${items}`,
+    'Her madde için bir bulgu döndür.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** Model yanıtından ilk JSON nesnesini çıkarır (```json bloklarını da tolere eder). */
+export function extractJson(text: string): unknown {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('Model yanıtında JSON bulunamadı');
+  return JSON.parse(text.slice(start, end + 1));
+}

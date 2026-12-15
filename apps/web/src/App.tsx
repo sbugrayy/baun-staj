@@ -1,0 +1,71 @@
+import { ROLE_LABELS } from '@baun-staj/shared';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { api } from './api';
+import { ApplicationDetail } from './pages/ApplicationDetail';
+import { ApplicationEdit } from './pages/ApplicationEdit';
+import { ApplicationList } from './pages/ApplicationList';
+import { Documents } from './pages/Documents';
+import { Login } from './pages/Login';
+import { Notifications } from './pages/Notifications';
+import { useSession } from './session';
+
+export function App() {
+  const { user, loading, logout } = useSession();
+  const navigate = useNavigate();
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    api
+      .get<{ readAt: string | null }[]>('/api/notifications')
+      .then((n) => setUnread(n.filter((x) => !x.readAt).length))
+      .catch(() => {});
+  }, [user]);
+
+  if (loading) return <div className="center muted">Yükleniyor…</div>;
+  if (!user) return <Login />;
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <Link to="/" className="brand">
+          <span className="brand-mark">BAÜ</span>
+          <span>
+            <strong>Staj Sistemi</strong>
+            <small>Bilgisayar Mühendisliği</small>
+          </span>
+        </Link>
+        <nav>
+          <NavLink to="/basvurular">{user.role === 'ogrenci' ? 'Başvurularım' : 'Başvurular'}</NavLink>
+          {user.role === 'ogrenci' && <NavLink to="/basvurular/yeni">Yeni başvuru</NavLink>}
+          <NavLink to="/evrak">Evrak</NavLink>
+          <NavLink to="/bildirimler">
+            Bildirimler{unread > 0 && <span className="badge">{unread}</span>}
+          </NavLink>
+        </nav>
+        <div className="who">
+          <span>
+            {user.fullName}
+            <small>{ROLE_LABELS[user.role]}</small>
+          </span>
+          <button className="ghost" onClick={() => logout().then(() => navigate('/'))}>
+            Çıkış
+          </button>
+        </div>
+      </header>
+      <main>
+        <Routes>
+          <Route path="/" element={<Navigate to="/basvurular" replace />} />
+          <Route path="/basvurular" element={<ApplicationList />} />
+          <Route path="/basvurular/yeni" element={<ApplicationEdit />} />
+          <Route path="/basvurular/:id" element={<ApplicationDetail />} />
+          <Route path="/basvurular/:id/duzenle" element={<ApplicationEdit />} />
+          <Route path="/evrak" element={<Documents />} />
+          <Route path="/bildirimler" element={<Notifications onRead={() => setUnread(0)} />} />
+          <Route path="*" element={<p>Sayfa bulunamadı.</p>} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
