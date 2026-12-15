@@ -43,6 +43,9 @@ cd baun-staj
 
 ## 4. `.env` dosyasını hazırla
 
+> `.env`'i Windows'ta düzenleyip sunucuya kopyaladıysanız satır sonlarını düzeltin: `sed -i 's/\r$//' .env`
+> (uygulama bunu kendisi de temizler, ama `curl` gibi komutlar bozulabilir).
+
 ```bash
 cp .env.example .env
 chmod 600 .env
