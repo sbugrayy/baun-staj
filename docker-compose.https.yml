@@ -1,0 +1,8 @@
+# Alan adı + otomatik HTTPS (Caddy / Let's Encrypt). 80 ve 443 boş olmalı.
+# Kullanım: SITE_ADDRESS=staj.ornekalan.com ve COOKIE_SECURE boş, sonra
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+services:
+  web:
+    ports: !override
+      - "80:80"
+      - "443:443"

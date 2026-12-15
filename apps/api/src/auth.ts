@@ -47,7 +47,7 @@ export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config):
       path: '/',
       httpOnly: true,
       sameSite: 'lax',
-      secure: cfg.NODE_ENV === 'production',
+      secure: cfg.COOKIE_SECURE === 'true',
       signed: true,
       maxAge: 60 * 60 * 12,
     });

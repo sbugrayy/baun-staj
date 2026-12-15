@@ -1,0 +1,110 @@
+# VPS'e kurulum (Docker Compose)
+
+Uygulama Docker Compose ile üç konteynerde çalışır: `db` (PostgreSQL 16 + pgvector), `api` (Node + poppler) ve `web`
+(Caddy: arayüzü sunar, `/api` isteklerini API'ye aktarır, alan adı varsa otomatik HTTPS sertifikası alır).
+
+Neden Docker: PDF'i görüntüye çeviren poppler, Caddy ve doğru Node sürümü imajın içinde gelir; sunucuya ayrıca bir şey
+kurmak gerekmez, güncelleme tek komuttur. Sunucuda kurulu PostgreSQL'e dokunulmaz; uygulama kendi veritabanı
+konteynerini kullanır (dışarıya port açmaz, çakışma olmaz). 8 GB RAM bu üç konteyner için fazlasıyla yeterli.
+
+Komutlar Ubuntu/Debian içindir.
+
+## 1. Docker'ı kur
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+exit                       # oturumu kapatıp SSH ile yeniden bağlanın
+docker compose version     # sürüm yazıyorsa tamam
+```
+
+## 2. Hangi portu kullanacaksınız?
+
+```bash
+sudo ss -tlnp | grep -E ':(80|443|8080) '
+```
+
+- **80 boşsa** varsayılan ayar (`HTTP_PORT=80`) kalır.
+- **80 başka bir uygulamadaysa** (ör. nginx ya da başka bir Docker projesi) uygulamayı boş bir porttan, örneğin
+  8080'den yayınlayın (4. adımda `HTTP_PORT=8080`). Diğer uygulamalara dokunulmaz.
+
+Güvenlik duvarında seçtiğiniz portu açın:
+
+```bash
+sudo ufw allow 8080/tcp     # ya da 80
+```
+
+## 3. Repoyu klonla
+
+```bash
+git clone https://github.com/sbugrayy/baun-staj.git
+cd baun-staj
+```
+
+## 4. `.env` dosyasını hazırla
+
+```bash
+cp .env.example .env
+chmod 600 .env
+sed -i "s|^NODE_ENV=.*|NODE_ENV=production|" .env
+sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 32)|" .env
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+```
+
+Sonra adrese göre **birini** seçin:
+
+- **Yalnızca IP ile** (http, sertifikasız). Oturum çerezinin HTTPS'siz çalışması için `COOKIE_SECURE=false` şart:
+  ```bash
+  sed -i "s|^COOKIE_SECURE=.*|COOKIE_SECURE=false|; s|^HTTP_PORT=.*|HTTP_PORT=8080|" .env
+  ```
+  Uygulama `http://SUNUCU_IP:8080` adresinden açılır.
+- **Alan adı varsa ve 80/443 boşsa:** DNS'te A kaydını VPS IP'sine yönlendirin,
+  `sed -i "s|^SITE_ADDRESS=.*|SITE_ADDRESS=staj.ornekalan.com|" .env` yazın ve 6. adımda komutlara
+  `-f docker-compose.yml -f docker-compose.https.yml` ekleyin. Caddy sertifikayı kendisi alır.
+
+## 5. Evren API anahtarı
+
+1. Evren panelinde **API Anahtarları** sayfasından anahtar oluşturun (`evren_llm_...`).
+2. Anahtarı sunucuda geçmişe yazılmadan bir değişkene alın ve kullanım şartlarını bir kez onaylayın.
+   Komutları **tek tek** çalıştırın: `read` satırı anahtarı bekler, birlikte yapıştırılırsa sonraki satırı anahtar sanar.
+   ```bash
+   read -rs EVREN_KEY        # anahtarı yapıştırıp Enter'a basın (ekranda görünmez)
+   curl -s https://evren-llmapi.ssyz.org.tr/v1/terms/status -H "Authorization: Bearer $EVREN_KEY"
+   # çıktıdaki current_version değerini aşağıya yazın (ör. 1)
+   curl -s -X POST https://evren-llmapi.ssyz.org.tr/v1/terms/accept \
+     -H "Authorization: Bearer $EVREN_KEY" -H "Content-Type: application/json" -d '{"version": 1}'
+   ```
+   Ya da Evren'in **Test Alanı**'ndaki anahtar kutusuyla tek tıkla onaylayın.
+3. Anahtarı `.env` dosyasına yazın ve AI'yi açın:
+   ```bash
+   sed -i "s|^LLM_API_KEY=.*|LLM_API_KEY=$EVREN_KEY|; s|^LLM_PROVIDER=.*|LLM_PROVIDER=openai|" .env
+   unset EVREN_KEY
+   ```
+
+Anahtarı sohbete, koda ya da GitHub'a yapıştırmayın; yalnızca bu `.env` dosyasında durur (git'e girmez).
+Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROVIDER=mock` ile çalışır, belge maddeleri
+"kontrol edilemedi" olarak komisyona düşer.
+
+## 6. Başlat
+
+```bash
+docker compose up -d --build              # ilk derleme birkaç dakika sürer
+docker compose ps                         # üç servis de "running" / "healthy" olmalı
+docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları ve örnek veri
+curl -s localhost:8080/api/health         # HTTP_PORT neyse; {"ok":true,"llm":"mock",...}
+```
+
+Tarayıcıdan alan adını ya da `http://SUNUCU_IP:8080` adresini açın ve bir test kullanıcısı seçerek girin.
+Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'deki `LLM_PROVIDER` satırını kontrol edip
+`docker compose up -d api` çalıştırın.
+
+## Günlük işler
+
+```bash
+docker compose logs -f api                # API günlükleri
+git pull && docker compose up -d --build  # güncelleme (göçler açılışta otomatik uygulanır)
+docker compose exec db pg_dump -U staj staj > yedek-$(date +%F).sql   # veritabanı yedeği
+```
+
+Yüklenen belgeler `storage` adlı Docker biriminde, veritabanı `pgdata` biriminde durur; `docker compose down`
+bunları silmez (`down -v` siler).
