@@ -31,8 +31,18 @@ const envSchema = z.object({
 
 export type Config = z.infer<typeof envSchema>;
 
+/** Windows'ta düzenlenen .env dosyalarındaki \r ve baş/son boşlukları temizler. */
+function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(env)) {
+    const t = v?.replace(/\r/g, '').trim();
+    out[k] = t === '' ? undefined : t;
+  }
+  return out;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const cfg = envSchema.parse(env);
+  const cfg = envSchema.parse(cleanEnv(env));
   if (cfg.COOKIE_SECURE === undefined) cfg.COOKIE_SECURE = cfg.NODE_ENV === 'production' ? 'true' : 'false';
   if (cfg.NODE_ENV === 'production' && cfg.SESSION_SECRET.startsWith('gelistirme')) {
     throw new Error('Üretimde SESSION_SECRET ayarlanmalı');
