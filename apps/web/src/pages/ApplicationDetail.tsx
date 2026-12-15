@@ -1,0 +1,274 @@
+import {
+  type ApplicationForm,
+  type ApplicationStatus,
+  type CheckReport,
+  DOCUMENT_LABELS,
+  type DocumentKind,
+  type Finding,
+  trDate,
+} from '@baun-staj/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api, errorText } from '../api';
+import { StatusPill } from '../components/StatusPill';
+import { useSession } from '../session';
+
+interface Detail {
+  id: string;
+  status: ApplicationStatus;
+  form: ApplicationForm;
+  insistReason: string | null;
+  student: { fullName: string; studentNo: string; email: string };
+  documents: { kind: DocumentKind; originalName: string; sizeBytes: number; uploadedAt: string }[];
+  lastCheck: CheckReport | null;
+  events: { type: string; note: string | null; createdAt: string; actorName: string | null }[];
+  editable: boolean;
+}
+
+const EVENT_LABELS: Record<string, string> = {
+  olusturuldu: 'Başvuru oluşturuldu',
+  guncellendi: 'Bilgiler güncellendi',
+  belge_yuklendi: 'Belge yüklendi',
+  on_kontrol_gecti: 'Ön kontrolden geçti, komisyona iletildi',
+  on_kontrol_geri_cevirdi: 'Ön kontrolde geri çevrildi',
+  israr_edildi: 'Öğrenci gerekçe yazarak komisyona gönderdi',
+  komisyon_onayla: 'Komisyon onayladı',
+  komisyon_reddet: 'Komisyon reddetti',
+  komisyon_duzeltme: 'Komisyon düzeltme istedi',
+};
+
+function requiredDocs(f: ApplicationForm): DocumentKind[] {
+  const docs: DocumentKind[] = [f.internshipType === 'yaz' ? 'ek1' : 'ek1a', 'ek3'];
+  if (f.isPaid && !f.isPublicInstitution) docs.push('ek2');
+  if (f.internshipType === 'donem_ici') docs.push('transkript');
+  return docs;
+}
+
+export function ApplicationDetail() {
+  const { id } = useParams();
+  const { user } = useSession();
+  const [a, setA] = useState<Detail | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+
+  const load = useCallback(() => api.get<Detail>(`/api/applications/${id}`).then(setA).catch((e) => setError(errorText(e))), [id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const act = async (label: string, fn: () => Promise<unknown>) => {
+    setError('');
+    setBusy(label);
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  if (!a) return error ? <p className="error">{error}</p> : <p className="muted">Yükleniyor…</p>;
+  const isOwner = user!.role === 'ogrenci';
+  const docs = requiredDocs(a.form);
+  const uploaded = new Map(a.documents.map((d) => [d.kind, d]));
+  const extra = a.documents.filter((d) => !docs.includes(d.kind));
+
+  return (
+    <section>
+      <div className="page-head">
+        <div>
+          <Link to="/basvurular" className="muted">
+            ← Başvurular
+          </Link>
+          <h1>
+            Staj-{a.form.internshipNo} · {a.form.companyName}
+          </h1>
+        </div>
+        <StatusPill status={a.status} />
+      </div>
+      {error && <p className="error">{error}</p>}
+
+      <div className="two-col">
+        <div className="card">
+          <h2>Başvuru bilgileri</h2>
+          <dl className="facts">
+            <dt>Öğrenci</dt>
+            <dd>
+              {a.student.fullName} ({a.student.studentNo})
+            </dd>
+            <dt>Staj türü</dt>
+            <dd>{a.form.internshipType === 'yaz' ? 'Yaz stajı' : 'Dönem içi staj'}</dd>
+            <dt>Tarihler</dt>
+            <dd>
+              {trDate(a.form.startDate)} – {trDate(a.form.endDate)} · {a.form.declaredDays} iş günü
+            </dd>
+            <dt>Cumartesi</dt>
+            <dd>{a.form.saturdayIncluded ? 'Dahil' : 'Dahil değil'}</dd>
+            <dt>Ücret</dt>
+            <dd>{a.form.isPaid ? 'Ücretli' : 'Ücretsiz'}</dd>
+            <dt>İletişim</dt>
+            <dd>
+              {a.form.phone} · {a.form.email}
+            </dd>
+          </dl>
+          {isOwner && a.editable && (
+            <Link to={`/basvurular/${a.id}/duzenle`} className="btn">
+              Bilgileri düzenle
+            </Link>
+          )}
+        </div>
+
+        <div className="card">
+          <h2>Belgeler</h2>
+          <ul className="docs">
+            {[...docs, ...extra.map((d) => d.kind)].map((kind) => {
+              const d = uploaded.get(kind);
+              return (
+                <li key={kind}>
+                  <div>
+                    <strong>{DOCUMENT_LABELS[kind]}</strong>
+                    {d ? (
+                      <a className="block" href={`/api/applications/${a.id}/documents/${kind}`} target="_blank" rel="noreferrer">
+                        {d.originalName} ({Math.ceil(d.sizeBytes / 1024)} KB)
+                      </a>
+                    ) : (
+                      <small className="block muted">{docs.includes(kind) ? 'Zorunlu, yüklenmedi' : ''}</small>
+                    )}
+                  </div>
+                  {isOwner && a.editable && (
+                    <label className="btn small">
+                      {d ? 'Değiştir' : 'Yükle'}
+                      <input
+                        type="file"
+                        hidden
+                        accept={kind === 'ek3' ? '.xlsx' : '.pdf,.png,.jpg,.jpeg'}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) act('upload', () => api.upload(`/api/applications/${a.id}/documents/${kind}`, f));
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {isOwner && a.editable && (
+            <button className="btn primary wide" disabled={!!busy} onClick={() => act('submit', () => api.post(`/api/applications/${a.id}/submit`))}>
+              {busy === 'submit' ? 'Evraklar kontrol ediliyor…' : 'Ön kontrole gönder'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {a.lastCheck && <CheckResult report={a.lastCheck} />}
+
+      {a.insistReason && (
+        <div className="card warn-card">
+          <h2>Öğrencinin gerekçesi</h2>
+          <p>{a.insistReason}</p>
+        </div>
+      )}
+
+      {isOwner && a.status === 'ai_geri_cevirdi' && (
+        <div className="card">
+          <h2>Bulgulara katılmıyor musunuz?</h2>
+          <p className="muted">
+            Ön kontrol başvuruyu kabul etmez, yalnızca olası hataları gösterir. Bulguların hatalı olduğunu düşünüyorsanız gerekçenizi yazıp
+            başvurunuzu yine de komisyona gönderebilirsiniz. Son kararı komisyon verir.
+          </p>
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="Gerekçeniz (en az 20 karakter)" />
+          <button className="btn" disabled={!!busy || reason.trim().length < 20} onClick={() => act('insist', () => api.post(`/api/applications/${a.id}/insist`, { reason }))}>
+            Gerekçeyle komisyona gönder
+          </button>
+        </div>
+      )}
+
+      {user!.role === 'komisyon' && a.status === 'komisyon_bekliyor' && (
+        <div className="card">
+          <h2>Komisyon kararı</h2>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Not (ret ve düzeltme için zorunlu)" />
+          <div className="actions">
+            <button className="btn primary" disabled={!!busy} onClick={() => act('d', () => api.post(`/api/applications/${a.id}/decision`, { decision: 'onayla', note: note || undefined }))}>
+              Onayla
+            </button>
+            <button className="btn" disabled={!!busy} onClick={() => act('d', () => api.post(`/api/applications/${a.id}/decision`, { decision: 'duzeltme', note }))}>
+              Düzeltme iste
+            </button>
+            <button className="btn danger" disabled={!!busy} onClick={() => act('d', () => api.post(`/api/applications/${a.id}/decision`, { decision: 'reddet', note }))}>
+              Reddet
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <h2>Geçmiş</h2>
+        <ol className="timeline">
+          {a.events.map((e, i) => (
+            <li key={i}>
+              <time>{new Date(e.createdAt).toLocaleString('tr-TR')}</time> {EVENT_LABELS[e.type] ?? e.type}
+              {e.actorName && <span className="muted"> · {e.actorName}</span>}
+              {e.note && e.type !== 'belge_yuklendi' && <div className="muted">“{e.note}”</div>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+const STATUS_TEXT: Record<Finding['status'], string> = {
+  hata: 'Hata',
+  gecti: 'Uygun',
+  kontrol_edilemedi: 'Kontrol edilemedi',
+  uygulanmaz: 'Uygulanmaz',
+};
+
+function CheckResult({ report }: { report: CheckReport }) {
+  const [showAll, setShowAll] = useState(false);
+  const problems = report.findings.filter((f) => f.status === 'hata');
+  const unchecked = report.findings.filter((f) => f.status === 'kontrol_edilemedi');
+  const list = showAll ? report.findings : problems;
+  return (
+    <div className={`card ${report.verdict === 'gecti' ? 'ok-card' : 'bad-card'}`}>
+      <h2>Ön kontrol sonucu</h2>
+      <p>
+        {report.verdict === 'gecti'
+          ? 'Engelleyici bir sorun bulunmadı; başvurunuz komisyon onayına iletildi.'
+          : 'Başvurunuz aşağıdaki nedenlerle geri çevrildi. Düzeltip yeniden gönderin ya da gerekçenizi yazın.'}
+        <small className="muted block">
+          {new Date(report.createdAt).toLocaleString('tr-TR')} · {problems.length} hata, {unchecked.length} kontrol edilemeyen madde
+        </small>
+      </p>
+      <ul className="findings">
+        {list.map((f) => (
+          <li key={f.itemId} className={`finding f-${f.status} sev-${f.severity}`}>
+            <span className="fid">{f.itemId}</span>
+            <div>
+              <strong>{f.title}</strong>
+              <span className="ftag">
+                {STATUS_TEXT[f.status]}
+                {f.status === 'hata' && f.severity === 'uyari' && ' (uyarı)'}
+              </span>
+              {f.message && <p>{f.message}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {!showAll && unchecked.length > 0 && (
+        <p className="muted">
+          {unchecked.length} madde otomatik kontrol edilemedi ({unchecked.map((f) => f.itemId).join(', ')}); bunları komisyon elle inceler.
+        </p>
+      )}
+      <button className="link" onClick={() => setShowAll(!showAll)}>
+        {showAll ? 'Yalnızca sorunları göster' : `Tüm ${report.findings.length} maddeyi göster`}
+      </button>
+    </div>
+  );
+}

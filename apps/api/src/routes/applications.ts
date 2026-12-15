@@ -1,0 +1,255 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import path from 'node:path';
+import {
+  type ApplicationForm,
+  applicationFormSchema,
+  type ApplicationStatus,
+  type CheckReport,
+  DOCUMENT_KINDS,
+  type DocumentKind,
+  STATUS_LABELS,
+  toIso,
+} from '@baun-staj/shared';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { requireUser, type SessionUser } from '../auth.js';
+import { runCheck } from '../checklist/engine.js';
+import type { CalendarEvent } from '../checklist/rules.js';
+import type { AppDeps } from '../app.js';
+import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
+import { HttpError, notFound } from '../lib/http.js';
+import { notify, notifyRole } from '../lib/notify.js';
+
+interface ApplicationRow {
+  id: string;
+  studentId: string;
+  status: ApplicationStatus;
+  form: ApplicationForm;
+  insistReason: string | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const EDITABLE: ApplicationStatus[] = ['taslak', 'ai_geri_cevirdi', 'duzeltme_istendi'];
+
+const createSchema = z.object({ form: applicationFormSchema, kvkkConsent: z.literal(true, { errorMap: () => ({ message: 'KVKK açık rızası gerekli' }) }) });
+const kindParam = z.object({ id: z.string().uuid(), kind: z.enum(DOCUMENT_KINDS) });
+const idParam = z.object({ id: z.string().uuid() });
+
+export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
+  const { sql, cfg } = deps;
+
+  async function load(id: string, user: SessionUser): Promise<ApplicationRow> {
+    const [row] = await sql<ApplicationRow[]>`
+      SELECT id, student_id AS "studentId", status, form, insist_reason AS "insistReason",
+             submitted_at AS "submittedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+      FROM applications WHERE id = ${id}`;
+    if (!row) throw notFound('Başvuru');
+    if (user.role === 'ogrenci' && row.studentId !== user.id) throw notFound('Başvuru');
+    return row;
+  }
+
+  async function event(applicationId: string, actorId: string, type: string, note?: string) {
+    await sql`INSERT INTO application_events (application_id, actor_id, type, note) VALUES (${applicationId}, ${actorId}, ${type}, ${note ?? null})`;
+  }
+
+  app.get('/api/applications', async (req) => {
+    const user = requireUser(req);
+    const { status } = z.object({ status: z.string().optional() }).parse(req.query);
+    if (user.role === 'ogrenci') {
+      return sql`
+        SELECT id, status, form, submitted_at AS "submittedAt", updated_at AS "updatedAt"
+        FROM applications WHERE student_id = ${user.id} ORDER BY created_at DESC`;
+    }
+    return sql`
+      SELECT a.id, a.status, a.form, a.submitted_at AS "submittedAt", a.updated_at AS "updatedAt",
+             a.insist_reason IS NOT NULL AS "insisted", u.full_name AS "studentName", u.student_no AS "studentNo",
+             (SELECT verdict FROM check_runs c WHERE c.application_id = a.id ORDER BY created_at DESC LIMIT 1) AS "lastVerdict"
+      FROM applications a JOIN users u ON u.id = a.student_id
+      WHERE a.status <> 'taslak' ${status ? sql`AND a.status = ${status}` : sql``}
+      ORDER BY a.submitted_at DESC NULLS LAST`;
+  });
+
+  app.post('/api/applications', async (req, reply) => {
+    const user = requireUser(req, 'ogrenci');
+    const { form } = createSchema.parse(req.body);
+    const [row] = await sql<{ id: string }[]>`
+      INSERT INTO applications (student_id, form, internship_type, start_date, end_date, kvkk_consent_at)
+      VALUES (${user.id}, ${sql.json(form)}, ${form.internshipType}, ${form.startDate}, ${form.endDate}, now())
+      RETURNING id`;
+    await event(row!.id, user.id, 'olusturuldu');
+    reply.code(201);
+    return { id: row!.id };
+  });
+
+  app.get('/api/applications/:id', async (req) => {
+    const user = requireUser(req);
+    const { id } = idParam.parse(req.params);
+    const row = await load(id, user);
+    const [student] = await sql`SELECT full_name AS "fullName", student_no AS "studentNo", email FROM users WHERE id = ${row.studentId}`;
+    const documents = await sql`
+      SELECT kind, original_name AS "originalName", mime_type AS "mimeType", size_bytes AS "sizeBytes", uploaded_at AS "uploadedAt"
+      FROM application_documents WHERE application_id = ${id} ORDER BY kind`;
+    const [lastCheck] = await sql<{ report: CheckReport }[]>`
+      SELECT report FROM check_runs WHERE application_id = ${id} ORDER BY created_at DESC LIMIT 1`;
+    const events = await sql`
+      SELECT e.type, e.note, e.created_at AS "createdAt", u.full_name AS "actorName"
+      FROM application_events e LEFT JOIN users u ON u.id = e.actor_id
+      WHERE e.application_id = ${id} ORDER BY e.created_at`;
+    return { ...row, student, documents, lastCheck: lastCheck?.report ?? null, events, editable: EDITABLE.includes(row.status) };
+  });
+
+  app.put('/api/applications/:id', async (req) => {
+    const user = requireUser(req, 'ogrenci');
+    const { id } = idParam.parse(req.params);
+    const row = await load(id, user);
+    if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Bu aşamada başvuru değiştirilemez');
+    const form = applicationFormSchema.parse((req.body as { form?: unknown })?.form);
+    await sql`
+      UPDATE applications SET form = ${sql.json(form)}, internship_type = ${form.internshipType},
+        start_date = ${form.startDate}, end_date = ${form.endDate}, updated_at = now()
+      WHERE id = ${id}`;
+    await event(id, user.id, 'guncellendi');
+    return { ok: true };
+  });
+
+  app.post('/api/applications/:id/documents/:kind', async (req, reply) => {
+    const user = requireUser(req, 'ogrenci');
+    const { id, kind } = kindParam.parse(req.params);
+    const row = await load(id, user);
+    if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Bu aşamada belge değiştirilemez');
+    const file = await req.file();
+    if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
+    const buf = await file.toBuffer();
+    const mime = sniffMime(buf);
+    if (!mime) throw new HttpError(415, 'Yalnızca PDF, PNG, JPEG veya XLSX yüklenebilir');
+    if (kind === 'ek3' && ALLOWED_MIME[mime] !== 'xlsx') throw new HttpError(415, 'EK-3 Excel (.xlsx) olmalı');
+    if (kind !== 'ek3' && ALLOWED_MIME[mime] === 'xlsx') throw new HttpError(415, 'Bu belge PDF ya da görüntü olmalı');
+
+    const dir = path.resolve(cfg.STORAGE_DIR, 'applications', id);
+    await mkdir(dir, { recursive: true });
+    const storagePath = path.join(dir, `${kind}-${randomUUID()}.${ALLOWED_MIME[mime]}`);
+    await writeFile(storagePath, buf);
+    const originalName = path.basename(file.filename || `${kind}.${ALLOWED_MIME[mime]}`).slice(0, 200);
+
+    const [old] = await sql<{ storagePath: string }[]>`
+      SELECT storage_path AS "storagePath" FROM application_documents WHERE application_id = ${id} AND kind = ${kind}`;
+    await sql`
+      INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path)
+      VALUES (${id}, ${kind}, ${originalName}, ${mime}, ${buf.length}, ${storagePath})
+      ON CONFLICT (application_id, kind) DO UPDATE SET original_name = EXCLUDED.original_name,
+        mime_type = EXCLUDED.mime_type, size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path,
+        uploaded_at = now()`;
+    if (old) await rm(old.storagePath, { force: true });
+    await event(id, user.id, 'belge_yuklendi', kind);
+    reply.code(201);
+    return { ok: true, kind, mimeType: mime, sizeBytes: buf.length };
+  });
+
+  app.get('/api/applications/:id/documents/:kind', async (req, reply) => {
+    const user = requireUser(req);
+    const { id, kind } = kindParam.parse(req.params);
+    await load(id, user);
+    const [doc] = await sql<{ storagePath: string; mimeType: string; originalName: string }[]>`
+      SELECT storage_path AS "storagePath", mime_type AS "mimeType", original_name AS "originalName"
+      FROM application_documents WHERE application_id = ${id} AND kind = ${kind}`;
+    if (!doc) throw notFound('Belge');
+    reply.header('content-type', doc.mimeType);
+    reply.header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(doc.originalName)}`);
+    return reply.send(createReadStream(doc.storagePath));
+  });
+
+  app.delete('/api/applications/:id/documents/:kind', async (req) => {
+    const user = requireUser(req, 'ogrenci');
+    const { id, kind } = kindParam.parse(req.params);
+    const row = await load(id, user);
+    if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Bu aşamada belge değiştirilemez');
+    const [doc] = await sql<{ storagePath: string }[]>`
+      DELETE FROM application_documents WHERE application_id = ${id} AND kind = ${kind} RETURNING storage_path AS "storagePath"`;
+    if (doc) await rm(doc.storagePath, { force: true });
+    return { ok: true };
+  });
+
+  // Gönder: AI ön kontrolü çalıştırır
+  app.post('/api/applications/:id/submit', async (req) => {
+    const user = requireUser(req, 'ogrenci');
+    const { id } = idParam.parse(req.params);
+    const row = await load(id, user);
+    if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Başvuru zaten gönderildi');
+
+    const documents = await sql<{ kind: DocumentKind; mimeType: string; path: string }[]>`
+      SELECT kind, mime_type AS "mimeType", storage_path AS path FROM application_documents WHERE application_id = ${id}`;
+    const holidays = await sql<{ date: string; name: string }[]>`SELECT date, name FROM holidays ORDER BY date`;
+    const calendar = await sql<CalendarEvent[]>`
+      SELECT academic_year AS "academicYear", kind, title, start_date AS start, end_date AS "end" FROM academic_calendar_events`;
+    const approved = await sql<{ no: string }[]>`
+      SELECT form->>'internshipNo' AS no FROM applications
+      WHERE student_id = ${user.id} AND status = 'komisyon_onayladi' AND id <> ${id}`;
+
+    const report = await runCheck({
+      checklist: deps.checklist,
+      provider: deps.llm,
+      ctx: {
+        form: applicationFormSchema.parse(row.form),
+        user: { fullName: user.fullName, studentNo: user.studentNo, department: user.department },
+        documents: [...documents],
+        holidays: [...holidays],
+        calendar: [...calendar],
+        approvedInternshipNos: approved.map((a) => a.no),
+        today: toIso(deps.now()),
+      },
+      log: (msg, err) => req.log.warn({ err }, msg),
+    });
+
+    const status: ApplicationStatus = report.verdict === 'gecti' ? 'komisyon_bekliyor' : 'ai_geri_cevirdi';
+    await sql.begin(async (tx) => {
+      await tx`INSERT INTO check_runs (application_id, verdict, report, model) VALUES (${id}, ${report.verdict}, ${tx.json(report as never)}, ${report.model ?? null})`;
+      await tx`
+        UPDATE applications SET status = ${status}, insist_reason = NULL, updated_at = now(),
+          submitted_at = CASE WHEN ${status} = 'komisyon_bekliyor' THEN now() ELSE submitted_at END
+        WHERE id = ${id}`;
+    });
+    await event(id, user.id, report.verdict === 'gecti' ? 'on_kontrol_gecti' : 'on_kontrol_geri_cevirdi');
+    if (status === 'komisyon_bekliyor') {
+      await notifyRole(sql, 'komisyon', 'Yeni staj başvurusu', `${user.fullName} başvurusu ön kontrolden geçti.`, `/basvurular/${id}`);
+    }
+    return { status, report };
+  });
+
+  // Israr: AI geri çevirmesine rağmen gerekçeyle komisyona gönder
+  app.post('/api/applications/:id/insist', async (req) => {
+    const user = requireUser(req, 'ogrenci');
+    const { id } = idParam.parse(req.params);
+    const { reason } = z.object({ reason: z.string().trim().min(20, 'Gerekçe en az 20 karakter olmalı').max(2000) }).parse(req.body);
+    const row = await load(id, user);
+    if (row.status !== 'ai_geri_cevirdi') throw new HttpError(409, 'Yalnızca ön kontrolde geri çevrilen başvuru için ısrar edilebilir');
+    await sql`
+      UPDATE applications SET status = 'komisyon_bekliyor', insist_reason = ${reason}, submitted_at = now(), updated_at = now()
+      WHERE id = ${id}`;
+    await event(id, user.id, 'israr_edildi', reason);
+    await notifyRole(sql, 'komisyon', 'Israr edilen başvuru', `${user.fullName} ön kontrol bulgularına rağmen başvurusunu gönderdi.`, `/basvurular/${id}`);
+    return { status: 'komisyon_bekliyor' };
+  });
+
+  // Komisyon kararı
+  app.post('/api/applications/:id/decision', async (req) => {
+    const user = requireUser(req, 'komisyon');
+    const { id } = idParam.parse(req.params);
+    const body = z
+      .object({ decision: z.enum(['onayla', 'reddet', 'duzeltme']), note: z.string().trim().max(2000).optional() })
+      .refine((b) => b.decision === 'onayla' || (b.note && b.note.length >= 5), { message: 'Ret ve düzeltme için açıklama yazın' })
+      .parse(req.body);
+    const row = await load(id, user);
+    if (row.status !== 'komisyon_bekliyor') throw new HttpError(409, 'Başvuru komisyon onayı beklemiyor');
+    const status: ApplicationStatus =
+      body.decision === 'onayla' ? 'komisyon_onayladi' : body.decision === 'reddet' ? 'komisyon_reddetti' : 'duzeltme_istendi';
+    await sql`UPDATE applications SET status = ${status}, updated_at = now() WHERE id = ${id}`;
+    await event(id, user.id, `komisyon_${body.decision}`, body.note);
+    await notify(sql, row.studentId, `Başvurunuz: ${STATUS_LABELS[status]}`, body.note ?? 'Başvurunuz komisyon tarafından onaylandı.', `/basvurular/${id}`);
+    return { status };
+  });
+
+}

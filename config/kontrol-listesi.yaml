@@ -1,0 +1,576 @@
+# BAÜ Bilgisayar Mühendisliği — Staj başvurusu AI evrak kontrol listesi
+# Sürüm: taslak v0.2 (2026-12-15)
+# Kapsam: başvuru aşaması (Google Form alanları, EK-1 / EK-1A, EK-2, EK-3, OBS transkripti). Defter ve sicil fişi kontrolleri kapsam dışı.
+# Kural: AI başvuruyu KABUL ETMEZ. "engelleyici" bulgu varsa gerekçesiyle geri çevirir;
+#        öğrenci gerekçe yazarak ısrar edebilir; son karar Bölüm Staj Komisyonu'nundur.
+#        "uyari" bulgular başvuruyu durdurmaz, komisyona not olarak gider.
+
+meta:
+  surum: 0.2-taslak
+  tarih: '2026-12-15'
+  dil: tr
+  onem_dereceleri:
+    engelleyici: AI başvuruyu gerekçesiyle geri çevirir. Öğrenci düzeltir ya da gerekçe yazıp ısrar eder; ısrar halinde komisyona işaretli gider.
+    uyari: Başvuru ilerler; bulgu öğrenciye gösterilir ve komisyon ekranında not olarak durur.
+  kontrol_yontemleri:
+    ocr: Taranmış/PDF formdan alan metni çıkarma (OCR veya PDF metin katmanı).
+    llm_gorsel: Çok kipli LLM ile sayfa görüntüsü üzerinde görsel kontrol (imza, kaşe, işaret kutusu, düzen).
+    regex: Biçim doğrulama (düzenli ifade).
+    algoritma: Sağlama algoritması (TCKN, VKN, IBAN mod-97).
+    tarih_hesabi: Takvim + resmi tatil tablosu ile iş günü hesabı (resmi tatil günleri hiç sayılmaz).
+    capraz_alan: Aynı bilginin farklı alan/evraklarda eşitliği.
+    dis_veri: 'Sistemdeki başka veri: akademik takvim (oidb.balikesir.edu.tr/akademik-takvim''den çekilir), ders programı, öğrenci kaydı, geçmiş stajlar.'
+    excel_yapi: xlsx dosyasının sütun/başlık yapısını okuma.
+  kaynaklar:
+    Y: BAÜ Mühendislik-Mimarlık Fakültesi Staj Yönergesi (baunwebapi.../1737451478850.pdf)
+    EK: Staj İşlemleri sunumu / Staj El Kitabı, Bilgisayar Müh. 2025 (baunwebapi.../1777569601865.pdf), S = slayt no
+    F1: EK-1 Zorunlu Staj Kabul Formu (Yaz), KDYS.FR.0296, ilk yayın 19.03.2025, rev. 00
+    F1A: EK-1A Zorunlu Staj Kabul Formu (Dönem İçi), KDYS.FR.0297, ilk yayın 19.03.2025, rev. 00
+    F2: EK-2 Staj Ücretlerine İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu, KDYS.FR.0298, ilk yayın 19.03.2025, rev. 00
+    F3: EK-3 MF Staj ve Staj Ücretlerine İşsizlik Fonu Katkı Listesi (xlsx, A–U sütunları)
+    ZB: 'Staj Zorunluluk Belgesi (Bilgisayar Müh.: Staj-I 20, Staj-II 20 gün)'
+    BS: ceng.balikesir.edu.tr/staj sayfası (başvuru pencereleri, duyurular)
+    GF: Bölümün Google Form başvuru formu 'BAUN CENG Staj Başvurusu' (Buğra'nın ekran görüntüsü, 2026-12-15)
+    AT: 'ÖİDB Akademik Takvim sayfası: https://oidb.balikesir.edu.tr/akademik-takvim (en güncel yılın PDF''i)'
+    H: Hocanın talimatı (Buğra aracılığıyla, 2026-12-15)
+maddeler:
+- id: G01
+  baslik: Zorunlu evrak seti tam
+  evrak:
+  - EK-1 veya EK-1A
+  - EK-2
+  - EK-3
+  - OBS transkripti
+  alan: Başvuru formundaki dosya yükleme alanları; EK-1 'Ücret Alıyor mu? (E/H)' alanı; staj türü (yaz / dönem içi)
+  kural: EK-1 (yaz) veya EK-1A (dönem içi) ve EK-3 her başvuruda zorunlu. EK-2 yalnızca ücretli stajda zorunlu ('Ücret Alıyor mu' = E). Dönem içi stajda ayrıca e-imzalı veya ıslak imzalı OBS transkripti zorunlu. Kamu kurumunda staj yapılıyorsa EK-2 gerekmez.
+  yontem:
+  - llm_gorsel
+  - ocr
+  - capraz_alan
+  nasil: Her dosyanın türünü başlıktaki Doküman No'dan / içeriğinden sınıflandır (yanlış alana yüklenen dosyayı da yakala). EK-1'deki ücret işaretini oku; E ise EK-2 varlığını ara. Form EK-1A ise transkript varlığını ara.
+  hata_mesaji: Başvurunuzda {eksik_evrak} bulunamadı. {gerekce} Lütfen eksik belgeyi yükleyip tekrar gönderin.
+  onem: engelleyici
+  dayanak:
+  - GF (EK-1/EK-1A ve EK-3 zorunlu; EK-2 'Stajda ücret alınacaksa'; transkript 'Dönem içerisinde staj yapacaklar için')
+  - F1 Not (**)
+  - F2 Not (kamu kurumu muafiyeti)
+  oneri: false
+- id: G02
+  baslik: Doğru form türü (yaz / dönem içi)
+  evrak:
+  - EK-1 veya EK-1A
+  alan: Doküman No; Staj Başlama/Bitiş Tarihi
+  kural: Staj tarihleri yaz tatiline denk geliyorsa EK-1 (KDYS.FR.0296), güz/bahar yarıyılı içindeyse EK-1A (KDYS.FR.0297) kullanılır.
+  yontem:
+  - ocr
+  - dis_veri
+  - tarih_hesabi
+  nasil: Başlangıç–bitiş aralığını akademik takvimdeki yarıyıl aralıklarıyla kesiştir. Aralık yarıyıl içindeyse form KDYS.FR.0297 olmalı.
+  hata_mesaji: Staj tarihleriniz ({baslangic}–{bitis}) {donem} dönemine denk geliyor; bu durumda {dogru_form} formu kullanılmalıdır. Yüklediğiniz form {yuklenen_form}.
+  onem: engelleyici
+  dayanak:
+  - F1 ve F1A başlıkları
+  - EK S7 ('Dönem için staj yapacak öğrenciler ... ilgili dosyayı indirmelidir')
+  oneri: false
+- id: G03
+  baslik: Şablon güncel sürüm
+  evrak:
+  - EK-1
+  - EK-1A
+  - EK-2
+  alan: 'Başlık bloğu: Doküman No, İlk Yayın Tarihi, Revizyon No'
+  kural: 'Form güncel KDYS şablonu olmalı: EK-1 = KDYS.FR.0296, EK-1A = KDYS.FR.0297, EK-2 = KDYS.FR.0298; İlk Yayın Tarihi 19.03.2025; Revizyon No 00. Eski (KDYS kodsuz) formlar kabul edilmez.'
+  yontem:
+  - ocr
+  - regex
+  nasil: Başlık bloğundan üç değeri çıkar, sistemde tutulan güncel şablon tablosuyla karşılaştır (tablo yönetici panelinden güncellenebilir olmalı).
+  hata_mesaji: 'Yüklediğiniz {evrak} eski bir şablona ait görünüyor (Doküman No: {bulunan}, Revizyon: {rev}). Lütfen formu bölüm staj sayfasından yeniden indirip doldurun.'
+  onem: engelleyici
+  dayanak:
+  - F1/F1A/F2 başlık blokları
+  - 'Hocanın örneği: şablonun güncel olması'
+  oneri: false
+- id: G04
+  baslik: Sayfa düzeni bozulmamış, bilgisayarda doldurulmuş, okunaklı
+  evrak:
+  - EK-1
+  - EK-1A
+  - EK-2
+  alan: Tüm sayfa
+  kural: Form tek sayfa (Sayfa 1/1) olmalı; tablo yapısı, alan sırası ve sabit metinler şablonla aynı kalmalı; alanlar bilgisayarda doldurulmalı; tarama okunaklı olmalı; 'Bölüm Staj Komisyon Yetkilisi Onayı' alanı boş bırakılmalı.
+  yontem:
+  - llm_gorsel
+  - ocr
+  nasil: Sayfa sayısını kontrol et. Boş şablonun sabit metinleriyle OCR metnini hizala (eksik/fazla satır, kaymış tablo). LLM'e şablon görüntüsü + yüklenen görüntü verip düzen farkı ve el yazısı alan sor. OCR güven skoru eşik altındaysa okunaksız say.
+  hata_mesaji: '{evrak} formunun düzeni şablondan farklı görünüyor ({fark}). Formu şablonun yapısını değiştirmeden, bilgisayar ortamında doldurup tek sayfa ve okunaklı olarak yeniden yükleyin.'
+  onem: engelleyici
+  dayanak:
+  - F1 Not 3 ve F2 ('Bilgisayar ortamında doldurulacaktır')
+  - 'Hocanın örneği: sayfa düzeninin bozulmaması'
+  oneri: false
+  not: Komisyon alanının boş olması ve okunaklılık eşiği ÖNERİ niteliğindedir.
+- id: O01
+  baslik: T.C. Kimlik No geçerli
+  evrak:
+  - EK-1
+  - EK-2
+  - EK-3
+  alan: T.C. Kimlik No / Uyruğu
+  kural: T.C. vatandaşı için 11 haneli, ilk hanesi 0 olmayan ve TCKN sağlama algoritmasını geçen numara. Yabancı uyruklu ise uyruk ve yabancı kimlik no (99 ile başlayan 11 hane) yazılmalı.
+  yontem:
+  - ocr
+  - regex
+  - algoritma
+  nasil: 10. hane = ((tek hanelerin toplamı*7) - çift hanelerin toplamı) mod 10; 11. hane = ilk 10 hanenin toplamı mod 10.
+  hata_mesaji: T.C. Kimlik Numaranız ({deger}) geçerli görünmüyor. Lütfen numarayı kontrol edip formu düzeltin.
+  onem: engelleyici
+  dayanak:
+  - F1 'T.C. Kimlik No/Uyruğu'
+  - F3 'T.C. Kimlik No - Yabancı Uyruk ve Kimlik No'
+  - 'Hocanın örneği: TC'
+  oneri: false
+- id: O02
+  baslik: Doğum tarihi biçimi ve makullüğü
+  evrak:
+  - EK-1
+  - EK-2
+  - EK-3
+  alan: Doğum Tarihi (Gün-Ay-Yıl)
+  kural: 'GG-AA-YYYY (veya GG.AA.YYYY) biçiminde geçerli bir tarih olmalı. ÖNERİ: başvuru tarihinde yaş 17–60 aralığında olmalı.'
+  yontem:
+  - ocr
+  - regex
+  - tarih_hesabi
+  nasil: Tarihi ayrıştır, takvimde var olduğunu doğrula, yaşı hesapla.
+  hata_mesaji: Doğum tarihiniz ({deger}) Gün-Ay-Yıl biçiminde ve geçerli bir tarih olarak yazılmalıdır.
+  onem: engelleyici
+  dayanak:
+  - F1/F2 'Doğum Tarihi (Gün-Ay-Yıl)'
+  - F3 'Doğum Tarihi (gün-ay-yıl)'
+  oneri: false
+  not: Yaş aralığı ÖNERİ; aralık dışıysa yalnızca uyarı.
+- id: O03
+  baslik: Öğrenci kimliği sistem kaydıyla eşleşiyor
+  evrak:
+  - EK-1
+  - EK-2
+  - EK-3
+  alan: Adı Soyadı, Öğrenci Numarası, Bölüm
+  kural: Formdaki ad soyad ve öğrenci numarası, giriş yapılan okul hesabındaki öğrenciyle aynı olmalı; bölüm 'Bilgisayar Mühendisliği' olmalı.
+  yontem:
+  - ocr
+  - dis_veri
+  - capraz_alan
+  nasil: Oturumdaki öğrenci kaydıyla karşılaştır. Ad soyadda Türkçe karakter ve büyük/küçük harf farklarını normalize et (İ/i, Ş/s vb.).
+  hata_mesaji: Formdaki öğrenci bilgileri ({form_deger}) hesabınızdaki bilgilerle ({sistem_deger}) eşleşmiyor. Lütfen kendi bilgilerinizle doldurulmuş formu yükleyin.
+  onem: engelleyici
+  dayanak: []
+  oneri: true
+- id: O04
+  baslik: Öğrenci iletişim bilgileri geçerli
+  evrak:
+  - EK-1
+  - EK-2
+  - EK-3
+  alan: E-Posta Adresi / Telefon No; EK-3 'e-posta adresi', 'Öğrenci Cep Tel No'
+  kural: Geçerli bir e-posta ve Türkiye cep telefonu (05XX XXX XX XX) bulunmalı. Onaylı EK-1 ve SGK işe giriş bildirgesi bu e-postaya gönderileceği için boş olamaz.
+  yontem:
+  - ocr
+  - regex
+  nasil: E-posta için RFC uyumlu regex; telefon için boşluk/tire temizleyip ^0?5\d{9}$ kontrolü.
+  hata_mesaji: İletişim bilgilerinizden {alan} eksik ya da hatalı ({deger}). Onaylı formunuz ve SGK bildirgeniz bu adrese gönderileceği için lütfen düzeltin.
+  onem: engelleyici
+  dayanak:
+  - EK S8 (onaylı EK-1 e-posta ile gönderilir)
+  - F3 '*e-posta adresi (öğrenciye işe giriş bildirgesi göndermek için)'
+  - 'Hocanın örneği: telefon'
+  oneri: false
+- id: O05
+  baslik: Önceki stajlar ve staj türü tutarlı
+  evrak:
+  - EK-1
+  - EK-1A
+  alan: Daha Önce Kabul Edilen Staj Gün Sayıları ve Türleri; Yapacağı Staj Türü ve Gün Sayısı
+  kural: 'Bilgisayar Mühendisliği''nde 2 staj vardır: Staj-I (20 iş günü) ve Staj-II (20 iş günü), toplam 40. Başvurulan tür daha önce kabul edilmiş olmamalı; beyan edilen önceki stajlar sistemdeki kayıtla aynı olmalı.'
+  yontem:
+  - ocr
+  - dis_veri
+  - capraz_alan
+  nasil: Öğrencinin sistemdeki kabul edilmiş stajlarını çek; formdaki beyanla karşılaştır. Staj-I kabul edilmemişken Staj-II başvurusu ya da tekrar Staj-I başvurusu varsa işaretle.
+  hata_mesaji: 'Formda daha önce kabul edilen stajlarınız ''{beyan}'' olarak yazılmış, ancak kayıtlarımızda ''{kayit}'' görünüyor. Başvurduğunuz staj türü: {tur}. Lütfen bu alanı düzeltin.'
+  onem: uyari
+  dayanak:
+  - ZB (Staj-I 20, Staj-II 20)
+  - EK S4, S15 (2 staj, toplam 40 iş günü)
+  oneri: false
+- id: I01
+  baslik: İşyeri bilgileri eksiksiz
+  evrak:
+  - EK-1
+  - EK-1A
+  alan: 'Staj Yapılan Yerin: Adı, Faaliyet Alanı, Telefon No, E-Posta Adresi, Çalışan Sayısı (Faks opsiyonel)'
+  kural: Faks dışındaki tüm işyeri alanları dolu ve biçimce geçerli olmalı (telefon, e-posta, çalışan sayısı > 0).
+  yontem:
+  - ocr
+  - regex
+  nasil: Her alanın boş olmadığını ve biçimini kontrol et.
+  hata_mesaji: Staj yapılacak yerin {eksik_alanlar} bilgisi eksik veya hatalı. Lütfen işyerine tamamlatıp formu yeniden yükleyin.
+  onem: engelleyici
+  dayanak:
+  - F1/F1A 'STAJ YAPILAN YERİN' bölümü
+  - 'Hocanın örneği: telefon'
+  oneri: false
+- id: I02
+  baslik: İşyerinde sorumlu mühendis var
+  evrak:
+  - EK-1
+  - EK-1A
+  alan: Mühendis Sayısı (Alan belirtilmesi)
+  kural: Mühendis sayısı en az 1 olmalı ve alanı belirtilmeli. İşyerinde Bilgisayar/Yazılım Mühendisi ya da ilgili alanda çalışan bir sorumlu mühendis bulunmalı.
+  yontem:
+  - ocr
+  - llm_gorsel
+  nasil: Sayıyı ve alan metnini çıkar. Sayı 0/boşsa engelle. Alan metni bilişimle ilgisizse (LLM sınıflandırması) uyarı üret.
+  hata_mesaji: Formda işyerindeki mühendis sayısı veya alanı belirtilmemiş / 0 görünüyor. Bilgisayar Mühendisliği stajı yalnızca sorumlu bir mühendisin bulunduğu işyerlerinde yapılabilir.
+  onem: engelleyici
+  dayanak:
+  - F1/F1A 'Mühendis Sayısı (Alan belirtilmesi)'
+  - EK S4, S6 ('Sorumlu mühendisin olmadığı bir yerde staj yapamazsınız')
+  oneri: false
+- id: I03
+  baslik: Faaliyet alanı Bilgisayar Mühendisliğine uygun
+  evrak:
+  - EK-1
+  - EK-1A
+  alan: Faaliyet Alanı
+  kural: İşyerinde yazılım veya donanım alanında Bilgisayar Mühendisliği faaliyeti yürütülmeli. Nihai uygunluk kararı komisyonundur.
+  yontem:
+  - ocr
+  - llm_gorsel
+  nasil: Faaliyet alanı ve işyeri adını LLM ile 'uygun / belirsiz / uygun değil' olarak sınıflandır; gerekçeyi komisyon ekranına yaz.
+  hata_mesaji: İşyerinin faaliyet alanı ({deger}) yazılım/donanım alanında Bilgisayar Mühendisliği faaliyeti içermiyor gibi görünüyor. Komisyon değerlendirecektir; gerekirse yaptığınız işi açıklayan bir not ekleyin.
+  onem: uyari
+  dayanak:
+  - EK S4, S6 ('İşyerinizin staj yapmaya uygun olup olmadığına karar verme yetkisi staj komisyonuna aittir')
+  oneri: false
+- id: I04
+  baslik: Yurt dışı staj işaretlemesi tutarlı
+  evrak:
+  - EK-1
+  - EK-1A
+  - EK-3
+  alan: Yurtdışı Stajı mı? (E/H)
+  kural: E/H alanlarından biri işaretli olmalı. E ise SGK girişi yapılmaz (öğrenci kendi imkânıyla), bölüm onayı yeterlidir; EK-2/EK-3 SGK süreci gerekmez. İşyeri adresi/telefonu yurt dışını gösteriyorsa E işaretli olmalı.
+  yontem:
+  - llm_gorsel
+  - ocr
+  - capraz_alan
+  nasil: İşaret kutusunu görsel olarak oku. Telefon ülke kodu (+90 dışı) veya adres ülkesi ile işaret uyuşmuyorsa uyarı ver.
+  hata_mesaji: Yurt dışı staj alanı {durum}. İşyeri bilgileri {ipucu} gösteriyor; lütfen E/H işaretini kontrol edin. Yurt dışı stajlarda SGK girişi yapılmaz.
+  onem: uyari
+  dayanak:
+  - F1/F1A 'Yurtdışı Stajımı? (E İse Öğrenci Kendi İmkanlarıyla SGK Yaptırır)'
+  - Y Md.5/b
+  - EK S16
+  oneri: false
+  not: Hiç işaretlenmemişse engelleyici sayılabilir.
+- id: I05
+  baslik: Cumartesi çalışma bilgisi işaretli ve tutarlı
+  evrak:
+  - EK-1
+  - EK-1A
+  - EK-3
+  alan: EK-1 'Cumartesi günü Çalışılıyor mu? (E/H)'; EK-3 'Cumartesi Günü Dahil - Değil'; EK-1A gün işaretleri
+  kural: E/H işaretlenmeli. Cumartesi yalnız işletme Cumartesi çalışıyorsa iş günü sayılır. EK-1 ile EK-3 aynı bilgiyi vermeli; EK-1A'da Cumartesi işaretliyse EK-1'deki alan E olmalı.
+  yontem:
+  - llm_gorsel
+  - excel_yapi
+  - capraz_alan
+  nasil: EK-1 işaretini ve EK-3 H sütununu oku, karşılaştır. Sonucu T02 gün hesabına girdi olarak ver.
+  hata_mesaji: 'Cumartesi çalışma bilgisi formlar arasında farklı (EK-1: {ek1}, EK-3: {ek3}) ya da hiç işaretlenmemiş. Staj gün sayınız bu bilgiye göre hesaplandığı için lütfen düzeltin.'
+  onem: engelleyici
+  dayanak:
+  - Y Md.5/a
+  - EK S15
+  - F3 sütun H
+  oneri: false
+- id: T01
+  baslik: Staj Pazartesi başlıyor
+  evrak:
+  - EK-1
+  - EK-1A
+  alan: Staj Başlama Tarihi
+  kural: Staj, olağanüstü bir durum yoksa Pazartesi başlamalıdır. Pazartesi resmi tatilse ilk iş günü kabul edilir.
+  yontem:
+  - ocr
+  - tarih_hesabi
+  nasil: Başlangıç tarihinin haftanın gününü hesapla. Pazartesi değilse ve o haftanın Pazartesi'si tatil değilse geri çevir; öğrenci olağanüstü durumu gerekçe olarak yazabilir.
+  hata_mesaji: Staj başlangıç tarihiniz {tarih} bir {gun}. Stajlar olağanüstü bir durum yoksa Pazartesi başlamalıdır. Tarihi değiştirin ya da olağanüstü durumu açıklayın.
+  onem: engelleyici
+  dayanak:
+  - EK S7, S16 ('Stajlar olağanüstü bir durum yoksa Pazartesi başlamak zorundadır')
+  oneri: false
+- id: T02
+  baslik: Staj gün sayısı tarihlerle tutarlı, en fazla 20 gün
+  evrak:
+  - Başvuru formu
+  - EK-1
+  - EK-1A
+  - EK-2
+  - EK-3
+  alan: 'Başvuru formu ve EK-1/EK-1A: Staj Başlama/Bitiş Tarihi, Staj Gün Sayısı; EK-3 ''Staj Gün Sayısı'''
+  kural: Bitiş > başlangıç. Aralıktaki iş günü = Pzt–Cuma (+ işletme çalışıyorsa Cumartesi; EK-1A'da yalnız işaretli günler) − Pazar − resmi tatiller. Resmi tatil günü hiç sayılmaz (ör. 15 Temmuz); arife için yarım gün kuralı yoktur. Hesaplanan gün beyan edilen günden az olamaz. Bir staj 20 günden fazla olamaz; Staj-I ve Staj-II 20'şer gündür. Hiçbir staj 10 günden az olamaz.
+  yontem:
+  - ocr
+  - tarih_hesabi
+  - capraz_alan
+  nasil: Akademik takvim ve resmi tatil tablosuyla gün say. Hesaplanan < beyan ise engelleyici; beyan > 20 ise engelleyici; hesaplanan − beyan > 1 ise uyarı (öğrenci beyandan fazla staj yapamaz, bitiş tarihi kısaltılmalı).
+  hata_mesaji: '{baslangic}–{bitis} arasında {hesaplanan} iş günü var (sayılmayan resmi tatiller: {tatiller}). Formda {beyan} gün yazıyor. Staj süresi eksik olamaz ve 20 günü geçemez; bitiş tarihini {onerilen_bitis} olarak güncelleyin.'
+  onem: engelleyici
+  dayanak:
+  - GF ('Resmi tatilleri mutlaka dikkate alınız. Ayrıca bir stajınız 20 günden fazla olamaz')
+  - H (resmi tatil günü sayılmaz, ör. 15 Temmuz)
+  - Y Md.5/a, Md.6 (10 günden az olamaz)
+  - EK S15, S16
+  - F1 Not 2
+  - ZB
+  oneri: false
+- id: T03
+  baslik: Başvuru zamanı akademik takvime uygun
+  evrak:
+  - EK-1
+  - EK-1A
+  alan: Başvuru (gönderim) tarihi; Staj Başlama/Bitiş Tarihi
+  kural: Başvuru süresi sabit bir gün kuralına bağlanmaz. Sistem en güncel akademik takvimi https://oidb.balikesir.edu.tr/akademik-takvim adresinden çeker; başvurunun yapılabileceği aralığı ve stajın başlayabileceği en erken tarihi bu takvimdeki dönem, sınav, bütünleme ve yaz okulu tarihlerinden belirler. Başvuru tarihi bu aralığın dışındaysa geri çevrilir.
+  yontem:
+  - dis_veri
+  - tarih_hesabi
+  nasil: 'Zamanlanmış iş (ör. günlük) akademik takvim sayfasını okur, en güncel eğitim-öğretim yılının PDF bağlantısını seçer, PDF''ten tarih aralıklarını çıkarır ve ''akademik_takvim'' tablosuna yazar; takvim değiştiğinde kayıt güncellenir ve yönetici panelinde gösterilir. Başvuru anında: staj türüne (yaz / dönem içi) göre takvimden türetilen başvuru penceresini ve staj başlangıcının o penceredeki uygunluğunu kontrol et. Takvim çekilemezse son başarılı sürüm kullanılır ve komisyona uyarı düşer.'
+  hata_mesaji: Akademik takvime ({takvim_yili}) göre {staj_turu} staj başvuruları {pencere_baslangic}–{pencere_bitis} arasında yapılabiliyor ve stajınız en erken {en_erken_baslangic} tarihinde başlayabilir. Başvurunuz bu aralığın dışında kalıyor; lütfen tarihleri buna göre düzenleyin.
+  onem: engelleyici
+  dayanak:
+  - H (başvuru süresi akademik takvimden belirlenecek)
+  - AT
+  oneri: false
+  not: Takvimden 'başvuru penceresi'ni türetme kuralı (ör. yaz stajı için bahar bütünleme bitişinden önceki X gün) uygulama tasarımında netleşecek; türetme parametreleri yönetici panelinden ayarlanabilir olmalı.
+- id: T04
+  baslik: Staj dönemi uygun (sınav/bütünleme/yaz okulu çakışması yok)
+  evrak:
+  - EK-1
+  - EK-1A
+  alan: Staj Başlama/Bitiş Tarihi
+  kural: Staj sınav dönemlerinde (ara sınav, final, bütünleme, tek ders) yapılamaz; alınmamış dersi olan öğrenci bütünleme dahil sınav dönemlerinde staj yapamaz. Yaz okuluna katılan öğrenci yaz okulu süresince staj yapamaz. En erken, eğitime başlanan yılın bahar yarıyılı sınavları bitince staj yapılabilir.
+  yontem:
+  - dis_veri
+  - tarih_hesabi
+  nasil: Staj aralığını AT'den çekilen sınav ve bütünleme aralıkları ile öğrencinin yaz okulu kaydıyla kesiştir; öğrencinin kayıt yılından en erken başlangıcı hesapla.
+  hata_mesaji: Staj tarihleriniz {cakisan_donem} ile çakışıyor ({cakisma_araligi}). Bu dönemde staj yapılamaz; lütfen tarihleri değiştirin.
+  onem: engelleyici
+  dayanak:
+  - GF ('Hala almadığınız dersler varsa sınav dönemlerinde staj yapamazsınız. Bütünleme dahil')
+  - Y Md.4, Md.6
+  - EK S15
+  - AT
+  oneri: false
+- id: T05
+  baslik: Dönem içi stajda gün seçimi ve ders çakışması
+  evrak:
+  - EK-1A
+  - OBS transkripti
+  alan: '''Dönem içinde yapılacak staj günlerini işaretleyiniz'' kutuları (Pzt–Cmt)'
+  kural: Haftada en az 3 gün işaretlenmeli (Cumartesi dahil olabilir). İşaretli günlerde öğrencinin devam zorunluluğu olan dersi olmamalı.
+  yontem:
+  - llm_gorsel
+  - dis_veri
+  nasil: Kutuları görsel olarak oku; sayıyı say. Transkriptte ve o dönemin ders programında devam zorunluluğu olan ders olup olmadığına bak; varsa işaretli günlerle kesiştir. Mezun durumunda olan veya yalnız stajı kalmış öğrenciler için ders kontrolü transkriptle doğrulanır.
+  hata_mesaji: 'Dönem içi stajda haftada en az 3 gün seçilmelidir (seçilen: {secilen}). {ders_cakismasi}'
+  onem: engelleyici
+  dayanak:
+  - F1A (madde 6-c, 'haftalık üç günden az olmamak şartıyla')
+  - GF (transkript 'devam zorunluluğu olmadığını göstermek için gereklidir')
+  - EK S15
+  oneri: false
+- id: S01
+  baslik: 'Öğrenci onayı: ad, soyad, tarih, imza'
+  evrak:
+  - EK-1
+  - EK-1A
+  - EK-2
+  alan: '''ÖĞRENCİNİN ONAYI'' bölümü; EK-2 ''Stajyer Öğrenci Adı Soyadı İmza'''
+  kural: Ad, soyad, tarih ve imza bulunmalı. Onay tarihi, başvurunun yüklendiği tarihten ve staj başlangıcından sonra olamaz.
+  yontem:
+  - llm_gorsel
+  - ocr
+  - tarih_hesabi
+  nasil: İmza alanında el yazısı/e-imza varlığını LLM ile tespit et (boş, yalnızca yazılı isim veya kopyala-yapıştır görsel şüphesi). Tarihi oku ve karşılaştır.
+  hata_mesaji: Formun 'Öğrencinin Onayı' bölümünde {eksik} eksik. Lütfen formu imzalayıp tarih atarak yeniden yükleyin.
+  onem: engelleyici
+  dayanak:
+  - F1/F1A öğrenci onay bölümü
+  - EK S15 ('öğrenci ve işletmelerin imzalarının olması zorunludur')
+  - 'Hocanın örneği: imza, tarih'
+  oneri: false
+- id: S02
+  baslik: İşveren/yetkili bilgileri, imza ve kaşe
+  evrak:
+  - EK-1
+  - EK-1A
+  - EK-2
+  alan: '''İŞVEREN VEYA YETKİLİNİN'' bölümü: Adı Soyadı, Görev Unvanı, E-Posta, Telefon, İmza/Kaşe; EK-2 ''Kaşe İmza Tarih'''
+  kural: Yetkilinin adı soyadı, unvanı, e-postası ve telefonu dolu; imza ve kaşe birlikte bulunmalı. Kaşedeki firma adı formdaki işyeri adıyla uyumlu olmalı.
+  yontem:
+  - llm_gorsel
+  - ocr
+  - capraz_alan
+  nasil: LLM ile imza ve kaşe/mühür varlığını ayrı ayrı tespit et; kaşe metnini OCR ile oku, işyeri adıyla bulanık eşleştir (ör. token benzerliği ≥ 0,6).
+  hata_mesaji: İşveren onay bölümünde {eksik} bulunamadı. Form, işyeri yetkilisi tarafından kaşelenip imzalanmalıdır.
+  onem: engelleyici
+  dayanak:
+  - F1/F1A işveren bölümü
+  - F2 'Kaşe İmza Tarih'
+  - EK S7 ('Kaşe ile İmza attırmalıdır')
+  - 'Hocanın örneği: imza, kaşe'
+  oneri: false
+  not: Kaşe adı – işyeri adı eşleşmesi ÖNERİ; uyuşmazlık yalnızca uyarı.
+- id: U01
+  baslik: EK-2 ücret ve banka bilgileri geçerli
+  evrak:
+  - EK-2
+  alan: İki onay kutusu (öğrenci ücret talebi / işletme hak talebi), Vergi No, Vergi Dairesi, Çalışan Personel Sayısı, Tel/Fax, Adres, Banka/Şube, IBAN, Stajyere Ödenecek Ücret, Staj Başlama-Bitiş, Toplam Gün
+  kural: 'Tüm alanlar dolu; iki onay kutusu işaretli; Vergi No 10 hane ve VKN sağlamasını geçer; IBAN ''TR'' + 24 hane ve mod-97 geçer; ücret rakamla TL olarak yazılı. ÖNERİ: ücret, net asgari ücretin %30''undan az olmamalı (3308 s.K. Geçici Md.12).'
+  yontem:
+  - ocr
+  - llm_gorsel
+  - regex
+  - algoritma
+  nasil: Alanları çıkar; VKN ve IBAN sağlamalarını çalıştır; ücreti güncel asgari ücret tablosuyla karşılaştır (tablo yapılandırılabilir).
+  hata_mesaji: EK-2 formunda {alan} hatalı veya eksik ({deger}). Ücretli staj desteği için bu bilgilerin eksiksiz ve doğru olması gerekir.
+  onem: engelleyici
+  dayanak:
+  - F2 tüm alanlar
+  - F2 kanun metni (%30 alt sınır)
+  oneri: false
+  not: Asgari ücret alt sınırı kontrolü ÖNERİ; yalnızca uyarı üretir.
+- id: U02
+  baslik: EK-3 Excel yapısı bozulmamış ve dolu
+  evrak:
+  - EK-3
+  alan: A–U sütunları (Sıra No, Adı Soyadı, TC, Bölümü, Öğrenci No, Cep Tel, Doğum Tarihi, Cumartesi Dahil-Değil, Başlangıç, Bitiş, Gün Sayısı, e-posta, Stajın Adı, İşletme Adı, Adres, Personel Sayısı, İlgili Kişi Tel, Vergi No, Vergi Dairesi, Banka, IBAN)
+  kural: Dosya .xlsx olmalı; başlık satırları ve sütun sırası şablonla aynı olmalı; öğrenci satırında zorunlu sütunlar dolu olmalı (ücretli stajda işletme bilgileri dahil).
+  yontem:
+  - excel_yapi
+  - regex
+  nasil: Satır 1–2 başlık metinlerini şablonla karşılaştır; 3. satırdan itibaren öğrenci satırını oku; tarih hücrelerinin gerçek tarih tipinde olduğunu kontrol et.
+  hata_mesaji: EK-3 Excel dosyasının yapısı şablondan farklı ya da eksik ({fark}). Lütfen bölüm sayfasındaki güncel EK-3 dosyasını sütunları değiştirmeden doldurun.
+  onem: engelleyici
+  dayanak:
+  - F3 şablonu (A1:U53)
+  - 'Hocanın örneği: sayfa düzeni'
+  oneri: false
+- id: X01
+  baslik: Evraklar arası çapraz tutarlılık (EK-1 ↔ EK-2 ↔ EK-3 ↔ transkript)
+  evrak:
+  - EK-1 veya EK-1A
+  - EK-2
+  - EK-3
+  - OBS transkripti
+  alan: Ad Soyad, TC, Doğum Tarihi, Öğrenci No, İşletme Adı, Çalışan Sayısı, Vergi No, IBAN, Staj Başlama/Bitiş, Gün Sayısı, Telefon/E-posta
+  kural: Aynı bilgi tüm yüklenen evraklarda aynı olmalı (başvuru formuyla karşılaştırma F01 ve F02'de).
+  yontem:
+  - capraz_alan
+  - ocr
+  - excel_yapi
+  nasil: Her evraktan normalize edilmiş alan sözlüğü çıkar; anahtar bazında eşitlik kontrolü yap; farkları tablo halinde göster.
+  hata_mesaji: '{alan} bilgisi evraklarınız arasında farklı: {farklar}. Lütfen tüm formlarda aynı bilgiyi kullanın.'
+  onem: engelleyici
+  dayanak:
+  - F1, F2, F3 ortak alanlar
+  oneri: false
+- id: G05
+  baslik: Dönem içi stajda OBS transkripti geçerli
+  evrak:
+  - OBS transkripti
+  alan: Transkript belgesi (e-imza doğrulama kodu / karekod veya ıslak imza ve mühür), öğrenci adı ve numarası, belge tarihi, ders listesi
+  kural: Dönem içi stajda OBS'den alınmış transkript yüklenmeli. Belge e-imzalı (doğrulama kodu veya karekod görünür) ya da ıslak imzalı olmalı, başvuran öğrenciye ait olmalı ve devam zorunluluğu olan ders bulunmadığını göstermeli.
+  yontem:
+  - ocr
+  - llm_gorsel
+  - capraz_alan
+  nasil: Belgenin OBS transkripti olduğunu sınıflandır. E-imza doğrulama kodu/karekod ya da ıslak imza varlığını LLM ile tespit et. Ad, öğrenci no ve TC'yi form ve EK-1A ile karşılaştır. Devam zorunluluğu olan (alınmamış veya FF dışı tekrar) ders var mı bak; sonucu T05'e girdi olarak ver.
+  hata_mesaji: Yüklediğiniz transkript {sorun}. Dönem içi staj için OBS'den alınmış, e-imzalı veya ıslak imzalı ve size ait güncel transkript gereklidir.
+  onem: engelleyici
+  dayanak:
+  - GF ('OBS'den alınan E-imzalı veya ıslak imzalı transkript')
+  - EK S15
+  oneri: false
+  not: Belgenin güncelliği (ör. son 30 gün içinde alınmış olması) ÖNERİ; yalnızca uyarı.
+- id: F01
+  baslik: Başvuru formu kimlik/iletişim alanları evraklarla aynı
+  evrak:
+  - Başvuru formu
+  - EK-1 veya EK-1A
+  - EK-2
+  - EK-3
+  alan: 'Form: Ad Soyad, Doğum Tarihi, T.C. Kimlik No / Yabancı Uyruk ve Kimlik No, Öğrenci No, Öğrenci Cep Telefonu, Öğrenci E-posta'
+  kural: Başvuru formuna yazılan kimlik ve iletişim bilgileri, yüklenen EK-1/EK-1A, EK-3 (ve varsa EK-2) üzerindeki bilgilerle birebir aynı olmalı.
+  yontem:
+  - capraz_alan
+  - ocr
+  - excel_yapi
+  nasil: Form alanlarını referans kabul et; her evraktan çıkarılan değerleri normalize ederek (boşluk, büyük/küçük harf, Türkçe karakter, tarih biçimi, telefon biçimi) karşılaştır. Farkları alan alan listele.
+  hata_mesaji: Başvuru formuna yazdığınız {alan} ({form_deger}), {evrak} üzerindeki bilgiyle ({evrak_deger}) aynı değil. Lütfen formu veya evrakı düzeltin.
+  onem: engelleyici
+  dayanak:
+  - GF form alanları
+  - F1/F1A, F2, F3 ortak alanlar
+  oneri: false
+- id: F02
+  baslik: Başvuru formu tarih, gün sayısı ve Cumartesi bilgisi evraklarla aynı
+  evrak:
+  - Başvuru formu
+  - EK-1 veya EK-1A
+  - EK-2
+  - EK-3
+  alan: 'Form: Cumartesi Günü Dahil mi?, Staj Başlangıç Tarihi, Staj Bitiş Tarihi, Staj Gün Sayısı'
+  kural: Formdaki başlangıç, bitiş, gün sayısı ve Cumartesi cevabı EK-1/EK-1A, EK-3 ve (varsa) EK-2 ile aynı olmalı. Formdaki gün sayısı T02'de hesaplanan iş günü sayısıyla tutarlı olmalı.
+  yontem:
+  - capraz_alan
+  - ocr
+  - excel_yapi
+  - tarih_hesabi
+  nasil: Form değerlerini EK-1 tarih alanları, EK-1 Cumartesi E/H işareti, EK-3 I–K ve H sütunları, EK-2 'Staj Başlama Bitiş Tarihi' ve 'Toplam Staj Gün Sayısı' ile karşılaştır. Ardından form değerleriyle T02 hesabını çalıştır.
+  hata_mesaji: Başvuru formundaki {alan} ({form_deger}) ile {evrak} üzerindeki değer ({evrak_deger}) farklı. Staj tarihleriniz ve gün sayınız tüm belgelerde aynı olmalıdır.
+  onem: engelleyici
+  dayanak:
+  - GF form alanları
+  - F1/F1A, F2, F3 tarih ve gün alanları
+  oneri: false
+- id: F03
+  baslik: Dosyalar doğru alana yüklenmiş ve formdaki staj türüyle uyumlu
+  evrak:
+  - Başvuru formu
+  - EK-1 veya EK-1A
+  - EK-2
+  - EK-3
+  - OBS transkripti
+  alan: Formdaki dosya yükleme alanları
+  kural: 'Her dosya kendi alanına yüklenmiş olmalı (ör. EK-3 alanında EK-3 xlsx). Formun EK-1/EK-1A alanına yüklenen dosyanın türü, transkript alanının dolu olup olmamasıyla uyumlu olmalı: EK-1A yüklendiyse transkript de olmalı; EK-1 yüklendiyse transkript gerekmez.'
+  yontem:
+  - llm_gorsel
+  - ocr
+  - excel_yapi
+  nasil: Her alandaki dosyayı Doküman No / içerik ile sınıflandır, beklenen türle karşılaştır; staj türünü EK-1/EK-1A'dan çıkar ve transkript gerekliliğini buna göre değerlendir.
+  hata_mesaji: '''{alan}'' alanına yüklediğiniz dosya {bulunan_tur} gibi görünüyor; bu alana {beklenen_tur} yüklenmelidir.'
+  onem: engelleyici
+  dayanak:
+  - GF dosya alanları
+  oneri: false
+celiskiler_ve_acik_sorular:
+- Akademik takvimden başvuru penceresi nasıl türetilecek? (Takvimde açık bir 'staj başvuru' satırı yoksa hangi tarih aralıkları esas alınacak; bölüm sayfasındaki '1 Haziran–15 Temmuz' ve 'her ayın 10'u' kuralları geçerli mi?)
+- Yönerge toplam staj süresini 40–60 iş günü diyor, bölüm 2 × 20. Formdaki '20 günden fazla olamaz' kuralı esas alındı.
+- Pazartesi dışı başlangıçta öğrencinin gerekçesi yeterli mi, yoksa doğrudan komisyona mı düşecek?
+- Transkriptin ne kadar güncel olması gerektiği (ör. son 30 gün) belirtilmemiş.
+karar_gecmisi:
+- '2026-12-15: Resmi tatil günü iş gününden hiç sayılmaz; arife yarım gün kuralı yok (H).'
+- '2026-12-15: Başvuru süresi sabit kural değil, en güncel akademik takvimden belirlenir (H).'
+- '2026-12-15: EK-3 her başvuruda zorunlu; EK-2 yalnızca ücretli stajda; dönem içi stajda OBS transkripti zorunlu (GF).'

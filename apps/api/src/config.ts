@@ -1,0 +1,41 @@
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().default(3000),
+  HOST: z.string().default('0.0.0.0'),
+  DATABASE_URL: z.string().default('postgres://staj:staj@localhost:5432/staj'),
+  SESSION_SECRET: z.string().min(16).default('gelistirme-icin-degistirin-0123456789'),
+  /** mock: geliştirme girişi (kullanıcı seçerek). oidc: okul hesabı (Microsoft Entra ID), sonraki adım. */
+  AUTH_MODE: z.enum(['mock', 'oidc']).default('mock'),
+  STORAGE_DIR: z.string().default('./storage'),
+  MAX_UPLOAD_MB: z.coerce.number().default(10),
+  CHECKLIST_PATH: z.string().optional(),
+
+  /** mock: LLM çağırmadan çalışır. openai: OpenAI uyumlu API (Evren dahil). */
+  LLM_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
+  LLM_BASE_URL: z.string().default('https://evren-llmapi.ssyz.org.tr/v1'),
+  LLM_API_KEY: z.string().optional(),
+  /** Belge görüntüsü okuyan model. Evren'de gemma-4-31b (yedek: qwen3-vl-30b). */
+  LLM_VISION_MODEL: z.string().default('gemma-4-31b'),
+  /** Sohbet asistanı (RAG) modeli. */
+  LLM_TEXT_MODEL: z.string().default('gemma-4-31b'),
+  /** Yanıt üst sınırı; düşünen modellerde düşünme de bu bütçeden harcanır (Evren: en az 2048). */
+  LLM_MAX_TOKENS: z.coerce.number().default(4096),
+  /** response_format: json_object gönderilsin mi (desteklemeyen modelde false yapın). */
+  LLM_JSON_MODE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  LLM_TIMEOUT_MS: z.coerce.number().default(90_000),
+});
+
+export type Config = z.infer<typeof envSchema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const cfg = envSchema.parse(env);
+  if (cfg.NODE_ENV === 'production' && cfg.SESSION_SECRET.startsWith('gelistirme')) {
+    throw new Error('Üretimde SESSION_SECRET ayarlanmalı');
+  }
+  if (cfg.LLM_PROVIDER === 'openai' && !cfg.LLM_API_KEY) {
+    throw new Error('LLM_PROVIDER=openai için LLM_API_KEY ortam değişkeni gerekli');
+  }
+  return cfg;
+}

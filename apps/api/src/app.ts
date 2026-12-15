@@ -1,0 +1,46 @@
+import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { ZodError } from 'zod';
+import { registerAuth } from './auth.js';
+import type { Checklist } from './checklist/load.js';
+import type { Config } from './config.js';
+import type { Sql } from './db.js';
+import { HttpError } from './lib/http.js';
+import type { LlmProvider } from './llm/types.js';
+import { applicationRoutes } from './routes/applications.js';
+import { metaRoutes } from './routes/meta.js';
+
+export interface AppDeps {
+  cfg: Config;
+  sql: Sql;
+  llm: LlmProvider;
+  checklist: Checklist;
+  now: () => Date;
+}
+
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: deps.cfg.NODE_ENV === 'test' ? false : { level: 'info' },
+    bodyLimit: 1024 * 1024,
+  });
+
+  await app.register(cookie, { secret: deps.cfg.SESSION_SECRET });
+  await app.register(multipart, { limits: { fileSize: deps.cfg.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ZodError) {
+      return reply.code(400).send({ error: 'Geçersiz veri', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
+    }
+    if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message, details: err.details });
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status < 500) return reply.code(status).send({ error: (err as Error).message });
+    req.log.error(err);
+    return reply.code(500).send({ error: 'Beklenmeyen bir hata oluştu' });
+  });
+
+  await registerAuth(app, deps.sql, deps.cfg);
+  await metaRoutes(app, deps);
+  await applicationRoutes(app, deps);
+  return app;
+}
