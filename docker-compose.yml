@@ -1,4 +1,4 @@
-# VPS kurulumu: docker compose up -d --build
+# VPS kurulumu: docker compose up -d --build  (ayrıntı: docs/kurulum.md)
 # Sunucuda zaten PostgreSQL varsa `db` servisini kaldırıp DATABASE_URL'i ona yönlendirin
 # (pgvector eklentisi RAG sohbet asistanı için gerekecek).
 services:
@@ -31,9 +31,10 @@ services:
     build: { context: ., target: web }
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    # Varsayılan: yalnızca HTTP, HTTP_PORT'tan (80 doluysa ör. 8080).
+    # Alan adı ve HTTPS için: docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_PORT:-80}:80"
     volumes:
       - caddy_data:/data
     depends_on: [api]

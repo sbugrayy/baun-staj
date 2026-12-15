@@ -18,17 +18,20 @@ exit                       # oturumu kapatıp SSH ile yeniden bağlanın
 docker compose version     # sürüm yazıyorsa tamam
 ```
 
-## 2. 80 ve 443 portları boş mu?
+## 2. Hangi portu kullanacaksınız?
 
 ```bash
-sudo ss -tlnp | grep -E ':(80|443) '
+sudo ss -tlnp | grep -E ':(80|443|8080) '
 ```
 
-Çıktı boşsa devam edin. nginx ya da apache görünüyorsa durdurun (`sudo systemctl disable --now nginx`) ya da
-`docker-compose.yml` içinde `web` servisinin portlarını değiştirin. Güvenlik duvarı açıksa:
+- **80 boşsa** varsayılan ayar (`HTTP_PORT=80`) kalır.
+- **80 başka bir uygulamadaysa** (ör. nginx ya da başka bir Docker projesi) uygulamayı boş bir porttan, örneğin
+  8080'den yayınlayın (4. adımda `HTTP_PORT=8080`). Diğer uygulamalara dokunulmaz.
+
+Güvenlik duvarında seçtiğiniz portu açın:
 
 ```bash
-sudo ufw allow 80,443/tcp
+sudo ufw allow 8080/tcp     # ya da 80
 ```
 
 ## 3. Repoyu klonla
@@ -50,21 +53,20 @@ sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
 
 Sonra adrese göre **birini** seçin:
 
-- **Alan adı varsa** (önerilen): DNS'te alan adının A kaydını VPS'in IP adresine yönlendirin, sonra
+- **Yalnızca IP ile** (http, sertifikasız). Oturum çerezinin HTTPS'siz çalışması için `COOKIE_SECURE=false` şart:
   ```bash
-  sed -i "s|^SITE_ADDRESS=.*|SITE_ADDRESS=staj.ornekalan.com|" .env
+  sed -i "s|^COOKIE_SECURE=.*|COOKIE_SECURE=false|; s|^HTTP_PORT=.*|HTTP_PORT=8080|" .env
   ```
-  Caddy ilk istekte Let's Encrypt sertifikasını kendisi alır.
-- **Yalnızca IP ile** (http, sertifikasız): oturum çerezinin HTTPS'siz çalışması için
-  ```bash
-  sed -i "s|^COOKIE_SECURE=.*|COOKIE_SECURE=false|" .env
-  ```
-  `SITE_ADDRESS=:80` olarak kalır.
+  Uygulama `http://SUNUCU_IP:8080` adresinden açılır.
+- **Alan adı varsa ve 80/443 boşsa:** DNS'te A kaydını VPS IP'sine yönlendirin,
+  `sed -i "s|^SITE_ADDRESS=.*|SITE_ADDRESS=staj.ornekalan.com|" .env` yazın ve 6. adımda komutlara
+  `-f docker-compose.yml -f docker-compose.https.yml` ekleyin. Caddy sertifikayı kendisi alır.
 
 ## 5. Evren API anahtarı
 
 1. Evren panelinde **API Anahtarları** sayfasından anahtar oluşturun (`evren_llm_...`).
-2. Anahtarı sunucuda geçmişe yazılmadan bir değişkene alın ve kullanım şartlarını bir kez onaylayın:
+2. Anahtarı sunucuda geçmişe yazılmadan bir değişkene alın ve kullanım şartlarını bir kez onaylayın.
+   Komutları **tek tek** çalıştırın: `read` satırı anahtarı bekler, birlikte yapıştırılırsa sonraki satırı anahtar sanar.
    ```bash
    read -rs EVREN_KEY        # anahtarı yapıştırıp Enter'a basın (ekranda görünmez)
    curl -s https://evren-llmapi.ssyz.org.tr/v1/terms/status -H "Authorization: Bearer $EVREN_KEY"
@@ -89,11 +91,12 @@ Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROV
 docker compose up -d --build              # ilk derleme birkaç dakika sürer
 docker compose ps                         # üç servis de "running" / "healthy" olmalı
 docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları ve örnek veri
-curl -s localhost/api/health              # {"ok":true,"llm":"openai-compatible",...}
+curl -s localhost:8080/api/health         # HTTP_PORT neyse; {"ok":true,"llm":"mock",...}
 ```
 
-Tarayıcıdan alan adını ya da `http://SUNUCU_IP` adresini açın ve bir test kullanıcısı seçerek girin.
-`llm` değeri `mock` görünüyorsa `.env`'deki `LLM_PROVIDER` satırını kontrol edip `docker compose up -d api` çalıştırın.
+Tarayıcıdan alan adını ya da `http://SUNUCU_IP:8080` adresini açın ve bir test kullanıcısı seçerek girin.
+Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'deki `LLM_PROVIDER` satırını kontrol edip
+`docker compose up -d api` çalıştırın.
 
 ## Günlük işler
 
