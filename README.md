@@ -65,13 +65,7 @@ pnpm typecheck
 
 ## VPS'e kurulum
 
-```bash
-cp .env.example .env              # SESSION_SECRET, POSTGRES_PASSWORD, SITE_ADDRESS, LLM_* ayarlayın
-docker compose up -d --build
-docker compose exec api node dist/scripts/seed.js   # yalnızca demo verisi istenirse
-```
-
-Sunucuda kurulu PostgreSQL kullanılacaksa `db` servisini kaldırıp `DATABASE_URL`'i ona yönlendirin.
+Adım adım rehber: [docs/kurulum.md](docs/kurulum.md) (Docker, `.env`, Evren anahtarı, HTTPS).
 
 ## Yapay zekâ: Evren LLM API
 

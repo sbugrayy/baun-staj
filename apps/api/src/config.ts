@@ -6,6 +6,8 @@ const envSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().default('postgres://staj:staj@localhost:5432/staj'),
   SESSION_SECRET: z.string().min(16).default('gelistirme-icin-degistirin-0123456789'),
+  /** Oturum çerezi yalnızca HTTPS'te gönderilsin mi. Boşsa üretimde açık. Alan adı/HTTPS yokken false yapın. */
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   /** mock: geliştirme girişi (kullanıcı seçerek). oidc: okul hesabı (Microsoft Entra ID), sonraki adım. */
   AUTH_MODE: z.enum(['mock', 'oidc']).default('mock'),
   STORAGE_DIR: z.string().default('./storage'),
@@ -31,6 +33,7 @@ export type Config = z.infer<typeof envSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = envSchema.parse(env);
+  if (cfg.COOKIE_SECURE === undefined) cfg.COOKIE_SECURE = cfg.NODE_ENV === 'production' ? 'true' : 'false';
   if (cfg.NODE_ENV === 'production' && cfg.SESSION_SECRET.startsWith('gelistirme')) {
     throw new Error('Üretimde SESSION_SECRET ayarlanmalı');
   }
