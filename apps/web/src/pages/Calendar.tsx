@@ -52,6 +52,7 @@ interface AdminCalendar {
   observations: Observation[];
   lastSync: { startedAt: string; ok: boolean; message: string } | null;
   pageUrl: string;
+  currentYear: string;
 }
 
 const EXTRACTION: Record<CalendarRow['extraction'], string> = {
@@ -107,12 +108,13 @@ export function Calendar() {
         <div>
           <h1>Akademik takvim ve başvuru pencereleri</h1>
           <p className="muted">
-            Sistem{' '}
+            “Takvimi şimdi çek”e bastığınızda sistem{' '}
             <a href={state.pageUrl} target="_blank" rel="noreferrer">
-              akademik takvim sayfasındaki
+              akademik takvim sayfasından
             </a>{' '}
-            en güncel PDF’leri düzenli olarak çeker. Başvuru pencereleri, önceki yılın takvimi ile bölümün o yılki uygulaması
-            eşleştirilerek bulunan kuralla hesaplanır ve sizin onayınızdan sonra öğrencilere uygulanır.
+            {state.currentYear} takviminin PDF’ini indirip AI ile okur. Başvuru pencereleri, önceki yılın takvimi ile bölümün o yılki
+            uygulaması eşleştirilerek bulunan kuralla hesaplanır ve sizin onayınızdan sonra öğrencilere uygulanır. Geçmiş yılların
+            takvimi yeniden okunmaz ve onay beklemez.
           </p>
         </div>
         <div className="actions">
@@ -129,33 +131,36 @@ export function Calendar() {
           >
             Takvimi şimdi çek
           </button>
-          <PdfUpload busy={busy} onUpload={(file, y) => run(() => uploadPdf(file, y), 'PDF okundu, tarihler güncellendi.')} />
+          <PdfUpload placeholder={state.currentYear} busy={busy} onUpload={(file, y) => run(() => uploadPdf(file, y), 'PDF okundu, tarihler güncellendi.')} />
         </div>
       </div>
 
       {state.lastSync && (
         <p className={state.lastSync.ok ? 'muted' : 'warn'}>
-          Son otomatik çekim: {dt(state.lastSync.startedAt)}: {state.lastSync.message}
+          Son çekim: {dt(state.lastSync.startedAt)}: {state.lastSync.message}
         </p>
       )}
       {error && <p className="error">{error}</p>}
       {info && <p className="preview ok">{info}</p>}
 
       <div className="tabs">
-        {years.map((c) => (
-          <button key={c.academicYear} className={c.academicYear === year ? 'tab active' : 'tab'} onClick={() => setYear(c.academicYear)}>
-            {c.academicYear}
-            <span className={`pill ${c.status === 'onaylandi' ? 'pill-komisyon_onayladi' : 'pill-warn'}`}>
-              {c.status === 'onaylandi' ? 'Onaylı' : 'Onay bekliyor'}
-            </span>
-          </button>
-        ))}
+        {years.map((c) => {
+          const past = c.academicYear < state.currentYear;
+          return (
+            <button key={c.academicYear} className={c.academicYear === year ? 'tab active' : 'tab'} onClick={() => setYear(c.academicYear)}>
+              {c.academicYear}
+              <span className={`pill ${past || c.status === 'onaylandi' ? 'pill-komisyon_onayladi' : 'pill-warn'}`}>
+                {past ? 'Geçmiş yıl' : c.status === 'onaylandi' ? 'Onaylı' : 'Onay bekliyor'}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {!cal && <div className="empty">Henüz takvim yok. “Takvimi şimdi çek” ya da PDF yükleyin.</div>}
       {cal && (
         <>
-          <div className={`card ${cal.status === 'onaylandi' ? 'ok-card' : 'warn-card'}`}>
+          <div className={`card ${cal.status === 'onaylandi' || cal.academicYear < state.currentYear ? 'ok-card' : 'warn-card'}`}>
             <div className="page-head">
               <div>
                 <h2>{cal.academicYear} eğitim-öğretim yılı</h2>
@@ -172,7 +177,9 @@ export function Calendar() {
                   {cal.approvedAt && <> · onay {dt(cal.approvedAt)}</>}
                 </p>
               </div>
-              {cal.status === 'onaylandi' ? (
+              {cal.academicYear < state.currentYear ? (
+                <span className="muted">Geçmiş yıl: kuralın öğrenildiği veri, onay gerekmez.</span>
+              ) : cal.status === 'onaylandi' ? (
                 <button className="btn" disabled={busy} onClick={() => run(() => api.post(`/api/admin/calendar/${cal.academicYear}/unapprove`))}>
                   Onayı geri al
                 </button>
@@ -214,11 +221,11 @@ async function uploadPdf(file: File, year: string) {
   return data;
 }
 
-function PdfUpload({ busy, onUpload }: { busy: boolean; onUpload: (f: File, year: string) => void }) {
+function PdfUpload({ busy, onUpload, placeholder }: { busy: boolean; onUpload: (f: File, year: string) => void; placeholder: string }) {
   const [year, setYear] = useState('');
   return (
     <span className="upload-row">
-      <input className="year-input" value={year} onChange={(e) => setYear(e.target.value)} placeholder="yıl (ör. 2027-2028)" title="Boş bırakırsanız yıl PDF’ten okunur" />
+      <input className="year-input" value={year} onChange={(e) => setYear(e.target.value)} placeholder={`yıl (ör. ${placeholder})`} title="Boş bırakırsanız yıl PDF’ten okunur" />
       <label className="btn">
         PDF yükle
         <input

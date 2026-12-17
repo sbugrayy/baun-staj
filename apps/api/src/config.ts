@@ -30,8 +30,6 @@ const envSchema = z.object({
 
   /** Akademik takvim PDF'lerinin listelendiği sayfa. */
   CALENDAR_PAGE_URL: z.string().url().default('https://oidb.balikesir.edu.tr/akademik-takvim'),
-  /** Takvim kaç saatte bir yeniden çekilsin (0: kapalı, yalnız elle). */
-  CALENDAR_SYNC_HOURS: z.coerce.number().min(0).default(24),
 });
 
 export type Config = z.infer<typeof envSchema>;

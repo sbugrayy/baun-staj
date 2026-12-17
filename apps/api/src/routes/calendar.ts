@@ -1,4 +1,4 @@
-import { isValidIso, validateTakvim } from '@baun-staj/shared';
+import { egitimYili, isValidIso, toIso, validateTakvim } from '@baun-staj/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
@@ -16,6 +16,8 @@ const iso = z.string().refine(isValidIso, 'Geçersiz tarih');
 export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { sql } = deps;
   const komisyon = (req: Parameters<typeof requireUser>[0]) => requireUser(req, 'komisyon');
+  const today = () => toIso(deps.now());
+  const recalc = () => recompute(sql, today());
 
   app.get('/api/admin/calendar', async (req) => {
     komisyon(req);
@@ -29,13 +31,13 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
       FROM calendar_observations ORDER BY academic_year`;
     const [lastSync] = await sql`
       SELECT started_at AS "startedAt", ok, message FROM calendar_sync_runs ORDER BY started_at DESC LIMIT 1`;
-    return { calendars, events, observations, lastSync: lastSync ?? null, pageUrl: deps.cfg.CALENDAR_PAGE_URL };
+    return { calendars, events, observations, lastSync: lastSync ?? null, pageUrl: deps.cfg.CALENDAR_PAGE_URL, currentYear: egitimYili(today()) };
   });
 
   // Takvim sayfasından şimdi çek
   app.post('/api/admin/calendar/sync', async (req) => {
     komisyon(req);
-    return syncFromWeb({ sql, llm: deps.llm, pageUrl: deps.cfg.CALENDAR_PAGE_URL, fetchImpl: deps.fetchImpl });
+    return syncFromWeb({ sql, llm: deps.llm, pageUrl: deps.cfg.CALENDAR_PAGE_URL, fetchImpl: deps.fetchImpl, today: today() });
   });
 
   // Sunucu takvim sayfasına erişemezse PDF elle yüklenir
@@ -47,9 +49,11 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
     if (sniffMime(buf) !== 'application/pdf') throw new HttpError(415, 'Akademik takvim PDF olmalı');
     const yearField = (file.fields.academicYear as { value?: string } | undefined)?.value;
     const academicYear = yearField && /^\d{4}-\d{4}$/.test(yearField) ? yearField : undefined;
+    if (academicYear && academicYear < egitimYili(today()))
+      throw new HttpError(400, 'Geçmiş yılların takvimi AI ile okunmaz; gerekirse tarihleri elle düzeltin.');
     try {
-      const r = await importPdf(sql, deps.llm, buf, { academicYear, force: true, sourceUrl: null });
-      await recompute(sql);
+      const r = await importPdf(sql, deps.llm, buf, { academicYear, force: true, sourceUrl: null, minYear: egitimYili(today()) });
+      await recalc();
       return r;
     } catch (err) {
       if (err instanceof ExtractionError) throw new HttpError(422, `${err.message}. Tarihleri elle girebilirsiniz.`);
@@ -66,7 +70,7 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
     const errors = validateTakvim(data);
     if (errors.length) throw new HttpError(400, 'Tarihler tutarsız', errors);
     const changed = await saveCalendar(sql, { data, extraction: 'elle' });
-    await recompute(sql);
+    await recalc();
     return { ok: true, changed };
   });
 
@@ -77,7 +81,7 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
       UPDATE academic_calendars SET status = 'onaylandi', approved_by = ${user.id}, approved_at = now()
       WHERE academic_year = ${year} RETURNING academic_year`;
     if (!row) throw notFound('Takvim');
-    await recompute(sql);
+    await recalc();
     return { ok: true };
   });
 
@@ -85,7 +89,7 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
     komisyon(req);
     const { year } = yearParam.parse(req.params);
     await sql`UPDATE academic_calendars SET status = 'taslak', approved_by = NULL, approved_at = NULL WHERE academic_year = ${year}`;
-    await recompute(sql);
+    await recalc();
     return { ok: true };
   });
 
@@ -107,7 +111,7 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
     komisyon(req);
     const { id } = idParam.parse(req.params);
     await sql`UPDATE academic_calendar_events SET overridden = false WHERE id = ${id} AND source = 'turetilmis'`;
-    await recompute(sql);
+    await recalc();
     return { ok: true };
   });
 
@@ -121,7 +125,7 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
       INSERT INTO calendar_observations (academic_year, kind, start_date, end_date, source)
       VALUES (${year}, 'yaz_basvuru', ${body.start}, ${body.end}, ${body.source})
       ON CONFLICT (academic_year, kind) DO UPDATE SET start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, source = EXCLUDED.source`;
-    await recompute(sql);
+    await recalc();
     return { ok: true };
   });
 
@@ -129,7 +133,7 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
     komisyon(req);
     const { year } = yearParam.parse(req.params);
     await sql`DELETE FROM calendar_observations WHERE academic_year = ${year}`;
-    await recompute(sql);
+    await recalc();
     return { ok: true };
   });
 }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   type AkademikTakvim,
+  egitimYili,
   type Gozlem,
   type Holiday,
   kuralOgren,
@@ -8,12 +9,13 @@ import {
   pencereleriTuret,
   takvimOlaylari,
   turetilmisOlaylar,
+  toIso,
   type TuretilmisPencereler,
 } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
 import { notifyRole } from '../lib/notify.js';
 import type { LlmProvider } from '../llm/types.js';
-import { extractTakvim, pdfToText } from './extract.js';
+import { ExtractionError, extractTakvim, pdfToText } from './extract.js';
 import { takvimBaglantilariniBul } from './links.js';
 
 export const DEFAULT_CALENDAR_PAGE = 'https://oidb.balikesir.edu.tr/akademik-takvim';
@@ -62,11 +64,19 @@ export async function loadCalendars(sql: Sql): Promise<CalendarRow[]> {
 }
 
 /**
+ * Geçmiş eğitim-öğretim yıllarının takvimi komisyon onayı beklemez; yalnız
+ * içinde bulunulan ve sonraki yıllar onaylanır.
+ */
+export function isApproved(cal: Pick<CalendarRow, 'academicYear' | 'status'>, today: string): boolean {
+  return cal.status === 'onaylandi' || cal.academicYear < egitimYili(today);
+}
+
+/**
  * Tüm yıllar için takvim olaylarını ve türetilmiş başvuru pencerelerini yeniden
  * hesaplar. Bir yılın kuralı, o yıl ve önceki yıllardaki bölüm uygulamaları
  * (gözlemler) ile o yılların takvimleri eşleştirilerek öğrenilir.
  */
-export async function recompute(sql: Sql): Promise<void> {
+export async function recompute(sql: Sql, today: string = toIso(new Date())): Promise<void> {
   const calendars = await loadCalendars(sql);
   const byYear = new Map(calendars.map((c) => [c.academicYear, c]));
   const holidays = await sql<Holiday[]>`SELECT date, name FROM holidays ORDER BY date`;
@@ -77,7 +87,7 @@ export async function recompute(sql: Sql): Promise<void> {
   await sql.begin(async (tx) => {
     for (const cal of calendars) {
       const year = cal.academicYear;
-      const approved = cal.status === 'onaylandi';
+      const approved = isApproved(cal, today);
       const gozlemler: (Gozlem & { academicYear: string })[] = obs
         .filter((o) => o.academicYear <= year && byYear.has(o.academicYear))
         .map((o) => ({ academicYear: o.academicYear, takvim: byYear.get(o.academicYear)!.data, acilis: o.start, kapanis: o.end, kaynak: o.source }));
@@ -162,7 +172,7 @@ export async function importPdf(
   sql: Sql,
   llm: LlmProvider,
   pdf: Buffer,
-  opts: { sourceUrl?: string | null; academicYear?: string; force?: boolean },
+  opts: { sourceUrl?: string | null; academicYear?: string; force?: boolean; minYear?: string },
 ): Promise<ImportPdfResult> {
   const sha = createHash('sha256').update(pdf).digest('hex');
   if (!opts.force && opts.academicYear) {
@@ -171,6 +181,8 @@ export async function importPdf(
   }
   const text = await pdfToText(pdf);
   const data = await extractTakvim(text, llm, opts.academicYear);
+  if (opts.minYear && data.academicYear < opts.minYear)
+    throw new ExtractionError(`PDF geçmiş bir yıla (${data.academicYear}) ait; geçmiş yılların takvimi AI ile güncellenmez`);
   const changed = await saveCalendar(sql, { data, extraction: 'ai', sourceUrl: opts.sourceUrl ?? null, pdfSha256: sha });
   return { academicYear: data.academicYear, changed };
 }
@@ -180,8 +192,8 @@ export interface SyncDeps {
   llm: LlmProvider;
   pageUrl?: string;
   fetchImpl?: typeof fetch;
-  /** Kaç yıl geriye gidilsin (en güncel + önceki yıl = 2). */
-  years?: number;
+  /** Bugünün tarihi (YYYY-MM-DD); takvimi çekilecek eğitim-öğretim yılını belirler. */
+  today?: string;
 }
 
 export interface SyncResult {
@@ -191,9 +203,11 @@ export interface SyncResult {
 }
 
 /**
- * Akademik takvim sayfasından en güncel yılın ve bir önceki yılın PDF'ini
- * çeker, takvimleri çıkarır ve pencereleri yeniden hesaplar. Değişiklik varsa
- * komisyona bildirim düşer. Hata olursa son başarılı sürüm kullanılmaya devam eder.
+ * Komisyon "Takvimi şimdi çek" dediğinde çalışır. Akademik takvim sayfasından
+ * yalnızca içinde bulunulan eğitim-öğretim yılının PDF'ini çeker ve AI ile
+ * okur; geçmiş yılların takvimi (kuralın öğrenildiği veri) yeniden işlenmez.
+ * Değişiklik varsa pencereler yeniden hesaplanır. Hata olursa son başarılı
+ * sürüm kullanılmaya devam eder.
  */
 export async function syncFromWeb(deps: SyncDeps): Promise<SyncResult> {
   const { sql, llm } = deps;
@@ -205,8 +219,12 @@ export async function syncFromWeb(deps: SyncDeps): Promise<SyncResult> {
   try {
     const res = await f(pageUrl, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`Takvim sayfası açılamadı: HTTP ${res.status}`);
-    const links = takvimBaglantilariniBul(await res.text(), pageUrl).slice(0, deps.years ?? 2);
-    if (links.length === 0) throw new Error('Takvim sayfasında PDF bağlantısı bulunamadı');
+    const today = deps.today ?? toIso(new Date());
+    const year = egitimYili(today);
+    const all = takvimBaglantilariniBul(await res.text(), pageUrl);
+    if (all.length === 0) throw new Error('Takvim sayfasında PDF bağlantısı bulunamadı');
+    const links = all.filter((l) => l.academicYear === year);
+    if (links.length === 0) throw new Error(`Takvim sayfasında ${year} akademik takvimi henüz yok`);
     for (const link of links) {
       try {
         const pdfRes = await f(link.url, { signal: AbortSignal.timeout(60_000) });
@@ -219,7 +237,7 @@ export async function syncFromWeb(deps: SyncDeps): Promise<SyncResult> {
     }
     const changed = imported.filter((i) => i.changed);
     if (changed.length) {
-      await recompute(sql);
+      await recompute(sql, today);
       await notifyRole(
         sql,
         'komisyon',

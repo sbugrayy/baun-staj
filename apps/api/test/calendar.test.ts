@@ -192,6 +192,40 @@ describe('akademik takvim yönetimi', () => {
     });
   });
 
+  it('yalnız içinde bulunulan yılın PDF\'i AI ile okunur; geçmiş yıl onay beklemez', async () => {
+    const fetched: string[] = [];
+    const base = fakeFetch();
+    fetchImpl = (async (input: string | URL | Request) => {
+      fetched.push(String(input));
+      return base(input);
+    }) as typeof fetch;
+    await app.inject({ method: 'POST', url: '/api/admin/calendar/sync', headers: { cookie: kcookie } });
+    expect(fetched.some((u) => u.endsWith('2526.pdf'))).toBe(false);
+    fetchImpl = fakeFetch();
+
+    // Geçmiş yılın onayı geri alınsa bile pencereleri uygulanır
+    await app.inject({ method: 'POST', url: '/api/admin/calendar/2025-2026/unapprove', headers: { cookie: kcookie } });
+    expect(await yazPenceresi('2025-2026')).toMatchObject({ approved: true });
+    expect((await admin()).currentYear).toBe('2026-2027');
+
+    const past = multipartBody('takvim.pdf', textPdf(['2025-2026 Egitim-Ogretim Yili Akademik Takvimi']), 'application/pdf');
+    const up = await app.inject({
+      method: 'POST',
+      url: '/api/admin/calendar/upload',
+      headers: { cookie: kcookie, ...past.headers },
+      payload: past.payload,
+    });
+    expect(up.statusCode).toBe(422);
+  });
+
+  it('sayfada bu yılın takvimi yoksa söyler', async () => {
+    fetchImpl = (async (input: string | URL | Request) =>
+      String(input) === PAGE ? new Response('<a href="/x.pdf">2025-2026 Akademik Takvim</a>') : fakeFetch()(input)) as typeof fetch;
+    const res = await app.inject({ method: 'POST', url: '/api/admin/calendar/sync', headers: { cookie: kcookie } });
+    expect(res.json()).toMatchObject({ ok: false, message: 'Takvim sayfasında 2026-2027 akademik takvimi henüz yok' });
+    fetchImpl = fakeFetch();
+  });
+
   it('yeni takvim yayımlanınca onay düşer, pencereler yeniden hesaplanır, komisyona bildirim gider', async () => {
     llm.data['2026-2027'] = { ...TAKVIM_2026_2027, baharButunleme: { start: '2027-07-05', end: '2027-07-09' } };
     fetchImpl = (async (input: string | URL | Request) => {
