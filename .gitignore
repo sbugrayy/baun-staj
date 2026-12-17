@@ -6,3 +6,6 @@ storage/
 coverage/
 .DS_Store
 *.tsbuildinfo
+
+# graphify
+graphify-out/
