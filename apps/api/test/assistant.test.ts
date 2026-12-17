@@ -67,12 +67,14 @@ describe('sohbet asistanı (yerel mod)', () => {
     return res.json() as Msg;
   };
 
-  it('bilgi tabanını pgvector ile indeksler', async () => {
+  it('bilgi tabanını indeksler (pgvector varsa onunla)', async () => {
     const [r] = await sql<{ n: number; e: number }[]>`SELECT count(*)::int AS n, count(embedding)::int AS e FROM kb_chunks`;
     expect(r!.n).toBeGreaterThan(60); // 5 dosya + 28 kontrol maddesi
     expect(r!.e).toBe(r!.n);
     const res = await app.inject({ method: 'GET', url: '/api/admin/assistant', headers: { cookie: commission } });
-    expect(res.json().status.vectorBackend).toBe('pgvector');
+    // pgvector kurulu ortamda veritabanında, değilse uygulamada aranır
+    const [ext] = await sql`SELECT count(*)::int AS n FROM pg_available_extensions WHERE name = 'vector'`;
+    expect(res.json().status.vectorBackend).toBe(ext!.n ? 'pgvector' : 'uygulama');
     expect(res.json().chunks.kontrol).toBe(28);
   });
 
