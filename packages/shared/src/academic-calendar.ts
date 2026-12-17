@@ -77,6 +77,12 @@ export function validateTakvim(t: AkademikTakvim): string[] {
   return errors;
 }
 
+/** Bir günün ait olduğu eğitim-öğretim yılı. Yıl Eylül'de başlar: 2026-12-17 → '2026-2027'. */
+export function egitimYili(today: IsoDate): string {
+  const y = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) >= 9 ? 0 : 1);
+  return `${y}-${y + 1}`;
+}
+
 // ---------------------------------------------------------------------------
 // Kural öğrenme
 // ---------------------------------------------------------------------------

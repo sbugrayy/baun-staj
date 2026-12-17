@@ -110,8 +110,9 @@ docker compose exec api node dist/scripts/seed.js   # yeni başlangıç verisini
 docker compose exec db pg_dump -U staj staj > yedek-$(date +%F).sql   # veritabanı yedeği
 ```
 
-Akademik takvim günde bir kez otomatik çekilir (`CALENDAR_SYNC_HOURS`, 0 kapatır). Sunucu takvim sayfasına
-erişemezse komisyon **Takvim** ekranından PDF yükleyebilir ya da tarihleri elle girebilir.
+Akademik takvim otomatik çekilmez; komisyon **Takvim** ekranında "Takvimi şimdi çek"e basınca yalnız içinde
+bulunulan yılın takvimi okunur. Sunucu takvim sayfasına erişemezse aynı ekrandan PDF yüklenebilir ya da tarihler
+elle girilebilir.
 
 Yüklenen belgeler `storage` adlı Docker biriminde, veritabanı `pgdata` biriminde durur; `docker compose down`
 bunları silmez (`down -v` siler).

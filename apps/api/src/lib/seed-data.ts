@@ -12,8 +12,8 @@ import type { Sql } from '../db.js';
 /**
  * Sahte test verisi. Gerçek kişilerle ilgisi yoktur.
  * Akademik takvimler gerçek PDF'lerden çıkarılmış tarihlerdir; 2025-2026 onaylı,
- * 2026-2027 komisyon onayı bekler. Sunucu takvimleri ayrıca düzenli olarak
- * oidb.balikesir.edu.tr/akademik-takvim'den yeniden çeker.
+ * 2026-2027 komisyon onayı bekler. Komisyon "Takvimi şimdi çek" deyince bu yılın takvimi
+ * oidb.balikesir.edu.tr/akademik-takvim'den yeniden okunur.
  */
 export const SEED_USERS = [
   { email: 'ayse.yilmaz@ogr.balikesir.edu.tr', fullName: 'Ayşe Yılmaz', role: 'ogrenci', studentNo: '202113709001' },

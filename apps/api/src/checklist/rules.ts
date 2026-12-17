@@ -4,6 +4,7 @@ import {
   countWorkdays,
   DOCUMENT_LABELS,
   donemIciBasvuruSonGunu,
+  egitimYili,
   type DocumentKind,
   type FindingStatus,
   gunAdi,
@@ -208,9 +209,7 @@ export const RULES: Record<string, Rule> = {
     if (windows.length === 0)
       return { status: 'kontrol_edilemedi', message: 'Yaz stajı için onaylı başvuru penceresi henüz yok; komisyon kontrol etmeli.' };
     const current = windows.find((w) => w.start <= ctx.today && ctx.today <= w.end);
-    // Eğitim-öğretim yılı Eylül'de başlar
-    const y = Number(ctx.today.slice(0, 4)) - (Number(ctx.today.slice(5, 7)) >= 9 ? 0 : 1);
-    const buYil = `${y}-${y + 1}`;
+    const buYil = egitimYili(ctx.today);
     if (!current && !windows.some((w) => w.academicYear === buYil))
       return { status: 'kontrol_edilemedi', message: `${buYil} akademik takvimi henüz komisyonca onaylanmadı; başvuru penceresi komisyon tarafından kontrol edilecek.` };
     if (!current) {
