@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { documentReviewSystemPrompt, documentReviewUserPrompt, extractJson } from './prompts.js';
-import type { ChatMessage, DocumentReviewInput, DocumentReviewResult, LlmProvider } from './types.js';
+import type { LogbookAiSummary } from '@baun-staj/shared';
+import { documentReviewSystemPrompt, documentReviewUserPrompt, extractJson, logbookSystemPrompt, logbookUserPrompt } from './prompts.js';
+import type { ChatMessage, DocumentReviewInput, DocumentReviewResult, LlmProvider, LogbookSummaryInput } from './types.js';
 
 const reviewSchema = z.object({
   extracted: z.record(z.unknown()).optional(),
@@ -11,6 +12,19 @@ const reviewSchema = z.object({
       message: z.string().optional(),
     }),
   ),
+});
+
+const strList = (max: number) =>
+  z
+    .array(z.unknown())
+    .default([])
+    .transform((a) => a.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()).slice(0, max));
+
+const logbookSchema = z.object({
+  summary: z.string().trim().min(1),
+  topics: strList(8),
+  technologies: strList(12),
+  concerns: strList(6),
 });
 
 export interface OpenAiCompatibleOptions {
@@ -32,10 +46,12 @@ export interface OpenAiCompatibleOptions {
 export class OpenAiCompatibleProvider implements LlmProvider {
   readonly name = 'openai-compatible';
   readonly visionModel: string;
+  readonly textModel: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(private readonly opts: OpenAiCompatibleOptions) {
     this.visionModel = opts.visionModel;
+    this.textModel = opts.textModel || opts.visionModel;
     this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
@@ -78,7 +94,26 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     return reviewSchema.parse(extractJson(text));
   }
 
+  async summarizeLogbook(input: LogbookSummaryInput): Promise<LogbookAiSummary> {
+    const useImages = !input.text.trim() && input.images.length > 0;
+    const user: unknown = useImages
+      ? [
+          { type: 'text', text: logbookUserPrompt(input) },
+          ...input.images.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType};base64,${img.base64}` } })),
+        ]
+      : logbookUserPrompt(input);
+    const text = await this.complete(
+      useImages ? this.visionModel : this.textModel,
+      [
+        { role: 'system', content: logbookSystemPrompt() },
+        { role: 'user', content: user },
+      ],
+      true,
+    );
+    return logbookSchema.parse(extractJson(text));
+  }
+
   async chat(messages: ChatMessage[]): Promise<string> {
-    return this.complete(this.opts.textModel || this.opts.visionModel, messages, false);
+    return this.complete(this.textModel, messages, false);
   }
 }

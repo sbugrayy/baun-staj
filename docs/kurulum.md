@@ -131,7 +131,7 @@ Sunucu bot mesajlarını long polling ile alır; dışarıya port açmak gerekme
 ```bash
 docker compose up -d --build              # ilk derleme birkaç dakika sürer
 docker compose ps                         # üç servis de "running" / "healthy" olmalı
-docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları, örnek veri ve 3 onaylı örnek başvuru
+docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları, örnek veri, 3 onaylı örnek başvuru ve defterli 2 bitmiş staj
 curl -s localhost:8080/api/health         # HTTP_PORT neyse; {"ok":true,"llm":"mock",...}
 ```
 

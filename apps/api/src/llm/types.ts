@@ -1,4 +1,4 @@
-import type { DocumentKind, FindingStatus } from '@baun-staj/shared';
+import type { DocumentKind, FindingStatus, LogbookAiSummary, LogbookContext } from '@baun-staj/shared';
 import type { ChecklistItem } from '../checklist/load.js';
 
 export interface DocumentImage {
@@ -23,6 +23,16 @@ export interface DocumentReviewResult {
   extracted?: Record<string, unknown>;
 }
 
+export interface LogbookSummaryInput {
+  /** pdftotext çıktısı; taranmış defterde boş olabilir. */
+  text: string;
+  /** Metin yoksa ilk sayfaların görüntüleri. */
+  images: DocumentImage[];
+  ctx: LogbookContext;
+  /** Kural denetiminin bulduğu uyarılar (AI tekrar etmesin, bağlam olsun diye). */
+  ruleWarnings: string[];
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -35,6 +45,10 @@ export interface ChatMessage {
 export interface LlmProvider {
   readonly name: string;
   readonly visionModel: string;
+  /** Metin işlerinde (defter özeti, sohbet) kullanılan model. */
+  readonly textModel: string;
   reviewDocument(input: DocumentReviewInput): Promise<DocumentReviewResult>;
+  /** Staj defterini özetler ve dikkat edilecek noktaları yazar; kabul/ret önermez. */
+  summarizeLogbook(input: LogbookSummaryInput): Promise<LogbookAiSummary>;
   chat(messages: ChatMessage[]): Promise<string>;
 }

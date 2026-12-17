@@ -79,3 +79,13 @@ export function isValidStartDay(start: IsoDate, holidays: Holiday[]): boolean {
   }
   return !holidaySet.has(start);
 }
+
+/** [start, end] aralığında sayılması gereken iş günlerini (tarih listesi) döndürür. */
+export function listWorkdays(start: IsoDate, end: IsoDate, opts: WorkdayOptions): IsoDate[] {
+  const holidaySet = new Set(opts.holidays.map((h) => h.date));
+  const days: IsoDate[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    if (isCountedWeekday(d, opts) && !holidaySet.has(d)) days.push(d);
+  }
+  return days;
+}

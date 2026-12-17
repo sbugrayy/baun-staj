@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { api } from './api';
 import { ApplicationDetail } from './pages/ApplicationDetail';
+import { Archive } from './pages/Archive';
 import { ApplicationEdit } from './pages/ApplicationEdit';
 import { ApplicationList } from './pages/ApplicationList';
 import { Calendar } from './pages/Calendar';
 import { DispatchDetailPage, Dispatches } from './pages/Dispatches';
 import { Documents } from './pages/Documents';
 import { Login } from './pages/Login';
+import { Logbooks } from './pages/Logbooks';
 import { Notifications } from './pages/Notifications';
 import { useSession } from './session';
 
@@ -41,6 +43,8 @@ export function App() {
         <nav>
           <NavLink to="/basvurular">{user.role === 'ogrenci' ? 'Başvurularım' : 'Başvurular'}</NavLink>
           {user.role === 'ogrenci' && <NavLink to="/basvurular/yeni">Yeni başvuru</NavLink>}
+          {(user.role === 'komisyon' || user.role === 'danisman') && <NavLink to="/defterler">Defterler</NavLink>}
+          {user.role !== 'ogrenci' && <NavLink to="/arsiv">Arşiv</NavLink>}
           {user.role === 'komisyon' && <NavLink to="/takvim">Takvim</NavLink>}
           {(user.role === 'komisyon' || user.role === 'staj_burosu') && <NavLink to="/gonderimler">Staj bürosu</NavLink>}
           <NavLink to="/evrak">Evrak</NavLink>
@@ -66,6 +70,8 @@ export function App() {
           <Route path="/basvurular/:id" element={<ApplicationDetail />} />
           <Route path="/basvurular/:id/duzenle" element={<ApplicationEdit />} />
           {user.role === 'komisyon' && <Route path="/takvim" element={<Calendar />} />}
+          {(user.role === 'komisyon' || user.role === 'danisman') && <Route path="/defterler" element={<Logbooks />} />}
+          {user.role !== 'ogrenci' && <Route path="/arsiv" element={<Archive />} />}
           {(user.role === 'komisyon' || user.role === 'staj_burosu') && (
             <>
               <Route path="/gonderimler" element={<Dispatches />} />

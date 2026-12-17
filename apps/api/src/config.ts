@@ -12,6 +12,8 @@ const envSchema = z.object({
   AUTH_MODE: z.enum(['mock', 'oidc']).default('mock'),
   STORAGE_DIR: z.string().default('./storage'),
   MAX_UPLOAD_MB: z.coerce.number().default(10),
+  /** Staj defteri ve sicil fişi için üst sınır (taranmış defterler büyük olabilir). */
+  LOGBOOK_MAX_MB: z.coerce.number().min(1).default(30),
   CHECKLIST_PATH: z.string().optional(),
 
   /**
