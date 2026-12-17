@@ -99,3 +99,48 @@ describe('yardımcılar', () => {
     ])).toEqual([]);
   });
 });
+
+import { closingState, compareEvaluationForm, logbookDeadline } from '../src/logbook.js';
+
+describe('defter son teslim', () => {
+  it('stajdan sonraki ilk 31 Ekim', () => {
+    expect(logbookDeadline('2026-08-28')).toBe('2026-10-31');
+    expect(logbookDeadline('2026-10-31')).toBe('2026-10-31');
+    expect(logbookDeadline('2026-12-11')).toBe('2027-10-31');
+    expect(logbookDeadline('2027-05-14', '06-30')).toBe('2027-06-30');
+    expect(logbookDeadline('2027-01-10', '02-29')).toBe('2027-02-28');
+  });
+  it('süre geçince durum "teslim süresi geçti" olur', () => {
+    expect(closingState('2026-08-28', '2026-10-31', null, false)).toBe('defter_bekleniyor');
+    expect(closingState('2026-08-28', '2026-11-01', null, false)).toBe('defter_suresi_gecti');
+    expect(closingState('2026-08-28', '2026-11-01', 'komisyon_bekliyor', false)).toBe('inceleniyor');
+  });
+});
+
+describe('sicil fişi karşılaştırması', () => {
+  const ex = {
+    studentName: 'AYŞE YILMAZ', studentNo: '202113709001', companyName: 'Örnek Yazılım', startDate: '2026-07-06', endDate: '2026-07-17',
+    attendedDays: 9, absentDays: 0, overallResult: 'olumlu' as const, hasSignature: true, hasStamp: true,
+  };
+  it('uyumlu fişte uyarı yok', () => {
+    expect(compareEvaluationForm(ex, ctx, new Set(['E_ISYERI_TARIH', 'E_OLUMSUZ_ONCELIK']))).toEqual([]);
+  });
+  it('numara, imza, devam ve olumsuz sonucu uyarır; ek kurallar kapalıysa işyeri/tarih bakılmaz', () => {
+    const w = compareEvaluationForm(
+      { ...ex, studentNo: '202113709999', hasStamp: false, attendedDays: 7, absentDays: 2, overallResult: 'olumsuz', companyName: 'Başka Firma', endDate: '2026-07-20' },
+      ctx,
+    );
+    expect(w.map((x) => x.code)).toEqual(['E01', 'E03', 'E04', 'E05']);
+    const all = compareEvaluationForm(
+      { ...ex, absentDays: 2, overallResult: 'olumsuz', companyName: 'Başka Firma', endDate: '2026-07-20' },
+      ctx,
+      new Set(['E_ISYERI_TARIH', 'E_OLUMSUZ_ONCELIK']),
+    );
+    expect(all.map((x) => x.code)).toEqual(['E05', 'E06', 'E07', 'E08']);
+    expect(all[0]!.title).toContain('ÖNCELİKLİ');
+  });
+  it('ad farklıysa uyarır, okunamadıysa bilgi ister', () => {
+    expect(compareEvaluationForm({ ...ex, studentNo: null, studentName: 'Mehmet Kaya' }, ctx).map((x) => x.code)).toEqual(['E01']);
+    expect(compareEvaluationForm({ ...ex, studentNo: null, studentName: null }, ctx).map((x) => x.code)).toEqual(['E02']);
+  });
+});

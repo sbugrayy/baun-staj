@@ -1,4 +1,4 @@
-import type { DocumentKind, FindingStatus, LogbookAiSummary, LogbookContext } from '@baun-staj/shared';
+import type { DocumentKind, EvaluationExtract, FindingStatus, LogbookAiSummary, LogbookContext } from '@baun-staj/shared';
 import type { ChecklistItem } from '../checklist/load.js';
 
 export interface DocumentImage {
@@ -33,6 +33,18 @@ export interface LogbookSummaryInput {
   ruleWarnings: string[];
 }
 
+export interface EvaluationReviewInput {
+  images: DocumentImage[];
+  /** PDF'in metni (varsa). */
+  text: string;
+  ctx: LogbookContext;
+}
+
+export interface EvaluationReviewResult {
+  extract: EvaluationExtract;
+  concerns: string[];
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -50,5 +62,12 @@ export interface LlmProvider {
   reviewDocument(input: DocumentReviewInput): Promise<DocumentReviewResult>;
   /** Staj defterini özetler ve dikkat edilecek noktaları yazar; kabul/ret önermez. */
   summarizeLogbook(input: LogbookSummaryInput): Promise<LogbookAiSummary>;
+  /**
+   * Taranmış / telefonla çekilmiş sayfaların metnini çıkarır (her sayfa "=== Sayfa N ===" ile ayrılır).
+   * Okuma yapamayan sağlayıcı boş metin döndürür.
+   */
+  transcribePages(images: DocumentImage[], firstPageNo: number): Promise<string>;
+  /** İşyerinin doldurduğu sicil fişini okur; karar vermez. */
+  reviewEvaluationForm(input: EvaluationReviewInput): Promise<EvaluationReviewResult>;
   chat(messages: ChatMessage[]): Promise<string>;
 }

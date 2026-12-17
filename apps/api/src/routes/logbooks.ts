@@ -10,6 +10,8 @@ import {
   EVALUATION_FORM_CHANNEL_LABELS,
   EVALUATION_FORM_CHANNELS,
   isValidIso,
+  isValidMonthDay,
+  OPTIONAL_RULES,
   LOGBOOK_STATUS_LABELS,
   type LogbookReport,
   type LogbookStatus,
@@ -23,10 +25,13 @@ import { requireUser, type SessionUser } from '../auth.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { notify, notifyRole } from '../lib/notify.js';
+import { effectiveDeadline, enabledOptionalRules, logbookDeadlineSetting, reviewEvaluation } from '../logbook/evaluation.js';
 import { reportHeadline, reviewLogbook } from '../logbook/service.js';
 
 interface AppRow {
   id: string;
+  extendedTo: string | null;
+  extensionNote: string | null;
   studentId: string;
   status: ApplicationStatus;
   form: ApplicationForm;
@@ -63,10 +68,12 @@ const decisionSchema = z
   .refine((b) => b.decision === 'kabul' || (b.note && b.note.length >= 5), { message: 'Ret ve düzeltme için açıklama yazın', path: ['note'] });
 
 const evaluationQuery = z.object({
-  receivedVia: z.enum(EVALUATION_FORM_CHANNELS),
+  receivedVia: z.enum(EVALUATION_FORM_CHANNELS).default('kapali_zarf'),
   receivedOn: z.string().refine(isValidIso, 'Tarih YYYY-AA-GG olmalı'),
   employerResult: z.enum(['olumlu', 'olumsuz']).optional(),
   note: z.string().trim().max(1000).optional(),
+  /** Komisyon zarfı açarken: kapalı ve mühürlü teslim alındı mı. */
+  sealed: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 });
 
 const archiveQuery = z.object({
@@ -99,7 +106,8 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
   async function loadApp(id: string, user: SessionUser): Promise<AppRow> {
     const [row] = await sql<AppRow[]>`
-      SELECT a.id, a.student_id AS "studentId", a.status, a.form, u.full_name AS "studentName", u.student_no AS "studentNo"
+      SELECT a.id, a.student_id AS "studentId", a.status, a.form, u.full_name AS "studentName", u.student_no AS "studentNo",
+             a.logbook_deadline_extended_to AS "extendedTo", a.logbook_extension_note AS "extensionNote"
       FROM applications a JOIN users u ON u.id = a.student_id WHERE a.id = ${id}`;
     if (!row || (user.role === 'ogrenci' && row.studentId !== user.id)) throw notFound('Başvuru');
     return row;
@@ -140,19 +148,31 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const review = lb ? await latestReview(lb.id) : null;
     const [ev] = await sql`
       SELECT e.received_via AS "receivedVia", e.received_on AS "receivedOn", e.employer_result AS "employerResult", e.note,
+             e.ai_report AS "aiReport", e.envelope_sealed AS "envelopeSealed",
              e.original_name AS "originalName", e.size_bytes AS "sizeBytes", e.uploaded_at AS "uploadedAt", u.full_name AS "uploadedByName"
       FROM evaluation_forms e JOIN users u ON u.id = e.uploaded_by WHERE e.application_id = ${id}`;
     const isStudent = user.role === 'ogrenci';
     const t = today();
+    const mmdd = await logbookDeadlineSetting(sql);
+    const deadline = effectiveDeadline(a.form.endDate, mmdd, a.extendedTo);
+    // Süre geçtiyse ilk yükleme kapanır; komisyonun istediği düzeltme yine yüklenebilir.
+    const inTime = t <= deadline || lb?.status === 'duzeltme_istendi';
     const { storagePath: _p, ...logbook } = lb ?? ({} as LogbookRow);
     return {
       applicable: a.status === 'komisyon_onayladi',
       uploadOpensOn: a.form.endDate,
+      deadline,
       canUpload:
-        isStudent && a.status === 'komisyon_onayladi' && t >= a.form.endDate && (!lb || STUDENT_REPLACEABLE.includes(lb.status)),
-      state: closingState(a.form.endDate, t, lb?.status ?? null, !!ev),
+        isStudent && a.status === 'komisyon_onayladi' && t >= a.form.endDate && inTime && (!lb || STUDENT_REPLACEABLE.includes(lb.status)),
+      extension: a.extendedTo ? { until: a.extendedTo, note: a.extensionNote } : null,
+      state: ((st) => (st === 'defter_suresi_gecti' && t <= deadline ? 'defter_bekleniyor' : st))(
+        closingState(a.form.endDate, t, lb?.status ?? null, !!ev, mmdd),
+      ),
       logbook: lb ? logbook : null,
-      review,
+      // Başka öğrencilere ait bağlantılar öğrenciye gösterilmez
+      review: review && isStudent
+        ? { ...review, analysis: { ...review.analysis, warnings: review.analysis.warnings.map(({ related: _r, ...w }) => w) } }
+        : review,
       evaluationForm: ev ? (isStudent ? { receivedOn: ev.receivedOn } : ev) : null,
     };
   });
@@ -165,6 +185,10 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     if (today() < a.form.endDate) throw new HttpError(409, `Staj defteri staj bitince yüklenir (bitiş: ${trDate(a.form.endDate)})`);
     const old = await loadLogbook(id);
     if (old && !STUDENT_REPLACEABLE.includes(old.status)) throw new HttpError(409, `Defter ${LOGBOOK_STATUS_LABELS[old.status].toLowerCase()}; değiştirilemez`);
+    const deadline = effectiveDeadline(a.form.endDate, await logbookDeadlineSetting(sql), a.extendedTo);
+    if (today() > deadline && old?.status !== 'duzeltme_istendi') {
+      throw new HttpError(409, `Staj defteri son teslim tarihi ${trDate(deadline)} geçti; bu dönem için defter kabul edilmiyor. Staj komisyonuyla görüşün.`);
+    }
 
     const file = await req.file({ limits: { fileSize: cfg.LOGBOOK_MAX_MB * 1024 * 1024, files: 1 } });
     if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
@@ -200,6 +224,30 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     await notifyRole(sql, 'komisyon', 'Staj defteri yüklendi', `${a.studentName} (Staj-${a.form.internshipNo}, ${a.form.companyName}) defterini yükledi. ${headline}`, `/basvurular/${id}`);
     reply.code(201);
     return { status: 'komisyon_bekliyor', version, report };
+  });
+
+  // Mazeret: komisyon tek öğrenciye defter süresi uzatır
+  app.post('/api/applications/:id/logbook/extension', async (req) => {
+    const user = requireUser(req, 'komisyon');
+    const { id } = idParam.parse(req.params);
+    const body = z
+      .object({
+        until: z.string().refine(isValidIso, 'Tarih YYYY-AA-GG olmalı').nullable(),
+        note: z.string().trim().max(1000).optional(),
+      })
+      .parse(req.body);
+    const a = await loadApp(id, user);
+    if (body.until) {
+      if (body.until < today()) throw new HttpError(400, 'Uzatma tarihi bugünden önce olamaz');
+      if (!body.note || body.note.length < 5) throw new HttpError(400, 'Uzatmanın nedenini (mazereti) yazın');
+    }
+    await sql`UPDATE applications SET logbook_deadline_extended_to = ${body.until}, logbook_extension_note = ${body.until ? body.note! : null}
+              WHERE id = ${id}`;
+    await event(id, user.id, body.until ? 'defter_suresi_uzatildi' : 'defter_uzatmasi_kaldirildi', body.until ? `${trDate(body.until)} · ${body.note}` : undefined);
+    if (body.until) {
+      await notify(sql, a.studentId, 'Defter teslim süreniz uzatıldı', `Staj komisyonu defter son teslim tarihinizi ${trDate(body.until)} olarak uzattı.\n\nNot: ${body.note}`, `/basvurular/${id}`);
+    }
+    return { until: body.until };
   });
 
   app.get('/api/applications/:id/logbook/file', async (req, reply) => {
@@ -250,19 +298,29 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     requireUser(req, 'komisyon', 'danisman');
     const { status } = z.object({ status: z.enum(['komisyon_bekliyor', 'duzeltme_istendi', 'kabul', 'ret', 'yuklenmedi']).optional() }).parse(req.query);
     if (status === 'yuklenmedi') {
-      return sql`
-        SELECT a.id AS "applicationId", a.form, u.full_name AS "studentName", u.student_no AS "studentNo", NULL AS status
+      const mmdd = await logbookDeadlineSetting(sql);
+      const t = today();
+      const rows = await sql<{ form: ApplicationForm; extendedTo: string | null }[]>`
+        SELECT a.id AS "applicationId", a.form, a.logbook_deadline_extended_to AS "extendedTo", u.full_name AS "studentName", u.student_no AS "studentNo", NULL AS status
         FROM applications a JOIN users u ON u.id = a.student_id
         WHERE a.status = 'komisyon_onayladi' AND a.end_date <= ${today()}
           AND NOT EXISTS (SELECT 1 FROM logbooks l WHERE l.application_id = a.id)
         ORDER BY a.end_date`;
+      return rows.map((r) => {
+        const deadline = effectiveDeadline(r.form.endDate, mmdd, r.extendedTo);
+        return { ...r, deadline, overdue: t > deadline };
+      });
     }
     return sql`
       SELECT a.id AS "applicationId", a.form, u.full_name AS "studentName", u.student_no AS "studentNo",
              l.status, l.version, l.uploaded_at AS "uploadedAt", l.accepted_days AS "acceptedDays", l.page_count AS "pageCount",
              (SELECT count(*)::int FROM jsonb_array_elements(r.report->'analysis'->'warnings') w WHERE w->>'severity' = 'uyari') AS "warningCount",
              (r.report->'ai') IS NOT NULL AND (r.report->'ai') <> 'null'::jsonb AS "hasAi",
-             EXISTS (SELECT 1 FROM evaluation_forms e WHERE e.application_id = a.id) AS "hasEvaluation"
+             EXISTS (SELECT 1 FROM evaluation_forms e WHERE e.application_id = a.id) AS "hasEvaluation",
+             (SELECT count(*)::int FROM evaluation_forms e, jsonb_array_elements(coalesce(e.ai_report->'warnings', '[]'::jsonb)) w
+               WHERE e.application_id = a.id AND w->>'severity' = 'uyari')
+             + (SELECT coalesce(sum(jsonb_array_length(coalesce(e.ai_report->'concerns', '[]'::jsonb))), 0)::int FROM evaluation_forms e WHERE e.application_id = a.id)
+               AS "evaluationIssues"
       FROM logbooks l
       JOIN applications a ON a.id = l.application_id
       JOIN users u ON u.id = a.student_id
@@ -273,7 +331,8 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
   // Sicil fişi: işyerinden gelen formu komisyon ya da staj bürosu tarayıp yükler
   app.post('/api/applications/:id/evaluation-form', async (req, reply) => {
-    const user = requireUser(req, 'komisyon', 'staj_burosu');
+    // Öğrenci kapalı zarfı komisyona verir; komisyon zarfı açar, tarar ve yükler.
+    const user = requireUser(req, 'komisyon');
     const { id } = idParam.parse(req.params);
     const q = evaluationQuery.parse(req.query);
     if (q.receivedOn > today()) throw new HttpError(400, 'Teslim tarihi bugünden sonra olamaz');
@@ -292,25 +351,70 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const originalName = path.basename(file.filename || `sicil-fisi.${ALLOWED_MIME[mime]}`).slice(0, 200);
     const [old] = await sql<{ storagePath: string }[]>`SELECT storage_path AS "storagePath" FROM evaluation_forms WHERE application_id = ${id}`;
     await sql`
-      INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by)
-      VALUES (${id}, ${q.receivedVia}, ${q.receivedOn}, ${q.employerResult ?? null}, ${q.note ?? null}, ${originalName}, ${mime}, ${buf.length}, ${storagePath}, ${user.id})
+      INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by, envelope_sealed)
+      VALUES (${id}, ${q.receivedVia}, ${q.receivedOn}, ${q.employerResult ?? null}, ${q.note ?? null}, ${originalName}, ${mime}, ${buf.length}, ${storagePath}, ${user.id}, ${q.sealed ?? null})
       ON CONFLICT (application_id) DO UPDATE SET received_via = EXCLUDED.received_via, received_on = EXCLUDED.received_on,
+        envelope_sealed = EXCLUDED.envelope_sealed,
         employer_result = EXCLUDED.employer_result, note = EXCLUDED.note, original_name = EXCLUDED.original_name,
         mime_type = EXCLUDED.mime_type, size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path,
         uploaded_by = EXCLUDED.uploaded_by, uploaded_at = now()`;
     if (old) await rm(old.storagePath, { force: true });
-    await event(id, user.id, 'sicil_fisi_alindi', EVALUATION_FORM_CHANNEL_LABELS[q.receivedVia]);
+    await event(
+      id,
+      user.id,
+      'sicil_fisi_alindi',
+      [EVALUATION_FORM_CHANNEL_LABELS[q.receivedVia], q.sealed === true ? 'zarf kapalı ve mühürlü' : q.sealed === false ? 'zarf kapalı/mühürlü DEĞİL' : ''].filter(Boolean).join(' · '),
+    );
+    const aiReport = await reviewEvaluation(reviewDeps, id);
     if (!old) {
       await notify(
         sql,
         a.studentId,
         'Sicil fişiniz ulaştı',
-        `${a.form.companyName} tarafından gönderilen staj sicil fişiniz ${trDate(q.receivedOn)} tarihinde bölüme ulaştı ve arşivlendi.`,
+        `${a.form.companyName} işyerinin doldurduğu staj sicil fişiniz ${trDate(q.receivedOn)} tarihinde komisyona teslim edildi ve arşivlendi.`,
         `/basvurular/${id}`,
       );
     }
     reply.code(201);
-    return { ok: true };
+    return { ok: true, aiReport };
+  });
+
+  app.post('/api/applications/:id/evaluation-form/review', async (req) => {
+    const user = requireUser(req, 'komisyon');
+    const { id } = idParam.parse(req.params);
+    await loadApp(id, user);
+    const [ev] = await sql`SELECT 1 FROM evaluation_forms WHERE application_id = ${id}`;
+    if (!ev) throw notFound('Sicil fişi');
+    return { aiReport: await reviewEvaluation(reviewDeps, id) };
+  });
+
+  // Ayarlar: defter son teslim günü ve ek kurallar (komisyon)
+  app.get('/api/logbook-settings', async (req) => {
+    requireUser(req, ...STAFF);
+    return {
+      deadline: await logbookDeadlineSetting(sql),
+      rules: Object.entries(OPTIONAL_RULES).map(([id, label]) => ({ id, label })),
+      enabledRules: [...(await enabledOptionalRules(sql))],
+    };
+  });
+
+  app.put('/api/logbook-settings', async (req) => {
+    requireUser(req, 'komisyon');
+    const body = z
+      .object({
+        deadline: z.string().refine(isValidMonthDay, 'Son teslim günü AA-GG olmalı (ör. 10-31)').optional(),
+        enabledRules: z.array(z.enum(Object.keys(OPTIONAL_RULES) as [keyof typeof OPTIONAL_RULES])).optional(),
+      })
+      .parse(req.body);
+    if (body.deadline) {
+      await sql`INSERT INTO settings (key, value) VALUES ('defter_son_teslim', ${sql.json(body.deadline)})
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+    }
+    if (body.enabledRules) {
+      await sql`INSERT INTO settings (key, value) VALUES ('ek_kurallar', ${sql.json(body.enabledRules)})
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+    }
+    return { deadline: await logbookDeadlineSetting(sql), enabledRules: [...(await enabledOptionalRules(sql))] };
   });
 
   app.get('/api/applications/:id/evaluation-form/file', async (req, reply) => {
@@ -324,7 +428,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
   });
 
   app.delete('/api/applications/:id/evaluation-form', async (req) => {
-    const user = requireUser(req, 'komisyon', 'staj_burosu');
+    const user = requireUser(req, 'komisyon');
     const { id } = idParam.parse(req.params);
     await loadApp(id, user);
     const [ev] = await sql<{ storagePath: string }[]>`DELETE FROM evaluation_forms WHERE application_id = ${id} RETURNING storage_path AS "storagePath"`;
@@ -351,11 +455,13 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
         evaluationReceivedOn: string | null;
         evaluationVia: string | null;
         employerResult: string | null;
+        extendedTo: string | null;
       }[]
     >`
       SELECT a.id AS "applicationId", a.form, u.full_name AS "studentName", u.student_no AS "studentNo", a.end_date AS "endDate",
              l.status AS "logbookStatus", l.accepted_days AS "acceptedDays", l.decided_at AS "logbookDecidedAt",
-             e.received_on AS "evaluationReceivedOn", e.received_via AS "evaluationVia", e.employer_result AS "employerResult"
+             e.received_on AS "evaluationReceivedOn", e.received_via AS "evaluationVia", e.employer_result AS "employerResult",
+             a.logbook_deadline_extended_to AS "extendedTo"
       FROM applications a
       JOIN users u ON u.id = a.student_id
       LEFT JOIN logbooks l ON l.application_id = a.id
@@ -365,7 +471,13 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
         ${like ? sql`AND (u.full_name ILIKE ${like} OR u.student_no ILIKE ${like} OR a.form->>'companyName' ILIKE ${like})` : sql``}
       ORDER BY a.start_date DESC, u.full_name`;
     const t = today();
-    const out = rows.map((r) => ({ ...r, state: closingState(r.endDate, t, r.logbookStatus, !!r.evaluationReceivedOn) }));
+    const mmdd = await logbookDeadlineSetting(sql);
+    const out = rows.map((r) => {
+      const deadline = effectiveDeadline(r.endDate, mmdd, r.extendedTo);
+      let state = closingState(r.endDate, t, r.logbookStatus, !!r.evaluationReceivedOn, mmdd);
+      if (state === 'defter_suresi_gecti' && t <= deadline) state = 'defter_bekleniyor';
+      return { ...r, deadline, state };
+    });
     return q.state ? out.filter((r) => r.state === q.state) : out;
   }
 

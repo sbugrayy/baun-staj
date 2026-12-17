@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type ApplicationForm, gunAdi, listWorkdays, trDate } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
 import type { LlmProvider } from '../llm/types.js';
+import { reviewEvaluation } from '../logbook/evaluation.js';
 import { reviewLogbook } from '../logbook/service.js';
 import { rowFromForm, studentEk3Template } from '../mail/ek3.js';
 import { fakeTckn, simplePdf } from './demo-applications.js';
@@ -92,7 +93,15 @@ interface ClosingDemo {
   /** Defterde kayıt yazılacak tarihler ve içerikleri. */
   entries: (workdays: string[], holidays: string[]) => { date: string; lines: string[] }[];
   supervisor: string;
-  evaluation?: { receivedOn: string; via: 'kapali_zarf' | 'posta' | 'eposta' | 'elden'; result: 'olumlu' | 'olumsuz' };
+  evaluation?: {
+    receivedOn: string;
+    via: 'kapali_zarf' | 'posta' | 'eposta' | 'elden';
+    result: 'olumlu' | 'olumsuz';
+    attendedDays: number;
+    absentDays: number;
+    /** false: fişte kaşe yok (AI uyarısı görmek için) */
+    stamped: boolean;
+  };
 }
 
 const DEMOS: ClosingDemo[] = [
@@ -118,7 +127,7 @@ const DEMOS: ClosingDemo[] = [
     },
     entries: (days) => days.map((date, i) => ({ date, lines: MEHMET_WORK[i % MEHMET_WORK.length]! })),
     supervisor: 'Bilgisayar Muhendisi Seda Arslan',
-    evaluation: { receivedOn: '2026-08-10', via: 'kapali_zarf', result: 'olumlu' },
+    evaluation: { receivedOn: '2026-08-10', via: 'kapali_zarf', result: 'olumlu', attendedDays: 19, absentDays: 0, stamped: true },
   },
   {
     email: 'can.ozturk@ogr.balikesir.edu.tr',
@@ -146,13 +155,14 @@ const DEMOS: ClosingDemo[] = [
       return dates.map((date, i) => ({ date, lines: CAN_WORK[i % CAN_WORK.length]! }));
     },
     supervisor: 'Sistem Yoneticisi Burak Celik',
+    // Öğrenci kapalı zarfı getirdi; fişte kaşe yok ve devam günü eksik: AI komisyonu uyarır.
+    evaluation: { receivedOn: '2026-08-14', via: 'kapali_zarf', result: 'olumlu', attendedDays: 16, absentDays: 3, stamped: false },
   },
 ];
 
 /** Örnek bitmiş stajları (onaylı başvuru + staj bürosu kaydı + defter + gerekirse sicil fişi) ekler. Varsa atlar. */
 export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmProvider, now = () => new Date()): Promise<number> {
   const [komisyon] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'komisyon' ORDER BY email LIMIT 1`;
-  const [buro] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'staj_burosu' ORDER BY email LIMIT 1`;
   if (!komisyon) return 0;
   const holidays = await sql<{ date: string; name: string }[]>`SELECT date, name FROM holidays`;
   let added = 0;
@@ -247,26 +257,31 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
     await sql`INSERT INTO application_events (application_id, actor_id, type, created_at) VALUES (${id}, ${u.id}, 'defter_yuklendi', ${uploadedAt})`;
     await reviewLogbook({ sql, llm, now, log: (m, err) => console.warn(m, err) }, lb!.id);
 
-    if (d.evaluation && buro) {
+    if (d.evaluation) {
+      const e = d.evaluation;
       const ev = simplePdf([
         'STAJ SICIL FISI (ISYERI DEGERLENDIRME FORMU)',
         'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-        `Ogrenci: ${ascii(f.fullName)} (${f.studentNo})   Isyeri: ${ascii(f.companyName)}`,
-        `Staj: ${trDate(f.startDate)} - ${trDate(f.endDate)}   Devam ettigi gun: ${f.declaredDays}`,
+        `Ogrenci: ${ascii(f.fullName)}`,
+        `Ogrenci No: ${f.studentNo}`,
+        `Isyeri: ${ascii(f.companyName)}`,
+        `Staj: ${trDate(f.startDate)} - ${trDate(f.endDate)}`,
+        `Devam ettigi gun: ${e.attendedDays}   Devamsizlik: ${e.absentDays}`,
         'Ise ilgi: Pekiyi   Sorumluluk: Pekiyi   Ogrenme hizi: Iyi   Iletisim: Pekiyi',
-        'Genel degerlendirme: BASARILI',
-        `Staj Sorumlusu: ${ascii(d.supervisor)}   Imza / Kase [imzali]   Kapali zarf ile gonderilmistir.`,
+        `Genel degerlendirme: ${e.result === 'olumlu' ? 'BASARILI' : 'BASARISIZ'}`,
+        `Staj Sorumlusu: ${ascii(d.supervisor)}   Imza [imzali]${e.stamped ? '   Kase [kaseli]' : ''}`,
       ]);
       const evDir = path.resolve(storageDir, 'evaluation-forms', id);
       await mkdir(evDir, { recursive: true });
       const evPath = path.join(evDir, 'sicil-demo.pdf');
       await writeFile(evPath, ev);
       await sql`
-        INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by, uploaded_at)
-        VALUES (${id}, ${d.evaluation.via}, ${d.evaluation.receivedOn}, ${d.evaluation.result}, 'Örnek veri', 'sicil-fisi.pdf', 'application/pdf',
-                ${ev.length}, ${evPath}, ${buro.id}, ${`${d.evaluation.receivedOn}T11:00:00Z`})`;
+        INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by, uploaded_at, envelope_sealed)
+        VALUES (${id}, ${e.via}, ${e.receivedOn}, ${e.result}, 'Örnek veri: zarf kapalı teslim alındı', 'sicil-fisi.pdf', 'application/pdf',
+                ${ev.length}, ${evPath}, ${komisyon.id}, ${`${e.receivedOn}T11:00:00Z`}, true)`;
       await sql`INSERT INTO application_events (application_id, actor_id, type, note, created_at)
-                VALUES (${id}, ${buro.id}, 'sicil_fisi_alindi', 'Kapalı zarf (elden)', ${`${d.evaluation.receivedOn}T11:00:00Z`})`;
+                VALUES (${id}, ${komisyon.id}, 'sicil_fisi_alindi', 'Öğrenci kapalı zarfla teslim etti', ${`${e.receivedOn}T11:00:00Z`})`;
+      await reviewEvaluation({ sql, llm, now, log: (m, err) => console.warn(m, err) }, id, { notify: false });
     }
     added++;
   }

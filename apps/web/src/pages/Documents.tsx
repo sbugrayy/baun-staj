@@ -19,8 +19,8 @@ const TEMPLATES = [
   { code: 'EK-2', title: 'İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu', doc: 'KDYS.FR.0298', when: 'Yalnızca ücretli stajda (kamu kurumları hariç).' },
   { code: 'EK-3', title: 'Staj ve İşsizlik Fonu Katkı Listesi (xlsx)', doc: 'Excel', when: 'Her başvuruda; şablonun sütunlarını bozmadan doldurun.' },
   { code: 'Transkript', title: 'OBS Transkripti (e-imzalı)', doc: 'OBS', when: 'Dönem içi stajda devam zorunluluğu olmadığını göstermek için.' },
-  { code: 'Defter', title: 'Staj Defteri', doc: '—', when: 'Staj bitince her gün tarihli, staj sorumlusunca imzalı ve kaşeli; başvuru sayfasından tek PDF olarak yüklenir.' },
-  { code: 'Sicil', title: 'Staj Sicil Fişi', doc: '—', when: 'İşyeri doldurur, bölüme kapalı zarfla gönderir; öğrenci yüklemez. Ulaşınca bildirim gelir.' },
+  { code: 'Defter', title: 'Staj Defteri', doc: '—', when: 'Staj bitince her gün tarihli, her sayfası staj sorumlusunca imzalı ve kaşeli; başvuru sayfasından tek PDF (taranmış ya da telefonla çekilmiş olabilir) olarak yüklenir. Son teslim: staj bitişinden sonraki ilk 31 Ekim.' },
+  { code: 'Sicil', title: 'Staj Sicil Fişi', doc: '—', when: 'İşyeri doldurur, kapalı zarfa koyup kaşeler. Öğrenci zarfı açmadan staj komisyonuna teslim eder; sisteme komisyon yükler.' },
 ];
 
 export function Documents() {

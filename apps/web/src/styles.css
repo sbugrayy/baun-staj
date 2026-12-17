@@ -174,3 +174,16 @@ ul.compact { margin: 0; padding-left: 1.1rem; }
 .lb-komisyon_bekliyor, .closing-inceleniyor { background: #e7effa; color: var(--navy-2); }
 .lb-duzeltme_istendi, .closing-duzeltme_istendi, .closing-defter_bekleniyor, .closing-sicil_bekleniyor { background: var(--warn-bg); color: var(--warn); }
 .lb-ret, .closing-defter_reddedildi { background: var(--bad-bg); color: var(--bad); }
+.closing-defter_suresi_gecti { background: var(--bad-bg); color: var(--bad); }
+.sub-card { border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 1rem; margin: 0.8rem 0; }
+.compact-facts { grid-template-columns: repeat(2, 1fr); gap: 0.3rem 1.5rem; }
+.fact-pair { display: grid; grid-template-columns: 9rem 1fr; }
+.settings-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+.settings-row label { width: auto; }
+.settings-row input { width: 5rem; }
+.related-link { margin-right: 0.8rem; font-size: 0.85rem; }
+.block-pill { display: inline-block; margin-top: 0.25rem; }
+.settings-row label.grow { flex: 1; }
+.settings-row label.grow input, .settings-row .date-input { width: 100%; }
+.settings-row .date-input { width: 11rem; }
+details.card summary { list-style-position: inside; }

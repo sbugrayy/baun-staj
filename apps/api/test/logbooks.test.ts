@@ -175,24 +175,57 @@ describe('staj defteri ve sicil fişi', () => {
     expect(st).toMatchObject({ state: 'sicil_bekleniyor', canUpload: false });
   });
 
-  it('sicil fişini komisyon/staj bürosu arşivler; öğrenci yalnızca ulaştığını görür', async () => {
+  it('sicil fişini komisyon zarfı açıp yükler, AI inceler; öğrenci yalnızca ulaştığını görür', async () => {
     const q = 'receivedVia=kapali_zarf&receivedOn=2026-08-31&employerResult=olumlu';
-    expect((await upload(app, student, `/api/applications/${id}/evaluation-form?${q}`, TINY_PDF, 'sicil.pdf')).statusCode).toBe(403);
-    expect((await upload(app, buro, `/api/applications/${id}/evaluation-form?receivedVia=x&receivedOn=2026-08-31`, TINY_PDF)).statusCode).toBe(400);
-    expect((await upload(app, buro, `/api/applications/${id}/evaluation-form?${q}`, TINY_PDF, 'sicil.pdf')).statusCode).toBe(201);
+    const sicil = textPdf([
+      'STAJ SICIL FISI',
+      'Ogrenci: Ayse Yilmaz',
+      'Ogrenci No: 202113709001',
+      'Isyeri: Ornek Yazilim A.S.',
+      'Devam ettigi gun: 18   Devamsizlik: 2',
+      'Genel degerlendirme: BASARILI',
+      'Staj sorumlusu: Imza [imzali]',
+    ]);
+    expect((await upload(app, student, `/api/applications/${id}/evaluation-form?${q}`, sicil, 'sicil.pdf')).statusCode).toBe(403);
+    expect((await upload(app, buro, `/api/applications/${id}/evaluation-form?${q}`, sicil, 'sicil.pdf')).statusCode).toBe(403);
+    expect((await upload(app, komisyon, `/api/applications/${id}/evaluation-form?receivedVia=x&receivedOn=2026-08-31`, sicil)).statusCode).toBe(400);
+    const up = await upload(app, komisyon, `/api/applications/${id}/evaluation-form?${q}`, sicil, 'sicil.pdf');
+    expect(up.statusCode).toBe(201);
+    const ai = up.json().aiReport;
+    expect(ai.extract).toMatchObject({ studentNo: '202113709001', attendedDays: 18, overallResult: 'olumlu', hasSignature: true, hasStamp: false });
+    // E04: 18 < 20 beyan; E09: defterde 15 gün kabul edilebilir kayıt var; E06: devamsızlık (öncelikli, varsayılan açık)
+    expect(ai.warnings.map((w: { code: string }) => w.code)).toEqual(['E03', 'E04', 'E09', 'E06']);
+
+    const kn = (await app.inject({ method: 'GET', url: '/api/notifications', headers: { cookie: komisyon } })).json();
+    expect(kn[0].title).toBe('Sicil fişinde dikkat edilecek nokta');
+    expect(kn[0].body).toContain('18 gün devam');
 
     const st = (await app.inject({ method: 'GET', url: `/api/applications/${id}/logbook`, headers: { cookie: student } })).json();
     expect(st.state).toBe('tamamlandi');
     expect(st.evaluationForm).toEqual({ receivedOn: '2026-08-31' });
     const staff = (await app.inject({ method: 'GET', url: `/api/applications/${id}/logbook`, headers: { cookie: komisyon } })).json();
-    expect(staff.evaluationForm).toMatchObject({ receivedVia: 'kapali_zarf', employerResult: 'olumlu', uploadedByName: 'Fakülte Staj Bürosu' });
+    expect(staff.evaluationForm).toMatchObject({ receivedVia: 'kapali_zarf', employerResult: 'olumlu', uploadedByName: 'Dr. Öğr. Üyesi Komisyon Üyesi' });
+    expect(staff.evaluationForm.aiReport.warnings).toHaveLength(4);
 
     expect((await app.inject({ method: 'GET', url: `/api/applications/${id}/evaluation-form/file`, headers: { cookie: student } })).statusCode).toBe(403);
-    const file = await app.inject({ method: 'GET', url: `/api/applications/${id}/evaluation-form/file`, headers: { cookie: komisyon } });
+    const file = await app.inject({ method: 'GET', url: `/api/applications/${id}/evaluation-form/file`, headers: { cookie: buro } });
     expect(file.statusCode).toBe(200);
     expect(file.headers['content-type']).toBe('application/pdf');
     const notes = (await app.inject({ method: 'GET', url: '/api/notifications', headers: { cookie: student } })).json();
     expect(notes[0].title).toBe('Sicil fişiniz ulaştı');
+  });
+
+  it('ek kurallar komisyon kapatınca uygulanmaz; zarf mühürsüzse uyarır', async () => {
+    const off = await app.inject({ method: 'PUT', url: '/api/logbook-settings', headers: { cookie: komisyon }, payload: { enabledRules: [] } });
+    expect(off.json().enabledRules).toEqual([]);
+    const r = (await app.inject({ method: 'POST', url: `/api/applications/${id}/evaluation-form/review`, headers: { cookie: komisyon } })).json();
+    expect(r.aiReport.warnings.map((w: { code: string }) => w.code)).toEqual(['E03', 'E04', 'E09']);
+    await app.inject({ method: 'PUT', url: '/api/logbook-settings', headers: { cookie: komisyon }, payload: { enabledRules: ['E_ISYERI_TARIH', 'E_OLUMSUZ_ONCELIK'] } });
+    expect((await app.inject({ method: 'PUT', url: '/api/logbook-settings', headers: { cookie: buro }, payload: { enabledRules: [] } })).statusCode).toBe(403);
+
+    const sicil = textPdf(['Ogrenci No: 202113709001', 'Devam ettigi gun: 15', 'Imza Kase']);
+    const up = await upload(app, komisyon, `/api/applications/${id}/evaluation-form?receivedOn=2026-08-31&sealed=false`, sicil, 'sicil.pdf');
+    expect(up.json().aiReport.warnings.map((w: { code: string }) => w.code)).toEqual(['E10', 'E04']);
   });
 
   it('arşiv kapanış durumunu listeler ve CSV verir', async () => {
@@ -207,6 +240,102 @@ describe('staj defteri ve sicil fişi', () => {
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.body.charCodeAt(0)).toBe(0xfeff);
     expect(csv.body).toContain('Öğrenci No;Ad Soyad');
-    expect(csv.body).toContain('202113709001;Ayşe Yılmaz;Staj-I;Yaz;Örnek Yazılım A.Ş.;03.08.2026;28.08.2026;20;15;Defter kabul edildi;31.08.2026;olumlu;Tamamlandı');
+    expect(csv.body).toContain('202113709001;Ayşe Yılmaz;Staj-I;Yaz;Örnek Yazılım A.Ş.;03.08.2026;28.08.2026;20;15;Defter kabul edildi;31.08.2026;;Tamamlandı');
+  });
+});
+
+describe('defter son teslim tarihi ve taranmış defter', () => {
+  let app: FastifyInstance;
+  let sql: Sql;
+  const llm = new SpyLlm();
+  let student: string;
+  let komisyon: string;
+
+  beforeAll(async () => {
+    ({ app, sql } = await setup({ llm, today: '2026-11-02' }));
+    student = await login(app, AYSE);
+    komisyon = await login(app, KOMISYON);
+  });
+  afterAll(async () => {
+    await app.close();
+    await sql.end();
+  });
+
+  it('31 Ekim geçtiyse ilk defter kabul edilmez; komisyon günü değiştirebilir', async () => {
+    const id = await approved(sql, validForm);
+    const st = (await app.inject({ method: 'GET', url: `/api/applications/${id}/logbook`, headers: { cookie: student } })).json();
+    expect(st).toMatchObject({ deadline: '2026-10-31', canUpload: false, state: 'defter_suresi_gecti' });
+    const res = await upload(app, student, `/api/applications/${id}/logbook`, defterPdf(WORKDAYS));
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toContain('31.10.2026');
+
+    const bad = await app.inject({ method: 'PUT', url: '/api/logbook-settings', headers: { cookie: komisyon }, payload: { deadline: '02-30' } });
+    expect(bad.statusCode).toBe(400);
+    await app.inject({ method: 'PUT', url: '/api/logbook-settings', headers: { cookie: komisyon }, payload: { deadline: '11-15' } });
+    expect((await upload(app, student, `/api/applications/${id}/logbook`, defterPdf(WORKDAYS))).statusCode).toBe(201);
+    await app.inject({ method: 'PUT', url: '/api/logbook-settings', headers: { cookie: komisyon }, payload: { deadline: '10-31' } });
+
+    // Süre geçtikten sonra komisyonun istediği düzeltme yine yüklenebilir
+    await app.inject({ method: 'POST', url: `/api/applications/${id}/logbook/decision`, headers: { cookie: komisyon }, payload: { decision: 'duzeltme', note: 'İmzalar eksik.' } });
+    expect((await upload(app, student, `/api/applications/${id}/logbook`, defterPdf(WORKDAYS))).statusCode).toBe(201);
+    const list = (await app.inject({ method: 'GET', url: '/api/logbooks?status=yuklenmedi', headers: { cookie: komisyon } })).json();
+    expect(list).toEqual([]);
+  });
+
+  it('komisyon mazeretli öğrenciye süre uzatır', async () => {
+    const id = await approved(sql, { ...validForm, startDate: '2026-07-06', endDate: '2026-07-31', declaredDays: 19 });
+    expect((await upload(app, student, `/api/applications/${id}/logbook`, defterPdf(WORKDAYS))).statusCode).toBe(409);
+    const noNote = await app.inject({ method: 'POST', url: `/api/applications/${id}/logbook/extension`, headers: { cookie: komisyon }, payload: { until: '2026-11-20' } });
+    expect(noNote.statusCode).toBe(400);
+    const ok = await app.inject({ method: 'POST', url: `/api/applications/${id}/logbook/extension`, headers: { cookie: komisyon }, payload: { until: '2026-11-20', note: 'Sağlık raporu sundu.' } });
+    expect(ok.statusCode).toBe(200);
+    const st = (await app.inject({ method: 'GET', url: `/api/applications/${id}/logbook`, headers: { cookie: student } })).json();
+    expect(st).toMatchObject({ deadline: '2026-11-20', canUpload: true, state: 'defter_bekleniyor', extension: { until: '2026-11-20' } });
+    const notes = (await app.inject({ method: 'GET', url: '/api/notifications', headers: { cookie: student } })).json();
+    expect(notes[0].title).toBe('Defter teslim süreniz uzatıldı');
+    expect((await upload(app, student, `/api/applications/${id}/logbook`, defterPdf(WORKDAYS))).statusCode).toBe(201);
+  });
+
+  it('aynı işyerindeki başka öğrencinin defteriyle aynı kayıtları komisyona gösterir, öğrenciye adını göstermez', async () => {
+    await sql`UPDATE settings SET value = '"12-31"' WHERE key = 'defter_son_teslim'`;
+    const [m] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = 'mehmet.kaya@ogr.balikesir.edu.tr'`;
+    const [other] = await sql<{ id: string }[]>`
+      INSERT INTO applications (student_id, status, form, internship_type, start_date, end_date, kvkk_consent_at, submitted_at)
+      VALUES (${m!.id}, 'komisyon_onayladi', ${sql.json({ ...validForm, fullName: 'Mehmet Kaya', studentNo: '202113709002', companyName: 'ÖRNEK YAZILIM A.Ş' })}, 'yaz', '2026-08-03', '2026-08-28', now(), now())
+      RETURNING id`;
+    const mehmet = await login(app, 'mehmet.kaya@ogr.balikesir.edu.tr');
+    expect((await upload(app, mehmet, `/api/applications/${other!.id}/logbook`, defterPdf(WORKDAYS))).statusCode).toBe(201);
+    // Ayşe'nin ilk testteki defteri aynı içerikte; yeniden incelenince eşleşme bulunur
+    const [ayseApp] = await sql<{ id: string }[]>`SELECT a.id FROM applications a JOIN logbooks l ON l.application_id = a.id JOIN users u ON u.id = a.student_id
+                                                   WHERE u.email = ${AYSE} AND a.start_date = '2026-08-03'`;
+    const r = (await app.inject({ method: 'POST', url: `/api/applications/${ayseApp!.id}/logbook/review`, headers: { cookie: komisyon } })).json();
+    const d13 = r.report.analysis.warnings.find((w: { code: string }) => w.code === 'D13');
+    expect(d13.related).toEqual([other!.id]);
+    const st = (await app.inject({ method: 'GET', url: `/api/applications/${ayseApp!.id}/logbook`, headers: { cookie: student } })).json();
+    const sd13 = st.review.analysis.warnings.find((w: { code: string }) => w.code === 'D13');
+    expect(sd13.related).toBeUndefined();
+  });
+
+  it('metni olmayan (taranmış) defteri sayfa sayfa AI ile okuyup denetler', async () => {
+    const id = await approved(sql, { ...validForm, startDate: '2026-08-31', endDate: '2026-09-25', declaredDays: 20 });
+    await sql`INSERT INTO settings (key, value) VALUES ('defter_son_teslim', '"12-31"') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    const seen: number[] = [];
+    llm.transcribePages = async (images, first) => {
+      seen.push(first, images.length);
+      return `=== Sayfa ${first} ===\nTarih: 31.08.2026\nOryantasyon egitimi aldim ve gelistirme ortamini kurdum, ekip ile tanistim.\nTarih: 01.09.2026\nGit deposunu klonladim, ilk hata kaydini inceleyip duzeltme istegi actim.`;
+    };
+    const res = await upload(app, student, `/api/applications/${id}/logbook`, TINY_PDF, 'tarama.pdf');
+    expect(res.statusCode).toBe(201);
+    const r = res.json().report;
+    expect(seen).toEqual([1, 1]);
+    expect(r.textSource).toBe('ai_okuma');
+    expect(r.ocrPages).toBe(1);
+    expect(r.analysis.validEntryDays).toBe(2);
+    const codes = r.analysis.warnings.map((w: { code: string }) => w.code);
+    expect(codes[0]).toBe('D11');
+    expect(codes).toContain('D03');
+    expect(codes).toContain('D12');
+    expect(r.analysis.warnings.find((w: { code: string }) => w.code === 'D12').message).toContain('imza görünmeyen sayfalar: 1');
+    expect(llm.calls.at(-1)!.text).toContain('Oryantasyon');
   });
 });
