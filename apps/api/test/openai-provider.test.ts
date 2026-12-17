@@ -60,4 +60,28 @@ describe('OpenAiCompatibleProvider', () => {
     expect(bodies[1].model).toBe('vl');
     expect(bodies[1].messages[1].content[1].image_url.url).toBe('data:image/png;base64,BBBB');
   });
+
+  it('sayfaları okur ve sicil fişi alanlarını güvenli biçimde ayrıştırır', async () => {
+    const bodies: any[] = [];
+    const answers = [
+      '=== Sayfa 3 ===\nTarih: 06.07.2026',
+      JSON.stringify({ extract: { studentNo: '202113709001', attendedDays: '19', startDate: '06.07.2026', overallResult: 'BAŞARILI', hasStamp: true }, concerns: ['Silinti var', 3] }),
+    ];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ choices: [{ message: { content: answers.shift() } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = new OpenAiCompatibleProvider({ baseUrl: 'https://x/v1', apiKey: 'k', visionModel: 'vl', textModel: 't', timeoutMs: 1000, fetchImpl });
+    const img = { mimeType: 'image/jpeg' as const, base64: 'CC' };
+    expect(await p.transcribePages([img, img], 3)).toContain('Sayfa 3');
+    expect(bodies[0].model).toBe('vl');
+    expect(bodies[0].messages[1].content[0].text).toContain('3, 4');
+    const ctx = { fullName: 'A B', studentNo: '1', companyName: 'C', startDate: '2026-07-06', endDate: '2026-07-31', declaredDays: 19, saturdayIncluded: false };
+    const r = await p.reviewEvaluationForm({ images: [img], text: '', ctx });
+    expect(r.extract).toEqual({
+      studentName: null, studentNo: '202113709001', companyName: null, startDate: null, endDate: null,
+      attendedDays: 19, absentDays: null, overallResult: 'olumlu', hasSignature: null, hasStamp: true,
+    });
+    expect(r.concerns).toEqual(['Silinti var']);
+  });
 });

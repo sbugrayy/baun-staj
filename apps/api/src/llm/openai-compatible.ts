@@ -1,7 +1,25 @@
 import { z } from 'zod';
-import type { LogbookAiSummary } from '@baun-staj/shared';
-import { documentReviewSystemPrompt, documentReviewUserPrompt, extractJson, logbookSystemPrompt, logbookUserPrompt } from './prompts.js';
-import type { ChatMessage, DocumentReviewInput, DocumentReviewResult, LlmProvider, LogbookSummaryInput } from './types.js';
+import { foldTr, type LogbookAiSummary } from '@baun-staj/shared';
+import {
+  documentReviewSystemPrompt,
+  documentReviewUserPrompt,
+  evaluationSystemPrompt,
+  evaluationUserPrompt,
+  extractJson,
+  logbookSystemPrompt,
+  logbookUserPrompt,
+  transcribeSystemPrompt,
+} from './prompts.js';
+import type {
+  ChatMessage,
+  DocumentImage,
+  DocumentReviewInput,
+  DocumentReviewResult,
+  EvaluationReviewInput,
+  EvaluationReviewResult,
+  LlmProvider,
+  LogbookSummaryInput,
+} from './types.js';
 
 const reviewSchema = z.object({
   extracted: z.record(z.unknown()).optional(),
@@ -26,6 +44,40 @@ const logbookSchema = z.object({
   technologies: strList(12),
   concerns: strList(6),
 });
+
+const isoOrNull = z
+  .unknown()
+  .transform((v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : null));
+const strOrNull = z.unknown().transform((v) => (typeof v === 'string' && v.trim() ? v.trim() : null));
+const intOrNull = z.unknown().transform((v) => {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 400 ? n : null;
+});
+const boolOrNull = z.unknown().transform((v) => (typeof v === 'boolean' ? v : null));
+
+const evaluationSchema = z.object({
+  extract: z.object({
+    studentName: strOrNull,
+    studentNo: strOrNull,
+    companyName: strOrNull,
+    startDate: isoOrNull,
+    endDate: isoOrNull,
+    attendedDays: intOrNull,
+    absentDays: intOrNull,
+    overallResult: z.unknown().transform((v) => {
+      const t = typeof v === 'string' ? foldTr(v).trim() : '';
+      if (/^(olumsuz|basarisiz|kaldi)/.test(t)) return 'olumsuz' as const;
+      if (/^(olumlu|basarili|gecti)/.test(t)) return 'olumlu' as const;
+      return null;
+    }),
+    hasSignature: boolOrNull,
+    hasStamp: boolOrNull,
+  }),
+  concerns: strList(6),
+});
+
+const imageParts = (images: DocumentImage[]) =>
+  images.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType};base64,${img.base64}` } }));
 
 export interface OpenAiCompatibleOptions {
   baseUrl: string;
@@ -99,7 +151,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     const user: unknown = useImages
       ? [
           { type: 'text', text: logbookUserPrompt(input) },
-          ...input.images.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType};base64,${img.base64}` } })),
+          ...imageParts(input.images),
         ]
       : logbookUserPrompt(input);
     const text = await this.complete(
@@ -111,6 +163,31 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       true,
     );
     return logbookSchema.parse(extractJson(text));
+  }
+
+  async transcribePages(images: DocumentImage[], firstPageNo: number): Promise<string> {
+    if (!images.length) return '';
+    const pages = images.map((_, i) => firstPageNo + i).join(', ');
+    return this.complete(
+      this.visionModel,
+      [
+        { role: 'system', content: transcribeSystemPrompt() },
+        { role: 'user', content: [{ type: 'text', text: `Sayfa numaraları sırasıyla: ${pages}.` }, ...imageParts(images)] },
+      ],
+      false,
+    );
+  }
+
+  async reviewEvaluationForm(input: EvaluationReviewInput): Promise<EvaluationReviewResult> {
+    const text = await this.complete(
+      this.visionModel,
+      [
+        { role: 'system', content: evaluationSystemPrompt() },
+        { role: 'user', content: [{ type: 'text', text: evaluationUserPrompt(input) }, ...imageParts(input.images)] },
+      ],
+      true,
+    );
+    return evaluationSchema.parse(extractJson(text)) as EvaluationReviewResult;
   }
 
   async chat(messages: ChatMessage[]): Promise<string> {

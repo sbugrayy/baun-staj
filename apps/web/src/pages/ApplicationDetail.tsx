@@ -42,7 +42,9 @@ const EVENT_LABELS: Record<string, string> = {
   defter_kabul: 'Komisyon staj defterini kabul etti',
   defter_duzeltme: 'Komisyon defterde düzeltme istedi',
   defter_ret: 'Komisyon staj defterini reddetti',
-  sicil_fisi_alindi: 'İşyerinin sicil fişi ulaştı, arşivlendi',
+  sicil_fisi_alindi: 'Sicil fişi komisyona teslim edildi, arşivlendi',
+  defter_suresi_uzatildi: 'Komisyon defter süresini uzattı',
+  defter_uzatmasi_kaldirildi: 'Defter süre uzatması kaldırıldı',
   sicil_fisi_silindi: 'Sicil fişi arşivden kaldırıldı',
 };
 
