@@ -14,7 +14,18 @@ export async function metaRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
 
   app.get('/api/meta/checklist', async () => ({
     version: deps.checklist.version,
-    items: deps.checklist.items.map((i) => ({ id: i.id, baslik: i.baslik, onem: i.onem, kural: i.kural })),
+    items: deps.checklist.items.map((i) => ({
+      id: i.id,
+      no: i.no,
+      grup: i.grup,
+      bolum: i.bolum,
+      baslik: i.baslik,
+      onem: i.onem,
+      yontem: i.yontem,
+      kural: i.kural,
+      kosullar: i.kosullar,
+    })),
+    definitions: deps.checklist.definitions,
   }));
 
   app.get('/api/meta/holidays', async () => sql`SELECT date, name FROM holidays ORDER BY date`);

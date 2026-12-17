@@ -106,15 +106,24 @@ Anahtarı sohbete, koda ya da issue'lara yapıştırmayın.
 
 ## Ön kontrol nasıl çalışır
 
-Kontrol listesi `config/kontrol-listesi.yaml` dosyasındadır; maddeler koddan bağımsız güncellenebilir.
+Kontrol listesi `config/kontrol-listesi.yaml` dosyasındadır (sürüm 1.0). Ana kaynak, staj komisyonunun
+**EK-1 Denetim Kuralları**dır (KDYS.FR.0296, sürüm 1): `M00`–`M26` maddeleri belgedeki numaralarla aynıdır
+(23 iptal edildi, 24 maddesi 0 ile birleştirildi). `E01`–`E10` bölüm ek kontrolleridir (evrak seti, hesap/form/EK-1
+eşleşmesi, başvuru penceresi, Pazartesi başlangıcı, Staj-I/II tekrarı, dönem içi staj, EK-2/EK-3, kaşedeki kurum adı,
+yetkili ile aynı soyad uyarısı, komisyon onay alanı).
 
-1. **Kural motoru** (`apps/api/src/checklist/rules.ts`) form verisiyle kesin doğrulanabilen maddeleri çalıştırır:
-   G01 evrak seti, G02 form türü, F03 dosya-alan uyumu, O01 TCKN, O02 doğum tarihi, O03 hesapla eşleşme, O04 iletişim,
-   O05 önceki stajlar, T01 Pazartesi başlangıcı, T02 iş günü sayısı, T03 başvuru penceresi, T04 sınav çakışması,
-   T05 dönem içi gün seçimi, U02 EK-3 yapısı.
-2. Kalan, belge içeriğine dayalı maddeler (şablon sürümü, imza/kaşe, işyeri bilgileri, çapraz tutarlılık…) her belge
-   için **tek LLM isteğiyle** sayfa görüntüsü ve öğrencinin form bilgileriyle birlikte gönderilir. Model emin değilse
-   "kontrol edilemedi" der; bu maddeler komisyona not olarak düşer, başvuruyu durdurmaz.
+Her maddenin `yontem` alanı denetim kurallarındaki değerlendirme yöntemidir:
+
+| Yöntem | Ne olur |
+| --- | --- |
+| `kural` | Görsel dil modeli EK-1'deki değeri **yazıldığı gibi** okur, karar `rules.ts` içinde kodla verilir (öğrenci no, TCKN, telefon/e-posta biçimi, E/H alanları, tarih biçimi, kaşe istisnası, madde 21 teslim süresi, madde 26 iş günü ve akademik takvim). |
+| `model` | Model belgeye bakıp karar verir (belge türü, çalışan/mühendis sayısı, başlık kutusu). |
+| `model_pdf` | Model kararına ek olarak PDF'in iç yapısı incelenir (`lib/pdf-inspect.ts`): taranmamış PDF'te ıslak imza/kaşe olamaz; taranmış sayfanın üzerine ayrıca eklenmiş resim ve başka başvuruda birebir tekrar eden resim komisyona işaretlenir. |
+
+1. PDF ise önce iç yapısı incelenir; ayrı eklenmiş resimlerin özetleri `document_image_hashes` tablosuna yazılır.
+2. Her belge **tek model isteğiyle** gider: model EK-1 alanlarını okur (`EK1_FIELDS`) ve modelle karar verilen
+   maddelere karar verir; isteme ortak tanımlar ve PDF bulguları eklenir. Model emin değilse "kontrol edilemedi" der.
+   Model kullanılamıyorsa (`LLM_PROVIDER=mock`) kural maddeleri başvuru formundaki değerlere bakar ve bunu bulguda yazar.
 3. "Engelleyici" önemde bir hata varsa başvuru gerekçesiyle geri çevrilir. Öğrenci düzeltir ya da en az 20 karakterlik
    gerekçeyle komisyona gönderir; komisyon ekranında "Israr" etiketiyle görünür.
 

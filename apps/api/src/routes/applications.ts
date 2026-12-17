@@ -21,6 +21,38 @@ import type { AppDeps } from '../app.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { notify, notifyRole } from '../lib/notify.js';
+import { inspectPdf, type PdfInspection } from '../lib/pdf-inspect.js';
+import type { Sql } from '../db.js';
+import type { CheckDocument } from '../checklist/rules.js';
+
+/** Bir resim bu kadar farklı başvuruda varsa şablonun parçası (logo vb.) sayılır, tekrar sayılmaz. */
+const TEMPLATE_IMAGE_MIN_APPS = 5;
+
+/**
+ * PDF'i inceler, ayrı eklenmiş resimlerin özetlerini kaydeder ve başka başvurularda
+ * birebir tekrar edenleri bulur (madde 19, 20, 22: "aynı görüntü başka belgelerde tekrar etmez").
+ */
+export async function inspectAndRecord(sql: Sql, applicationId: string, doc: CheckDocument): Promise<PdfInspection | null> {
+  const p = await inspectPdf(doc.path);
+  if (!p) return null;
+  await sql`DELETE FROM document_image_hashes WHERE application_id = ${applicationId} AND kind = ${doc.kind}`;
+  const imgs = p.overlayImages.filter((i) => i.sha256);
+  for (const i of imgs) {
+    await sql`
+      INSERT INTO document_image_hashes (application_id, kind, page, sha256, width, height)
+      VALUES (${applicationId}, ${doc.kind}, ${i.page}, ${i.sha256}, ${i.width}, ${i.height}) ON CONFLICT DO NOTHING`;
+  }
+  const hashes = [...new Set(imgs.map((i) => i.sha256))];
+  const rows = hashes.length
+    ? await sql<{ sha256: string; n: number }[]>`
+        SELECT sha256, count(DISTINCT application_id)::int AS n FROM document_image_hashes
+        WHERE sha256 IN ${sql(hashes)} AND application_id <> ${applicationId} GROUP BY sha256`
+    : [];
+  const duplicates = rows
+    .filter((r) => r.n > 0 && r.n < TEMPLATE_IMAGE_MIN_APPS)
+    .map((r) => ({ sha256: r.sha256, otherApplications: r.n }));
+  return { ...p, duplicates };
+}
 
 interface ApplicationRow {
   id: string;
@@ -173,12 +205,14 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
 
     const [old] = await sql<{ storagePath: string }[]>`
       SELECT storage_path AS "storagePath" FROM application_documents WHERE application_id = ${id} AND kind = ${kind}`;
+    // Yükleme anı madde 21'de "teslim" tarihidir; uygulama saati (deps.now) testte sabitlenebilsin diye ondan alınır.
+    const uploadedAt = deps.now();
     await sql`
-      INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path)
-      VALUES (${id}, ${kind}, ${originalName}, ${mime}, ${buf.length}, ${storagePath})
+      INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path, uploaded_at)
+      VALUES (${id}, ${kind}, ${originalName}, ${mime}, ${buf.length}, ${storagePath}, ${uploadedAt})
       ON CONFLICT (application_id, kind) DO UPDATE SET original_name = EXCLUDED.original_name,
         mime_type = EXCLUDED.mime_type, size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path,
-        uploaded_at = now()`;
+        uploaded_at = EXCLUDED.uploaded_at`;
     if (old) await rm(old.storagePath, { force: true });
     await event(id, user.id, 'belge_yuklendi', kind);
     reply.code(201);
@@ -216,8 +250,10 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const row = await load(id, user);
     if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Başvuru zaten gönderildi');
 
-    const documents = await sql<{ kind: DocumentKind; mimeType: string; path: string }[]>`
-      SELECT kind, mime_type AS "mimeType", storage_path AS path FROM application_documents WHERE application_id = ${id}`;
+    const documents = await sql<{ kind: DocumentKind; mimeType: string; path: string; uploadedAt: string }[]>`
+      SELECT kind, mime_type AS "mimeType", storage_path AS path,
+             to_char(uploaded_at AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD"T"HH24:MI:SS') AS "uploadedAt"
+      FROM application_documents WHERE application_id = ${id}`;
     const holidays = await sql<{ date: string; name: string }[]>`SELECT date, name FROM holidays ORDER BY date`;
     const calendar = await sql<CalendarEvent[]>`
       SELECT academic_year AS "academicYear", kind, title, start_date AS start, end_date AS "end" FROM academic_calendar_events WHERE approved`;
@@ -237,6 +273,7 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
         approvedInternshipNos: approved.map((a) => a.no),
         today: toIso(deps.now()),
       },
+      inspect: (doc) => inspectAndRecord(sql, id, doc),
       log: (msg, err) => req.log.warn({ err }, msg),
     });
 

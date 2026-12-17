@@ -88,6 +88,12 @@ export interface Finding {
   message?: string;
   /** Bulgunun kaynağı: kural motoru mu, LLM mi. */
   source: 'kural' | 'llm';
+  /** Denetim kurallarındaki madde numarası (ör. 21). */
+  no?: number;
+  /** 'denetim': hocanın EK-1 denetim kuralları; 'ek': bölüm ek kontrolleri. */
+  group?: 'denetim' | 'ek';
+  /** Karar yöntemi: kural, model, model_pdf, kural_model. */
+  method?: string;
 }
 
 export type Verdict = 'gecti' | 'geri_cevrildi';
@@ -96,5 +102,10 @@ export interface CheckReport {
   verdict: Verdict;
   findings: Finding[];
   model?: string;
+  checklistVersion?: string;
+  /** Modelin EK-1/EK-1A'dan okuduğu alanlar (komisyon ekranında gösterilir). */
+  extracted?: Record<string, unknown>;
+  /** PDF iç yapı incelemesi (belge türüne göre). */
+  pdf?: Record<string, unknown>;
   createdAt: string;
 }
