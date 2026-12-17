@@ -33,6 +33,31 @@ interface ApplicationRow {
   updatedAt: string;
 }
 
+/** AI ret bildirimi: engelleyici hataları gerekçeleriyle sıralar (Telegram'da da okunur kalsın diye kısa). */
+export function rejectionSummary(report: CheckReport, max = 5): string {
+  const errors = report.findings.filter((f) => f.status === 'hata');
+  const blocking = errors.filter((f) => f.severity === 'engelleyici');
+  const shown = [...blocking, ...errors.filter((f) => f.severity !== 'engelleyici')].slice(0, max);
+  const lines = shown.map((f) => `• ${f.title}${f.message ? `: ${f.message}` : ''}`);
+  if (errors.length > shown.length) lines.push(`… ve ${errors.length - shown.length} madde daha`);
+  return [
+    `Ön kontrol ${blocking.length} engelleyici sorun buldu:`,
+    ...lines,
+    '',
+    'Düzeltip yeniden gönderebilir ya da bulgulara katılmıyorsanız gerekçe yazarak komisyona iletebilirsiniz.',
+  ].join('\n');
+}
+
+function decisionText(decision: 'onayla' | 'reddet' | 'duzeltme', note?: string): string {
+  const base =
+    decision === 'onayla'
+      ? 'Başvurunuz komisyon tarafından onaylandı. EK-1 formunuz ve EK-3 bilgileriniz staj bürosuna iletilecek.'
+      : decision === 'reddet'
+        ? 'Başvurunuz komisyon tarafından reddedildi.'
+        : 'Komisyon başvurunuzda düzeltme istedi. Düzeltip yeniden gönderin.';
+  return note ? `${base}\n\nKomisyon notu: ${note}` : base;
+}
+
 const EDITABLE: ApplicationStatus[] = ['taslak', 'ai_geri_cevirdi', 'duzeltme_istendi'];
 
 const createSchema = z.object({ form: applicationFormSchema, kvkkConsent: z.literal(true, { errorMap: () => ({ message: 'KVKK açık rızası gerekli' }) }) });
@@ -225,7 +250,10 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     });
     await event(id, user.id, report.verdict === 'gecti' ? 'on_kontrol_gecti' : 'on_kontrol_geri_cevirdi');
     if (status === 'komisyon_bekliyor') {
+      await notify(sql, user.id, 'Başvurunuz ön kontrolden geçti', 'Başvurunuz komisyon onayına gönderildi. Karar verilince bildirim alacaksınız.', `/basvurular/${id}`);
       await notifyRole(sql, 'komisyon', 'Yeni staj başvurusu', `${user.fullName} başvurusu ön kontrolden geçti.`, `/basvurular/${id}`);
+    } else {
+      await notify(sql, user.id, 'Başvurunuz ön kontrolde geri çevrildi', rejectionSummary(report), `/basvurular/${id}`);
     }
     return { status, report };
   });
@@ -259,7 +287,7 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       body.decision === 'onayla' ? 'komisyon_onayladi' : body.decision === 'reddet' ? 'komisyon_reddetti' : 'duzeltme_istendi';
     await sql`UPDATE applications SET status = ${status}, updated_at = now() WHERE id = ${id}`;
     await event(id, user.id, `komisyon_${body.decision}`, body.note);
-    await notify(sql, row.studentId, `Başvurunuz: ${STATUS_LABELS[status]}`, body.note ?? 'Başvurunuz komisyon tarafından onaylandı.', `/basvurular/${id}`);
+    await notify(sql, row.studentId, `Başvurunuz: ${STATUS_LABELS[status]}`, decisionText(body.decision, body.note), `/basvurular/${id}`);
     return { status };
   });
 

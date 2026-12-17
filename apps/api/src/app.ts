@@ -13,6 +13,8 @@ import { applicationRoutes } from './routes/applications.js';
 import { bureauRoutes } from './routes/bureau.js';
 import { calendarRoutes } from './routes/calendar.js';
 import { metaRoutes } from './routes/meta.js';
+import { telegramRoutes } from './routes/telegram.js';
+import { createTelegramClient, type TelegramClient } from './telegram/client.js';
 
 export interface AppDeps {
   cfg: Config;
@@ -24,9 +26,12 @@ export interface AppDeps {
   fetchImpl?: typeof fetch;
   /** Staj bürosu e-postası; verilmezse SMTP ayarına göre seçilir (testlerde sahtesi). */
   mailer?: Mailer;
+  /** Telegram istemcisi; verilmezse TELEGRAM_BOT_TOKEN'a göre seçilir (testlerde sahtesi). */
+  telegram?: TelegramClient;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  deps.telegram ??= createTelegramClient(deps.cfg);
   const app = Fastify({
     logger: deps.cfg.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 1024 * 1024,
@@ -51,5 +56,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await applicationRoutes(app, deps);
   await calendarRoutes(app, deps);
   await bureauRoutes(app, deps);
+  await telegramRoutes(app, deps);
   return app;
 }

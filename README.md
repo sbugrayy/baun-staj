@@ -17,12 +17,13 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Komisyon: liste, onay / düzeltme / ret, sistem içi bildirim | ✅ |
 | İş günü hesabı (Pazar ve resmi tatiller sayılmaz, Cumartesi isteğe bağlı) | ✅ |
 | Evrak sayfası | ✅ (şablon listesi, bölüm sayfasına bağlantı) |
-| Akademik takvimin oidb.balikesir.edu.tr'den çekilmesi ve başvuru penceresinin türetilmesi | ⏳ sonraki adım |
+| Akademik takvimin oidb.balikesir.edu.tr'den çekilmesi ve başvuru penceresinin türetilmesi | ✅ (komisyon butonla çeker) |
 | Staj bürosuna toplu gönderim: tek EK-3 Excel listesi + onaylı EK-1/EK-1A ekleri (SMTP; yoksa .eml) | ✅ |
 | İmzalı EK-1'in öğrenciye dönmesi | ⏳ |
 | Staj defteri PDF + AI özet, sicil fişi arşivi, Google Sheets'e aktarma | ⏳ |
 | RAG sohbet asistanı (yönerge + el kitabı, tarih hesabı) | ⏳ |
-| Telegram bildirimi, okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
+| Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
+| Okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
 
 ## Teknoloji
 
@@ -125,6 +126,23 @@ Kontrol listesi `config/kontrol-listesi.yaml` dosyasındadır; maddeler koddan b
   sınavlara giren / yaz okuluna katılan öğrenciyi bağlar, sistem bunu henüz bilemiyor).
 - Başvuru penceresi (T03) akademik takvimden türetilir (aşağıya bakın). Komisyon o yılın takvimini onaylamadıysa
   madde "kontrol edilemedi" olur.
+
+## Telegram bildirimleri
+
+Her bildirim önce sistem içinde (Bildirimler sayfası) kaydedilir; kullanıcı Telegram'ını bağladıysa aynı kayıt
+bota da iletilir. E-posta yalnızca staj bürosuna gider.
+
+- **Bağlama:** Bildirimler → *Telegram'ı bağla* 15 dakika geçerli 8 haneli bir kod üretir. `t.me/<bot>?start=KOD`
+  bağlantısına dokunmak ya da bota `/start KOD` yazmak hesabı bağlar. Kart birkaç saniyede bir yoklayıp kendiliğinden güncellenir.
+- **Bot komutları:** `/durum` (öğrenci: son başvurular; komisyon: bekleyen sayıları), `/ayril` (bağlantıyı kaldır).
+- **Gönderilen olaylar:** ön kontrolde geri çevrilme (engelleyici bulgular gerekçeleriyle), ön kontrolden geçip komisyona
+  gitme, komisyon onayı / düzeltme / ret (komisyon notuyla), staj bürosuna iletim; komisyona yeni / ısrar edilen başvuru,
+  staj bürosuna yeni liste.
+- **İletim:** `notifications.telegram_status` bir kuyruk gibi çalışır (`bekliyor` → `gonderildi`). Geçici hatada
+  30 sn, 1, 2, 4 dk arayla 5 kez denenir; kullanıcı botu engellediyse bağlantı kaldırılır. Bot mesajları webhook yerine
+  long polling ile alınır (alan adı/HTTPS gerekmez).
+- **Anahtar yoksa:** mesajlar `STORAGE_DIR/telegram-outbox.jsonl` dosyasına yazılır, bağlama arayüzdeki
+  *Bağlanmayı benzet* düğmesiyle denenir. Kurulum: [docs/kurulum.md](docs/kurulum.md#5c-telegram-botu-isteğe-bağlı).
 
 ## Akademik takvim ve başvuru pencereleri
 
