@@ -328,7 +328,8 @@ function CheckResult({ report }: { report: CheckReport }) {
   const list = showAll ? report.findings : problems;
   const denetim = list.filter((f) => f.group !== 'ek');
   const ek = list.filter((f) => f.group === 'ek');
-  const fields = Object.entries(report.extracted ?? {}).filter(([k]) => FIELD_TEXT[k]);
+  const ex = report.extracted ?? {};
+  const fields = Object.keys(FIELD_TEXT).filter((k) => k in ex).map((k) => [k, ex[k]] as const);
   return (
     <div className={`card ${report.verdict === 'gecti' ? 'ok-card' : 'bad-card'}`}>
       <h2>Ön kontrol sonucu</h2>
