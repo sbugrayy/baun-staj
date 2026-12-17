@@ -16,7 +16,9 @@ import { bureauRoutes } from './routes/bureau.js';
 import { calendarRoutes } from './routes/calendar.js';
 import { logbookRoutes } from './routes/logbooks.js';
 import { metaRoutes } from './routes/meta.js';
+import { exportRoutes } from './routes/exports.js';
 import { telegramRoutes } from './routes/telegram.js';
+import { createSheetsClient, type SheetsClient } from './sheets/client.js';
 import { createTelegramClient, type TelegramClient } from './telegram/client.js';
 
 export interface AppDeps {
@@ -34,10 +36,13 @@ export interface AppDeps {
   /** Sohbet asistanının gömme ve yeniden sıralama modelleri; verilmezse ayara göre seçilir. */
   embedder?: Embedder;
   reranker?: Reranker | null;
+  /** Google Sheets istemcisi; verilmezse GOOGLE_* ayarlarına göre seçilir (testlerde sahtesi). */
+  sheets?: SheetsClient;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   deps.telegram ??= createTelegramClient(deps.cfg);
+  deps.sheets ??= createSheetsClient(deps.cfg);
   const app = Fastify({
     logger: deps.cfg.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 1024 * 1024,
@@ -65,5 +70,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await telegramRoutes(app, deps);
   await logbookRoutes(app, deps);
   await assistantRoutes(app, deps);
+  await exportRoutes(app, deps);
   return app;
 }

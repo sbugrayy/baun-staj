@@ -126,6 +126,7 @@ Sunucu bot mesajlarını long polling ile alır; dışarıya port açmak gerekme
 (ikincisinde `TELEGRAM_POLLING=false`). Anahtar yoksa mesajlar `storage` biriminde `telegram-outbox.jsonl` dosyasına yazılır:
 `docker compose exec api tail /data/storage/telegram-outbox.jsonl`.
 
+<<<<<<< HEAD
 ## 5d. Sohbet asistanı (ek ayar gerekmez)
 
 Asistan, Evren anahtarı eklendiğinde aynı anahtarla gömme (`qwen3-embedding-8b`), yeniden sıralama
@@ -142,6 +143,32 @@ ASSISTANT_HOURLY_LIMIT=30                # kullanıcı başına saatlik soru sı
 Bilgi tabanı `config/bilgi-tabani/*.md` dosyalarıdır; açılışta indekslenir. Model değişince bütün parçalar yeniden
 gömülür. Komisyon **Asistan → Bilgi tabanı** ekranından yeniden indeksleyebilir, SSS ekleyebilir ve cevapsız
 soruları görebilir. Durum: `docker compose logs api | grep "Asistan bilgi tabanı"`.
+=======
+## 5d. Google Sheets aktarımı (isteğe bağlı)
+
+Komisyon *Başvurular* ekranındaki **Google Sheets'e aktar** düğmesiyle listeyi bir tabloya yazar (seçili sekme her
+seferinde baştan yazılır). T.C. kimlik no, doğum tarihi ve telefon aktarılmaz. Kimlik bilgisi yoksa düğme deneme
+modunda çalışır; Excel/CSV indirme her durumda vardır.
+
+1. [Google Cloud Console](https://console.cloud.google.com/)'da bir proje açın, **Google Sheets API**'yi etkinleştirin.
+2. *IAM ve Yönetici → Hizmet hesapları → Hizmet hesabı oluştur*; rol vermeye gerek yok. Hesabın *Anahtarlar* sekmesinden
+   *Anahtar ekle → JSON* ile anahtarı indirin.
+3. Aktarılacak Google E-Tablosunu açın, *Paylaş* ile hizmet hesabının e-postasını (`...@...iam.gserviceaccount.com`)
+   **Düzenleyici** olarak ekleyin.
+4. `.env`'e ekleyin (anahtarı sohbete ya da repoya koymayın):
+
+```bash
+base64 -w0 ~/indirilen-anahtar.json       # tek satırlık çıktıyı kopyalayın, sonra dosyayı silebilirsiniz
+```
+
+```bash
+GOOGLE_SHEETS_ID=https://docs.google.com/spreadsheets/d/<tablo-kimliği>/edit
+GOOGLE_SERVICE_ACCOUNT_JSON=<base64 çıktısı>
+```
+
+5. `docker compose up -d api`. Düğmeye basınca hata çıkarsa ileti nedenini söyler (ör. tablo paylaşılmamışsa
+   "Düzenleyici olarak paylaşın"). Deneme modunda yazılan dosyalar: `docker compose exec api ls /data/storage/sheets-outbox`.
+>>>>>>> origin/main
 
 ## 6. Başlat
 
