@@ -8,7 +8,9 @@ import type { Config } from './config.js';
 import type { Sql } from './db.js';
 import { HttpError } from './lib/http.js';
 import type { LlmProvider } from './llm/types.js';
+import type { Mailer } from './mail/mailer.js';
 import { applicationRoutes } from './routes/applications.js';
+import { bureauRoutes } from './routes/bureau.js';
 import { calendarRoutes } from './routes/calendar.js';
 import { metaRoutes } from './routes/meta.js';
 
@@ -20,6 +22,8 @@ export interface AppDeps {
   now: () => Date;
   /** Dış istekler (takvim sayfası); testlerde sahtesi verilir. */
   fetchImpl?: typeof fetch;
+  /** Staj bürosu e-postası; verilmezse SMTP ayarına göre seçilir (testlerde sahtesi). */
+  mailer?: Mailer;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -46,5 +50,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await metaRoutes(app, deps);
   await applicationRoutes(app, deps);
   await calendarRoutes(app, deps);
+  await bureauRoutes(app, deps);
   return app;
 }

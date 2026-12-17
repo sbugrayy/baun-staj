@@ -23,6 +23,7 @@ interface Detail {
   lastCheck: CheckReport | null;
   events: { type: string; note: string | null; createdAt: string; actorName: string | null }[];
   editable: boolean;
+  bureauDispatch: { id: string; status: string; sentAt: string | null } | null;
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -35,6 +36,7 @@ const EVENT_LABELS: Record<string, string> = {
   komisyon_onayla: 'Komisyon onayladı',
   komisyon_reddet: 'Komisyon reddetti',
   komisyon_duzeltme: 'Komisyon düzeltme istedi',
+  staj_burosuna_iletildi: 'EK-1 ve EK-3 bilgileri staj bürosuna iletildi',
 };
 
 function requiredDocs(f: ApplicationForm): DocumentKind[] {
@@ -47,6 +49,7 @@ function requiredDocs(f: ApplicationForm): DocumentKind[] {
 export function ApplicationDetail() {
   const { id } = useParams();
   const { user } = useSession();
+  const staff = user?.role === 'komisyon' || user?.role === 'staj_burosu';
   const [a, setA] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -204,6 +207,34 @@ export function ApplicationDetail() {
               Reddet
             </button>
           </div>
+        </div>
+      )}
+
+      {a.status === 'komisyon_onayladi' && (
+        <div className={`card ${a.bureauDispatch?.sentAt ? 'ok-card' : 'warn-card'}`}>
+          <h2>Staj bürosu</h2>
+          {a.bureauDispatch?.sentAt ? (
+            <p>
+              Onaylı EK-1 formu ve EK-3 bilgileri {new Date(a.bureauDispatch.sentAt).toLocaleString('tr-TR')} tarihinde SGK işe giriş
+              işlemleri için Fakülte Staj Bürosuna iletildi.
+              {staff && (
+                <>
+                  {' '}
+                  <Link to={`/gonderimler/${a.bureauDispatch.id}`}>Gönderimi aç</Link>
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="muted">
+              {a.bureauDispatch ? 'Staj bürosuna gönderim denendi ancak tamamlanamadı; komisyon yeniden gönderecek.' : 'Komisyon, onaylı başvuruları toplu olarak staj bürosuna gönderecek.'}
+              {staff && (
+                <>
+                  {' '}
+                  <Link to="/gonderimler">Gönderim ekranı</Link>
+                </>
+              )}
+            </p>
+          )}
         </div>
       )}
 

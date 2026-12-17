@@ -88,12 +88,32 @@ Anahtarı sohbete, koda ya da GitHub'a yapıştırmayın; yalnızca bu `.env` do
 Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROVIDER=mock` ile çalışır, belge maddeleri
 "kontrol edilemedi" olarak komisyona düşer.
 
+## 5b. Staj bürosu e-postası (isteğe bağlı)
+
+Komisyon **Staj bürosu** ekranından onaylı başvuruları toplu gönderir: tek e-postada tüm öğrencileri içeren EK-3
+Excel listesi ve her öğrencinin onaylı EK-1/EK-1A formu. E-posta yalnızca staj bürosu adresine gider; öğrencilere
+sistem içi bildirim düşer.
+
+SMTP ayarlanmazsa e-posta gönderilmez, ekleriyle birlikte `.eml` dosyası olarak saklanır (ekrandan indirilebilir,
+Outlook/Thunderbird ile açılır). Gerçek gönderim için `.env`'e ekleyin ve `docker compose up -d api` çalıştırın:
+
+```bash
+SMTP_HOST=smtp.ornek.edu.tr
+SMTP_PORT=587
+SMTP_USER=staj-noreply@ornek.edu.tr
+SMTP_PASS=...                       # sohbete ya da koda yapıştırmayın
+MAIL_FROM="BAÜ Bilgisayar Müh. Staj Komisyonu <staj-noreply@ornek.edu.tr>"
+STAJ_BUROSU_EMAIL=gercek-staj-burosu@ornek.edu.tr
+```
+
+Deneme sırasında `STAJ_BUROSU_EMAIL`'i kendi adresinize ayarlayın; aksi halde örnek adres kullanılır.
+
 ## 6. Başlat
 
 ```bash
 docker compose up -d --build              # ilk derleme birkaç dakika sürer
 docker compose ps                         # üç servis de "running" / "healthy" olmalı
-docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları ve örnek veri
+docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları, örnek veri ve 3 onaylı örnek başvuru
 curl -s localhost:8080/api/health         # HTTP_PORT neyse; {"ok":true,"llm":"mock",...}
 ```
 

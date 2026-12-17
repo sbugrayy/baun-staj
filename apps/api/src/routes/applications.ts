@@ -99,7 +99,18 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       SELECT e.type, e.note, e.created_at AS "createdAt", u.full_name AS "actorName"
       FROM application_events e LEFT JOIN users u ON u.id = e.actor_id
       WHERE e.application_id = ${id} ORDER BY e.created_at`;
-    return { ...row, student, documents, lastCheck: lastCheck?.report ?? null, events, editable: EDITABLE.includes(row.status) };
+    const [bureauDispatch] = await sql`
+      SELECT d.id, d.status, d.sent_at AS "sentAt" FROM bureau_dispatch_items i
+      JOIN bureau_dispatches d ON d.id = i.dispatch_id WHERE i.application_id = ${id}`;
+    return {
+      ...row,
+      student,
+      documents,
+      lastCheck: lastCheck?.report ?? null,
+      events,
+      editable: EDITABLE.includes(row.status),
+      bureauDispatch: bureauDispatch ?? null,
+    };
   });
 
   app.put('/api/applications/:id', async (req) => {

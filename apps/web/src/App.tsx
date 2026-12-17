@@ -6,6 +6,7 @@ import { ApplicationDetail } from './pages/ApplicationDetail';
 import { ApplicationEdit } from './pages/ApplicationEdit';
 import { ApplicationList } from './pages/ApplicationList';
 import { Calendar } from './pages/Calendar';
+import { DispatchDetailPage, Dispatches } from './pages/Dispatches';
 import { Documents } from './pages/Documents';
 import { Login } from './pages/Login';
 import { Notifications } from './pages/Notifications';
@@ -41,6 +42,7 @@ export function App() {
           <NavLink to="/basvurular">{user.role === 'ogrenci' ? 'Başvurularım' : 'Başvurular'}</NavLink>
           {user.role === 'ogrenci' && <NavLink to="/basvurular/yeni">Yeni başvuru</NavLink>}
           {user.role === 'komisyon' && <NavLink to="/takvim">Takvim</NavLink>}
+          {(user.role === 'komisyon' || user.role === 'staj_burosu') && <NavLink to="/gonderimler">Staj bürosu</NavLink>}
           <NavLink to="/evrak">Evrak</NavLink>
           <NavLink to="/bildirimler">
             Bildirimler{unread > 0 && <span className="badge">{unread}</span>}
@@ -64,6 +66,12 @@ export function App() {
           <Route path="/basvurular/:id" element={<ApplicationDetail />} />
           <Route path="/basvurular/:id/duzenle" element={<ApplicationEdit />} />
           {user.role === 'komisyon' && <Route path="/takvim" element={<Calendar />} />}
+          {(user.role === 'komisyon' || user.role === 'staj_burosu') && (
+            <>
+              <Route path="/gonderimler" element={<Dispatches />} />
+              <Route path="/gonderimler/:id" element={<DispatchDetailPage />} />
+            </>
+          )}
           <Route path="/evrak" element={<Documents />} />
           <Route path="/bildirimler" element={<Notifications onRead={() => setUnread(0)} />} />
           <Route path="*" element={<p>Sayfa bulunamadı.</p>} />

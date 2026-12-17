@@ -14,6 +14,24 @@ const envSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().default(10),
   CHECKLIST_PATH: z.string().optional(),
 
+  /**
+   * Staj bürosuna giden e-posta (yalnız toplu EK-3 listesi ve onaylı EK-1'ler).
+   * SMTP_HOST boşsa e-posta gönderilmez; .eml dosyası STORAGE_DIR/outbox altına yazılır.
+   */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().default(587),
+  /** 465 için true (doğrudan TLS); 587'de STARTTLS kendiliğinden kullanılır. */
+  SMTP_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().default('BAÜ Bilgisayar Müh. Staj Komisyonu <staj-noreply@balikesir.edu.tr>'),
+  /** Staj bürosu adresi. Boşsa veritabanındaki settings.staj_burosu_email kullanılır. */
+  STAJ_BUROSU_EMAIL: z.string().email().optional(),
+  /** Gönderimin bir kopyası (ör. komisyon ortak adresi). */
+  STAJ_BUROSU_CC: z.string().email().optional(),
+  /** Tek e-postadaki eklerin toplam üst sınırı; aşılırsa daha az başvuru seçilmesi istenir. */
+  MAIL_MAX_ATTACHMENT_MB: z.coerce.number().min(1).default(20),
+
   /** mock: LLM çağırmadan çalışır. openai: OpenAI uyumlu API (Evren dahil). */
   LLM_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
   LLM_BASE_URL: z.string().default('https://evren-llmapi.ssyz.org.tr/v1'),
@@ -52,6 +70,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (cfg.LLM_PROVIDER === 'openai' && !cfg.LLM_API_KEY) {
     throw new Error('LLM_PROVIDER=openai için LLM_API_KEY ortam değişkeni gerekli');
+  }
+  if (cfg.SMTP_HOST && cfg.SMTP_USER && !cfg.SMTP_PASS) {
+    throw new Error('SMTP_USER verildiyse SMTP_PASS de gerekli');
   }
   return cfg;
 }
