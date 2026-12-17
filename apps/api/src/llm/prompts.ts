@@ -1,5 +1,5 @@
-import { DOCUMENT_LABELS } from '@baun-staj/shared';
-import type { DocumentReviewInput } from './types.js';
+import { DOCUMENT_LABELS, trDate } from '@baun-staj/shared';
+import type { DocumentReviewInput, LogbookSummaryInput } from './types.js';
 
 export function documentReviewSystemPrompt(): string {
   return [
@@ -24,6 +24,36 @@ export function documentReviewUserPrompt(input: DocumentReviewInput): string {
     input.text ? `Belgenin metin içeriği:\n${input.text.slice(0, 20_000)}` : '',
     `Kontrol maddeleri:\n${items}`,
     'Her madde için bir bulgu döndür.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+export function logbookSystemPrompt(): string {
+  return [
+    'Sen Balıkesir Üniversitesi Bilgisayar Mühendisliği staj komisyonuna yardım eden bir asistansın.',
+    'Görevin: öğrencinin staj defterini okuyup komisyon üyesinin hızlıca değerlendirebilmesi için ÖZET çıkarmak.',
+    'Stajı ya da defteri ASLA kabul veya reddetmezsin, not ya da gün sayısı önermezsin; kararı komisyon verir.',
+    'Yalnızca defterde yazanı özetle, uydurma bilgi ekleme. Emin olmadığın şeyi yazma.',
+    '"concerns" alanına komisyonun bakması gereken somut noktaları yaz: mühendislikle ilgisiz ya da çok yüzeysel işler,',
+    'günler arasında çelişki, staj yeri/tarih tutarsızlığı, imza-kaşe eksikliği (görüntü verildiyse), anlamsız ya da şablon metin.',
+    'Kural denetiminin zaten bulduğu tarih/gün eksiklerini tekrar etme.',
+    'Yanıtın YALNIZCA şu biçimde geçerli bir JSON olsun (Türkçe):',
+    '{"summary": "4-8 cümlelik özet: hangi işyerinde, hangi ekipte, hangi işler yapıldı, öğrencinin kendi katkısı",',
+    ' "topics": ["yapılan iş başlıkları, en fazla 8"], "technologies": ["kullanılan araç/dil/teknoloji, en fazla 12"],',
+    ' "concerns": ["dikkat edilecek nokta, en fazla 6; yoksa boş dizi"]}',
+  ].join('\n');
+}
+
+export function logbookUserPrompt(input: LogbookSummaryInput): string {
+  const c = input.ctx;
+  return [
+    `Öğrenci: ${c.fullName} (${c.studentNo})`,
+    `Onaylı staj: ${c.companyName}, ${trDate(c.startDate)} – ${trDate(c.endDate)}, ${c.declaredDays} iş günü`,
+    input.ruleWarnings.length ? `Kural denetiminin bulduğu uyarılar:\n${input.ruleWarnings.map((w) => `- ${w}`).join('\n')}` : '',
+    input.text.trim()
+      ? `Defterin metni:\n${input.text.slice(0, 60_000)}`
+      : 'Defterin metni çıkarılamadı (taranmış). Ekteki sayfa görüntülerini oku.',
   ]
     .filter(Boolean)
     .join('\n\n');

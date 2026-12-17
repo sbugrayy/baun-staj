@@ -125,6 +125,7 @@ describe('LLM bulguları', () => {
   const fake: LlmProvider = {
     name: 'fake',
     visionModel: 'fake-vl',
+    textModel: 'fake-t',
     async reviewDocument(input) {
       seen.push(input);
       return {
@@ -134,6 +135,9 @@ describe('LLM bulguları', () => {
             : { itemId: i.id, status: 'gecti' as const },
         ),
       };
+    },
+    async summarizeLogbook() {
+      return { summary: '', topics: [], technologies: [], concerns: [] };
     },
     async chat() {
       return '';

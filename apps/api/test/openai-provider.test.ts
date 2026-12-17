@@ -25,4 +25,23 @@ describe('OpenAiCompatibleProvider', () => {
     const p = new OpenAiCompatibleProvider({ baseUrl: 'https://x/v1', apiKey: 'k', visionModel: 'vl', textModel: '', timeoutMs: 1000, fetchImpl });
     await expect(p.chat([{ role: 'user', content: 'merhaba' }])).rejects.toThrow('HTTP 429');
   });
+
+  it('defter özetinde metin varsa metin modelini, taranmışsa görüntü modelini kullanır', async () => {
+    const bodies: any[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      const content = JSON.stringify({ summary: 'Özet.', topics: ['API'], technologies: ['Go', 7, ''], concerns: [] });
+      return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = new OpenAiCompatibleProvider({ baseUrl: 'https://x/v1', apiKey: 'k', visionModel: 'vl', textModel: 't', timeoutMs: 1000, fetchImpl });
+    const ctx = { fullName: 'A B', studentNo: '1', companyName: 'C', startDate: '2026-08-03', endDate: '2026-08-28', declaredDays: 20, saturdayIncluded: false };
+    const r = await p.summarizeLogbook({ text: '03.08.2026 iş', images: [], ctx, ruleWarnings: ['Eksik gün'] });
+    expect(r).toEqual({ summary: 'Özet.', topics: ['API'], technologies: ['Go'], concerns: [] });
+    expect(bodies[0].model).toBe('t');
+    expect(bodies[0].messages[0].content).toContain('ASLA kabul veya reddetmezsin');
+    expect(bodies[0].messages[1].content).toContain('Eksik gün');
+    await p.summarizeLogbook({ text: ' ', images: [{ mimeType: 'image/png', base64: 'BBBB' }], ctx, ruleWarnings: [] });
+    expect(bodies[1].model).toBe('vl');
+    expect(bodies[1].messages[1].content[1].image_url.url).toBe('data:image/png;base64,BBBB');
+  });
 });

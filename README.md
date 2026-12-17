@@ -20,7 +20,8 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Akademik takvimin oidb.balikesir.edu.tr'den çekilmesi ve başvuru penceresinin türetilmesi | ✅ (komisyon butonla çeker) |
 | Staj bürosuna toplu gönderim: tek EK-3 Excel listesi + onaylı EK-1/EK-1A ekleri (SMTP; yoksa .eml) | ✅ |
 | İmzalı EK-1'in öğrenciye dönmesi | ⏳ |
-| Staj defteri PDF + AI özet, sicil fişi arşivi, Google Sheets'e aktarma | ⏳ |
+| Staj defteri PDF + AI özet ve tarih/gün denetimi, komisyonun kabul ettiği gün, sicil fişi arşivi, arşiv CSV | ✅ |
+| Google Sheets'e aktarma | ⏳ |
 | RAG sohbet asistanı (yönerge + el kitabı, tarih hesabı) | ⏳ |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
 | Okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
@@ -84,7 +85,8 @@ geçmek için yalnızca `LLM_BASE_URL` ve model adları değişir. `LLM_PROVIDER
 | Sohbet asistanı (RAG) | `gemma-4-31b` | Türkçe, 256K bağlam, ucuz. Zor sorular için `glm-5.3` (amiral, ~14× pahalı) değerlendirilebilir. |
 | RAG gömme | `qwen3-embedding-8b` | Türkçe gömme ölçütü TR-TEB'de birinci. |
 | RAG yeniden sıralama | `qwen3-reranker-8b` | Aynı ailede sıralayıcı. |
-| Taranmış belge metni (gerekirse) | `dots-ocr` | `/v1/ocr` ucu; sicil fişi ve defter PDF'i için düşünülebilir. |
+| Staj defteri özeti | `gemma-4-31b` (`LLM_TEXT_MODEL`) | Defter metni (pdftotext) 256K bağlama sığar; taranmış defterde ilk 6 sayfa görüntüsü aynı modele (`LLM_VISION_MODEL`) gider. |
+| Taranmış belge metni (gerekirse) | `dots-ocr` | `/v1/ocr` ucu; taranmış defterlerde 6 sayfadan fazlası gerekirse sonraki adım. |
 
 Bilgiler Evren'in "Modeller ve API" sayfasından alındı (Aralık 2026). Hafta içi 09:00–18:00 fiyatlar ×2 uygulanıyor.
 
@@ -126,6 +128,31 @@ Kontrol listesi `config/kontrol-listesi.yaml` dosyasındadır; maddeler koddan b
   sınavlara giren / yaz okuluna katılan öğrenciyi bağlar, sistem bunu henüz bilemiyor).
 - Başvuru penceresi (T03) akademik takvimden türetilir (aşağıya bakın). Komisyon o yılın takvimini onaylamadıysa
   madde "kontrol edilemedi" olur.
+
+## Staj defteri ve sicil fişi
+
+Komisyonun onayladığı stajda, **staj bitiş tarihinden itibaren** başvuru sayfasında "Staj defteri" kartı açılır.
+
+1. **Öğrenci** defteri tek PDF olarak yükler (`LOGBOOK_MAX_MB`, varsayılan 30). Komisyon karar verene kadar ya da
+   komisyon düzeltme isterse yeniden yükleyebilir; her yükleme yeni sürüm ve yeni ön inceleme demektir.
+2. **Kural denetimi** (`packages/shared/src/logbook.ts`) defter metnindeki satır başı tarihlerden günlük kayıtları çıkarır
+   ve staj tarihleriyle karşılaştırır. Uyarılar: D03 kaydı olmayan iş günü, D04 staj tarihleri dışında kayıt, D05 Pazar /
+   resmi tatil / seçilmeyen güne kayıt, D06 kayıtlı gün beyan edilenden az, D07 birbirinin aynısı (kopyala-yapıştır)
+   kayıtlar; bilgi notları: D01 metin yok (taranmış), D08 çok kısa kayıt, D09/D10 öğrenci adı veya işyeri adı geçmiyor.
+3. **AI özeti** (Evren, `gemma-4-31b`): 4–8 cümlelik özet, yapılan işler, kullanılan teknolojiler ve "dikkat edilecek
+   noktalar" (mühendislikle ilgisiz işler, çelişkiler, imza/kaşe eksikliği vb.). AI **kabul/ret ya da gün önermez**.
+   AI hata verirse kural raporu yine kaydedilir; komisyon "Yeniden incele" ile tekrarlar. `LLM_PROVIDER=mock`'ta
+   defterden çıkarımla "deneme modu" özeti üretilir ve ekranda öyle yazar.
+4. **Komisyon** kabul edilen iş gününü girer (beyan edilenden az ise gerekçe zorunlu), ya da düzeltme ister / reddeder.
+   Öğrenciye sistem içi + Telegram bildirimi gider. Defter kuyruğu: **Defterler** sayfası.
+5. **Sicil fişi** işyerinden bölüme kapalı zarfla (ya da posta/e-posta) gelir; komisyon ya da staj bürosu tarayıp
+   başvuru sayfasından arşive ekler (ulaşma tarihi, kanal, işyeri görüşü). Öğrenci dosyayı **göremez**, yalnızca ulaştığını
+   görür ve bildirim alır.
+6. **Arşiv** sayfası (komisyon, staj bürosu, danışman): yıl / durum / arama filtreli liste ve Excel için CSV
+   (`;` ayraçlı, UTF-8 BOM). Durumlar: staj sürüyor → defter bekleniyor → defter komisyonda → sicil fişi bekleniyor → tamamlandı.
+
+Örnek veri (`pnpm db:seed`) 2026 yazında bitmiş iki sahte staj ekler: Mehmet Kaya (eksiksiz defter, sicil fişi ulaşmış)
+ve Can Öztürk (son 3 gün yazılmamış, 15 Temmuz tatiline kayıt, iki gün kopya; sicil fişi yok).
 
 ## Telegram bildirimleri
 

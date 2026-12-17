@@ -1,0 +1,352 @@
+import { type IsoDate, isValidIso, trDate, weekday } from './dates.js';
+import type { Holiday } from './holidays.js';
+import { listWorkdays } from './workdays.js';
+
+/**
+ * Staj defteri kural denetimi. Defterin metninden günlük kayıtları (tarih başlıklı bölümler)
+ * çıkarır, staj tarihleriyle karşılaştırır ve komisyon için UYARI üretir.
+ * Defteri kabul ya da reddetmez: son karar ve kabul edilen gün sayısı komisyonundur.
+ */
+
+export const LOGBOOK_STATUSES = ['komisyon_bekliyor', 'duzeltme_istendi', 'kabul', 'ret'] as const;
+export type LogbookStatus = (typeof LOGBOOK_STATUSES)[number];
+
+export const LOGBOOK_STATUS_LABELS: Record<LogbookStatus, string> = {
+  komisyon_bekliyor: 'Komisyon incelemesi bekliyor',
+  duzeltme_istendi: 'Defterde düzeltme istendi',
+  kabul: 'Defter kabul edildi',
+  ret: 'Defter reddedildi',
+};
+
+export const EVALUATION_FORM_CHANNELS = ['kapali_zarf', 'posta', 'eposta', 'elden'] as const;
+export type EvaluationFormChannel = (typeof EVALUATION_FORM_CHANNELS)[number];
+export const EVALUATION_FORM_CHANNEL_LABELS: Record<EvaluationFormChannel, string> = {
+  kapali_zarf: 'Kapalı zarf (elden)',
+  posta: 'Posta / kargo',
+  eposta: 'İşyerinden e-posta',
+  elden: 'Elden (zarfsız)',
+};
+
+/** Onaylı bir stajın kapanış durumu (defter + sicil fişi). */
+export type ClosingState =
+  | 'devam_ediyor'
+  | 'defter_bekleniyor'
+  | 'inceleniyor'
+  | 'duzeltme_istendi'
+  | 'sicil_bekleniyor'
+  | 'tamamlandi'
+  | 'defter_reddedildi';
+
+export const CLOSING_STATE_LABELS: Record<ClosingState, string> = {
+  devam_ediyor: 'Staj sürüyor',
+  defter_bekleniyor: 'Defter bekleniyor',
+  inceleniyor: 'Defter komisyonda',
+  duzeltme_istendi: 'Defterde düzeltme istendi',
+  sicil_bekleniyor: 'Sicil fişi bekleniyor',
+  tamamlandi: 'Tamamlandı',
+  defter_reddedildi: 'Defter reddedildi',
+};
+
+export function closingState(endDate: string, today: string, logbook: LogbookStatus | null, hasEvaluation: boolean): ClosingState {
+  if (logbook === 'ret') return 'defter_reddedildi';
+  if (logbook === 'kabul') return hasEvaluation ? 'tamamlandi' : 'sicil_bekleniyor';
+  if (logbook === 'duzeltme_istendi') return 'duzeltme_istendi';
+  if (logbook === 'komisyon_bekliyor') return 'inceleniyor';
+  return endDate > today ? 'devam_ediyor' : 'defter_bekleniyor';
+}
+
+export interface LogbookEntry {
+  date: IsoDate;
+  text: string;
+  words: number;
+}
+
+export type LogbookWarningSeverity = 'uyari' | 'bilgi';
+
+export interface LogbookWarning {
+  code: string;
+  severity: LogbookWarningSeverity;
+  title: string;
+  message: string;
+  dates?: IsoDate[];
+}
+
+export interface LogbookAnalysis {
+  textChars: number;
+  pageCount: number;
+  /** Defterde bulunan günlük kayıtlar (tarih ve kelime sayısı). */
+  entries: { date: IsoDate; words: number }[];
+  /** Staj tarihlerine göre kayıt beklenen iş günleri. */
+  expectedDates: IsoDate[];
+  missingDates: IsoDate[];
+  outOfRangeDates: IsoDate[];
+  offDayDates: IsoDate[];
+  duplicateGroups: IsoDate[][];
+  /** Aralık içinde, çalışılan güne denk gelen farklı kayıt günü sayısı. */
+  validEntryDays: number;
+  warnings: LogbookWarning[];
+}
+
+export interface LogbookContext {
+  fullName: string;
+  studentNo: string;
+  companyName: string;
+  startDate: IsoDate;
+  endDate: IsoDate;
+  declaredDays: number;
+  saturdayIncluded: boolean;
+  selectedWeekdays?: number[];
+}
+
+const MONTHS: Record<string, number> = {
+  ocak: 1, subat: 2, mart: 3, nisan: 4, mayis: 5, haziran: 6,
+  temmuz: 7, agustos: 8, eylul: 9, ekim: 10, kasim: 11, aralik: 12,
+};
+
+const FOLD: Record<string, string> = { ç: 'c', Ç: 'c', ğ: 'g', Ğ: 'g', ı: 'i', İ: 'i', I: 'i', ö: 'o', Ö: 'o', ş: 's', Ş: 's', ü: 'u', Ü: 'u' };
+
+/** Türkçe harfleri ASCII'ye indirip küçük harfe çevirir (karşılaştırma için). */
+export function foldTr(s: string): string {
+  return s.replace(/[çÇğĞıİIöÖşŞüÜ]/g, (c) => FOLD[c]!).toLowerCase();
+}
+
+const NUMERIC_DATE = /(\d{1,2})[./-](\d{1,2})[./-](\d{4})|(\d{4})-(\d{2})-(\d{2})/g;
+const NAMED_DATE = /(\d{1,2})\s+(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)\s+(\d{4})/g;
+
+interface DateHit {
+  index: number;
+  end: number;
+  date: IsoDate;
+  lineStart: boolean;
+}
+
+function iso(y: string | number, m: string | number, d: string | number): IsoDate | null {
+  const s = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return isValidIso(s) ? s : null;
+}
+
+/** Satır başındaki "Tarih:", "Gün 3 -" gibi etiketleri atlayarak tarihin satır başında olup olmadığına bakar. */
+function atLineStart(text: string, index: number): boolean {
+  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
+  const prefix = foldTr(text.slice(lineStart, index)).trim();
+  return prefix === '' || /^(tarih|gun|day)?\s*\d{0,2}\s*[:.\-–)]?\s*(tarih)?\s*[:.\-–]?$/.test(prefix) || /^(pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)[\s,–-]*$/.test(prefix);
+}
+
+function findDates(text: string): DateHit[] {
+  const hits: DateHit[] = [];
+  for (const m of text.matchAll(NUMERIC_DATE)) {
+    const d = m[3] ? iso(m[3], m[2]!, m[1]!) : iso(m[4]!, m[5]!, m[6]!);
+    if (d) hits.push({ index: m.index!, end: m.index! + m[0].length, date: d, lineStart: atLineStart(text, m.index!) });
+  }
+  // Ay adlı tarihler: katlanmış metinde arar; katlama uzunluğu değiştirmediği için konumlar aynıdır.
+  const folded = foldTr(text);
+  for (const m of folded.matchAll(NAMED_DATE)) {
+    const d = iso(m[3]!, MONTHS[m[2]!]!, m[1]!);
+    if (d) hits.push({ index: m.index!, end: m.index! + m[0].length, date: d, lineStart: atLineStart(text, m.index!) });
+  }
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+const wordCount = (s: string) => (s.match(/[\p{L}\p{N}]{2,}/gu) ?? []).length;
+
+/**
+ * Metni tarih başlıklarına göre günlük kayıtlara böler. Satır başındaki tarihler başlık sayılır;
+ * hiç yoksa metindeki tüm tarihler kullanılır. Aynı tarih birden çok kez geçerse metinler birleşir.
+ */
+export function extractEntries(text: string): LogbookEntry[] {
+  const all = findDates(text);
+  const heads = all.some((h) => h.lineStart) ? all.filter((h) => h.lineStart) : all;
+  const byDate = new Map<IsoDate, string>();
+  heads.forEach((h, i) => {
+    const next = heads[i + 1]?.index ?? text.length;
+    const body = text.slice(h.end, next).replace(/\f/g, ' ').trim();
+    byDate.set(h.date, [byDate.get(h.date), body].filter(Boolean).join('\n'));
+  });
+  return [...byDate.entries()]
+    .map(([date, t]) => ({ date, text: t, words: wordCount(t) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+function wordSet(s: string): Set<string> {
+  return new Set(foldTr(s).match(/[a-z0-9]{3,}/g) ?? []);
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  let inter = 0;
+  for (const w of a) if (b.has(w)) inter++;
+  return inter / (a.size + b.size - inter || 1);
+}
+
+/** Birbirinin neredeyse aynısı olan günlük kayıtları gruplar (kopyala-yapıştır şüphesi). */
+export function duplicateGroups(entries: LogbookEntry[], threshold = 0.85, minWords = 8): IsoDate[][] {
+  const eligible = entries.filter((e) => e.words >= minWords);
+  const sets = eligible.map((e) => wordSet(e.text));
+  const parent = eligible.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let i = 0; i < eligible.length; i++)
+    for (let j = i + 1; j < eligible.length; j++) if (jaccard(sets[i]!, sets[j]!) >= threshold) parent[find(j)] = find(i);
+  const groups = new Map<number, IsoDate[]>();
+  eligible.forEach((e, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), e.date]));
+  return [...groups.values()].filter((g) => g.length > 1);
+}
+
+function listDates(dates: IsoDate[], max = 8): string {
+  const shown = dates.slice(0, max).map(trDate).join(', ');
+  return dates.length > max ? `${shown} ve ${dates.length - max} gün daha` : shown;
+}
+
+export interface AnalyzeLogbookInput {
+  text: string;
+  pageCount: number;
+  ctx: LogbookContext;
+  holidays: Holiday[];
+}
+
+/** Defter metnini staj bilgileriyle karşılaştırır; uyarılar komisyon içindir, karar vermez. */
+export function analyzeLogbook({ text, pageCount, ctx, holidays }: AnalyzeLogbookInput): LogbookAnalysis {
+  const opts = { saturday: ctx.saturdayIncluded, holidays, selectedWeekdays: ctx.selectedWeekdays };
+  const expectedDates = listWorkdays(ctx.startDate, ctx.endDate, opts);
+  const expected = new Set(expectedDates);
+  const holidayMap = new Map(holidays.map((h) => [h.date, h.name]));
+  const entries = text.trim().length >= 50 ? extractEntries(text) : [];
+  const warnings: LogbookWarning[] = [];
+
+  const outOfRangeDates = entries.filter((e) => e.date < ctx.startDate || e.date > ctx.endDate).map((e) => e.date);
+  const inRange = entries.filter((e) => e.date >= ctx.startDate && e.date <= ctx.endDate);
+  const offDayDates = inRange.filter((e) => !expected.has(e.date)).map((e) => e.date);
+  const covered = new Set(inRange.filter((e) => expected.has(e.date)).map((e) => e.date));
+  const missingDates = entries.length ? expectedDates.filter((d) => !covered.has(d)) : [];
+  const dups = duplicateGroups(entries);
+
+  if (text.trim().length < 50) {
+    warnings.push({
+      code: 'D01',
+      severity: 'bilgi',
+      title: 'Defterden metin okunamadı',
+      message: 'PDF taranmış görüntü olabilir; tarih kontrolleri yapılamadı. AI sayfa görüntülerini okumaya çalıştı, komisyon günleri elle kontrol etmeli.',
+    });
+  } else if (entries.length === 0) {
+    warnings.push({
+      code: 'D02',
+      severity: 'uyari',
+      title: 'Günlük kayıt bulunamadı',
+      message: 'Defterde tarih başlıklı günlük kayıt bulunamadı. Her çalışma günü için tarihli bir kayıt olmalı.',
+    });
+  }
+  if (missingDates.length) {
+    warnings.push({
+      code: 'D03',
+      severity: 'uyari',
+      title: 'Kaydı olmayan iş günleri',
+      message: `Staj tarihleri arasında ${missingDates.length} iş günü için defterde kayıt yok: ${listDates(missingDates)}.`,
+      dates: missingDates,
+    });
+  }
+  if (outOfRangeDates.length) {
+    warnings.push({
+      code: 'D04',
+      severity: 'uyari',
+      title: 'Staj tarihleri dışında kayıt',
+      message: `Onaylı staj tarihleri (${trDate(ctx.startDate)} – ${trDate(ctx.endDate)}) dışında kalan kayıtlar var: ${listDates(outOfRangeDates)}.`,
+      dates: outOfRangeDates,
+    });
+  }
+  if (offDayDates.length) {
+    const why = offDayDates.map((d) => {
+      const h = holidayMap.get(d);
+      if (h) return `${trDate(d)} (${h})`;
+      if (weekday(d) === 0) return `${trDate(d)} (Pazar)`;
+      if (weekday(d) === 6 && !ctx.saturdayIncluded) return `${trDate(d)} (Cumartesi, başvuruda dahil değil)`;
+      return `${trDate(d)} (staj günü değil)`;
+    });
+    warnings.push({
+      code: 'D05',
+      severity: 'uyari',
+      title: 'Çalışma günü sayılmayan tarihte kayıt',
+      message: `Bu günler staj günü sayılmaz: ${why.slice(0, 8).join(', ')}${why.length > 8 ? ` ve ${why.length - 8} gün daha` : ''}.`,
+      dates: offDayDates,
+    });
+  }
+  if (entries.length && covered.size < ctx.declaredDays) {
+    warnings.push({
+      code: 'D06',
+      severity: 'uyari',
+      title: 'Kayıtlı gün sayısı eksik',
+      message: `Başvuruda ${ctx.declaredDays} iş günü beyan edildi; defterde geçerli güne ait ${covered.size} günlük kayıt var.`,
+    });
+  }
+  if (dups.length) {
+    warnings.push({
+      code: 'D07',
+      severity: 'uyari',
+      title: 'Birbirinin aynısı kayıtlar',
+      message: `Şu günlerin içerikleri neredeyse aynı (kopyala-yapıştır olabilir): ${dups.map((g) => g.map(trDate).join(' = ')).join('; ')}.`,
+      dates: dups.flat(),
+    });
+  }
+  const short = entries.filter((e) => e.words < 12).map((e) => e.date);
+  if (short.length) {
+    warnings.push({
+      code: 'D08',
+      severity: 'bilgi',
+      title: 'Çok kısa kayıtlar',
+      message: `${short.length} günün kaydı 12 kelimeden kısa: ${listDates(short)}.`,
+      dates: short,
+    });
+  }
+  if (text.trim().length >= 50) {
+    const folded = foldTr(text);
+    const surname = foldTr(ctx.fullName).split(/\s+/).filter(Boolean).pop() ?? '';
+    if (!folded.includes(ctx.studentNo) && !(surname && folded.includes(surname))) {
+      warnings.push({
+        code: 'D09',
+        severity: 'bilgi',
+        title: 'Öğrenci bilgisi bulunamadı',
+        message: `Defterde öğrencinin adı soyadı (${ctx.fullName}) veya numarası (${ctx.studentNo}) geçmiyor; defterin bu öğrenciye ait olduğu kontrol edilmeli.`,
+      });
+    }
+    const companyWords = foldTr(ctx.companyName)
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !['ltd', 'sti', 'san', 'tic', 'anonim', 'sirketi', 'limited', 'teknolojileri'].includes(w));
+    if (companyWords.length && !companyWords.some((w) => folded.includes(w))) {
+      warnings.push({
+        code: 'D10',
+        severity: 'bilgi',
+        title: 'İşyeri adı bulunamadı',
+        message: `Defterde başvurudaki işyeri adı (${ctx.companyName}) geçmiyor.`,
+      });
+    }
+  }
+
+  return {
+    textChars: text.trim().length,
+    pageCount,
+    entries: entries.map((e) => ({ date: e.date, words: e.words })),
+    expectedDates,
+    missingDates,
+    outOfRangeDates,
+    offDayDates,
+    duplicateGroups: dups,
+    validEntryDays: covered.size,
+    warnings,
+  };
+}
+
+/** AI'ın defter özeti. AI kabul/ret önermez; yalnız özetler ve dikkat edilecek noktaları yazar. */
+export interface LogbookAiSummary {
+  summary: string;
+  topics: string[];
+  technologies: string[];
+  concerns: string[];
+}
+
+export interface LogbookReport {
+  analysis: LogbookAnalysis;
+  ai: LogbookAiSummary | null;
+  /** AI çalışmadıysa nedeni (komisyon ekranında gösterilir). */
+  aiError?: string;
+  model: string;
+  /** Metin yoksa AI'a sayfa görüntüleri gönderildi mi. */
+  usedImages: boolean;
+  createdAt: string;
+}

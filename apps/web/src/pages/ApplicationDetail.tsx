@@ -12,6 +12,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, errorText } from '../api';
 import { StatusPill } from '../components/StatusPill';
 import { useSession } from '../session';
+import { LogbookSection } from './LogbookSection';
 
 interface Detail {
   id: string;
@@ -37,6 +38,12 @@ const EVENT_LABELS: Record<string, string> = {
   komisyon_reddet: 'Komisyon reddetti',
   komisyon_duzeltme: 'Komisyon düzeltme istedi',
   staj_burosuna_iletildi: 'EK-1 ve EK-3 bilgileri staj bürosuna iletildi',
+  defter_yuklendi: 'Staj defteri yüklendi',
+  defter_kabul: 'Komisyon staj defterini kabul etti',
+  defter_duzeltme: 'Komisyon defterde düzeltme istedi',
+  defter_ret: 'Komisyon staj defterini reddetti',
+  sicil_fisi_alindi: 'İşyerinin sicil fişi ulaştı, arşivlendi',
+  sicil_fisi_silindi: 'Sicil fişi arşivden kaldırıldı',
 };
 
 function requiredDocs(f: ApplicationForm): DocumentKind[] {
@@ -238,6 +245,8 @@ export function ApplicationDetail() {
         </div>
       )}
 
+      {a.status === 'komisyon_onayladi' && <LogbookSection applicationId={a.id} form={a.form} onChange={load} />}
+
       <div className="card">
         <h2>Geçmiş</h2>
         <ol className="timeline">
@@ -245,7 +254,7 @@ export function ApplicationDetail() {
             <li key={i}>
               <time>{new Date(e.createdAt).toLocaleString('tr-TR')}</time> {EVENT_LABELS[e.type] ?? e.type}
               {e.actorName && <span className="muted"> · {e.actorName}</span>}
-              {e.note && e.type !== 'belge_yuklendi' && <div className="muted">“{e.note}”</div>}
+              {e.note && e.type !== 'belge_yuklendi' && !(user!.role === 'ogrenci' && e.type.startsWith('sicil_')) && <div className="muted">“{e.note}”</div>}
             </li>
           ))}
         </ol>

@@ -12,6 +12,7 @@ import type { Mailer } from './mail/mailer.js';
 import { applicationRoutes } from './routes/applications.js';
 import { bureauRoutes } from './routes/bureau.js';
 import { calendarRoutes } from './routes/calendar.js';
+import { logbookRoutes } from './routes/logbooks.js';
 import { metaRoutes } from './routes/meta.js';
 import { telegramRoutes } from './routes/telegram.js';
 import { createTelegramClient, type TelegramClient } from './telegram/client.js';
@@ -57,5 +58,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await calendarRoutes(app, deps);
   await bureauRoutes(app, deps);
   await telegramRoutes(app, deps);
+  await logbookRoutes(app, deps);
   return app;
 }
