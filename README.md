@@ -18,7 +18,8 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | İş günü hesabı (Pazar ve resmi tatiller sayılmaz, Cumartesi isteğe bağlı) | ✅ |
 | Evrak sayfası | ✅ (şablon listesi, bölüm sayfasına bağlantı) |
 | Akademik takvimin oidb.balikesir.edu.tr'den çekilmesi ve başvuru penceresinin türetilmesi | ⏳ sonraki adım |
-| Toplu Excel + staj bürosuna mail, imzalı EK-1'in öğrenciye dönmesi | ⏳ |
+| Staj bürosuna toplu gönderim: tek EK-3 Excel listesi + onaylı EK-1/EK-1A ekleri (SMTP; yoksa .eml) | ✅ |
+| İmzalı EK-1'in öğrenciye dönmesi | ⏳ |
 | Staj defteri PDF + AI özet, sicil fişi arşivi, Google Sheets'e aktarma | ⏳ |
 | RAG sohbet asistanı (yönerge + el kitabı, tarih hesabı) | ⏳ |
 | Telegram bildirimi, okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
@@ -159,9 +160,9 @@ Seed, 2025-2026 (onaylı) ve 2026-2027 (onay bekliyor) takvimlerini PDF'lerden �
 | Rol | Yetki |
 | --- | --- |
 | Öğrenci | Başvuru oluşturma, evrak yükleme, ön kontrol, ısrar, bildirimler |
-| Staj Komisyonu (yönetici) | Tüm başvurular, onay / düzeltme / ret, ayarlar |
+| Staj Komisyonu (yönetici) | Tüm başvurular, onay / düzeltme / ret, staj bürosuna toplu gönderim, ayarlar |
 | Danışman | Başvuruları görüntüleme (not girişi sonraki adımda) |
-| Staj Bürosu | Başvuruları görüntüleme (toplu Excel ve mail sonraki adımda) |
+| Staj Bürosu | Başvuruları ve gelen toplu gönderimleri görüntüleme, EK-3 listesini indirme |
 
 ## Lisans
 
