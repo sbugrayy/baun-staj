@@ -2,6 +2,7 @@ import { type ApplicationForm, type ApplicationStatus, STATUS_LABELS, trDate } f
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { ExportBar } from '../components/ExportBar';
 import { StatusPill } from '../components/StatusPill';
 import { useSession } from '../session';
 
@@ -53,6 +54,7 @@ export function ApplicationList() {
           </select>
         )}
       </div>
+      {staff && <ExportBar status={status} canPush={user!.role === 'komisyon'} />}
       {error && <p className="error">{error}</p>}
       {!rows && !error && <p className="muted">Yükleniyor…</p>}
       {rows?.length === 0 && <div className="empty">{staff ? 'Bu durumda başvuru yok.' : 'Henüz başvurunuz yok. “Yeni başvuru” ile başlayın.'}</div>}

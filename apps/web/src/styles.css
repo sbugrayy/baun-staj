@@ -174,3 +174,16 @@ ul.compact { margin: 0; padding-left: 1.1rem; }
 .lb-komisyon_bekliyor, .closing-inceleniyor { background: #e7effa; color: var(--navy-2); }
 .lb-duzeltme_istendi, .closing-duzeltme_istendi, .closing-defter_bekleniyor, .closing-sicil_bekleniyor { background: var(--warn-bg); color: var(--warn); }
 .lb-ret, .closing-defter_reddedildi { background: var(--bad-bg); color: var(--bad); }
+
+/* Başvuru listesini dışa aktarma */
+.export-bar { padding: 0.7rem 1rem; }
+.export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.export-actions strong { margin-right: auto; }
+.export-bar .small-print { margin: 0.4rem 0 0; }
+.export-bar .ok-text, .export-bar .error { margin: 0.4rem 0 0; }
+
+/* Evrak sayfası */
+.evrak-group { margin-top: 1.4rem; }
+.evrak-group h2 { font-size: 1.05rem; margin-bottom: 0.4rem; }
+.evrak-dl { white-space: nowrap; }
+.evrak-dl small { display: block; }

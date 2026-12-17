@@ -12,11 +12,12 @@ import { seed } from '../src/lib/seed-data.js';
 import { MockProvider } from '../src/llm/mock.js';
 import type { LlmProvider } from '../src/llm/types.js';
 import type { Mailer } from '../src/mail/mailer.js';
+import type { SheetsClient } from '../src/sheets/client.js';
 import type { TelegramClient } from '../src/telegram/client.js';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://staj:staj@localhost:5432/staj_test';
 
-export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl?: typeof fetch; mailer?: Mailer; telegram?: TelegramClient } = {}): Promise<{ app: FastifyInstance; sql: Sql; storage: string }> {
+export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl?: typeof fetch; mailer?: Mailer; telegram?: TelegramClient; sheets?: SheetsClient } = {}): Promise<{ app: FastifyInstance; sql: Sql; storage: string }> {
   const sql = createSql(TEST_DB);
   await sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(sql);
@@ -32,6 +33,7 @@ export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl
     fetchImpl: opts.fetchImpl,
     mailer: opts.mailer,
     telegram: opts.telegram,
+    sheets: opts.sheets,
   });
   return { app, sql, storage };
 }
