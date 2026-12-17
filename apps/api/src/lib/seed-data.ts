@@ -1,10 +1,19 @@
-import { DEFAULT_HOLIDAYS } from '@baun-staj/shared';
+import {
+  BOLUM_YAZ_BASVURU_GOZLEMLERI,
+  DEFAULT_HOLIDAYS,
+  TAKVIM_2025_2026,
+  TAKVIM_2025_2026_PDF,
+  TAKVIM_2026_2027,
+  TAKVIM_2026_2027_PDF,
+} from '@baun-staj/shared';
+import { recompute } from '../calendar/service.js';
 import type { Sql } from '../db.js';
 
 /**
  * Sahte test verisi. Gerçek kişilerle ilgisi yoktur.
- * Akademik takvim kayıtları örnek amaçlıdır (source = 'seed'); gerçek tarihler
- * oidb.balikesir.edu.tr/akademik-takvim'den çekilerek ya da yönetici panelinden girilir.
+ * Akademik takvimler gerçek PDF'lerden çıkarılmış tarihlerdir; 2025-2026 onaylı,
+ * 2026-2027 komisyon onayı bekler. Sunucu takvimleri ayrıca düzenli olarak
+ * oidb.balikesir.edu.tr/akademik-takvim'den yeniden çeker.
  */
 export const SEED_USERS = [
   { email: 'ayse.yilmaz@ogr.balikesir.edu.tr', fullName: 'Ayşe Yılmaz', role: 'ogrenci', studentNo: '202113709001' },
@@ -18,26 +27,6 @@ export const SEED_USERS = [
   { email: 'stajburosu@balikesir.edu.tr', fullName: 'Fakülte Staj Bürosu', role: 'staj_burosu', studentNo: null },
 ] as const;
 
-export const SEED_CALENDAR = [
-  // 2025-2026 (örnek)
-  { year: '2025-2026', kind: 'guz_donemi', title: 'Güz yarıyılı', start: '2025-09-22', end: '2026-01-02' },
-  { year: '2025-2026', kind: 'ara_sinav', title: 'Güz ara sınavları', start: '2025-11-10', end: '2025-11-16' },
-  { year: '2025-2026', kind: 'final', title: 'Güz yarıyıl sonu sınavları', start: '2026-01-05', end: '2026-01-18' },
-  { year: '2025-2026', kind: 'butunleme', title: 'Güz bütünleme sınavları', start: '2026-01-26', end: '2026-02-01' },
-  { year: '2025-2026', kind: 'bahar_donemi', title: 'Bahar yarıyılı', start: '2026-02-16', end: '2026-05-29' },
-  { year: '2025-2026', kind: 'ara_sinav', title: 'Bahar ara sınavları', start: '2026-04-06', end: '2026-04-12' },
-  { year: '2025-2026', kind: 'final', title: 'Bahar yarıyıl sonu sınavları', start: '2026-06-01', end: '2026-06-14' },
-  { year: '2025-2026', kind: 'butunleme', title: 'Bahar bütünleme sınavları', start: '2026-06-22', end: '2026-06-28' },
-  { year: '2025-2026', kind: 'yaz_okulu', title: 'Yaz okulu', start: '2026-07-06', end: '2026-08-21' },
-  // 2026-2027 (örnek)
-  { year: '2026-2027', kind: 'guz_donemi', title: 'Güz yarıyılı', start: '2026-09-21', end: '2027-01-01' },
-  { year: '2026-2027', kind: 'final', title: 'Güz yarıyıl sonu sınavları', start: '2027-01-04', end: '2027-01-17' },
-  { year: '2026-2027', kind: 'butunleme', title: 'Güz bütünleme sınavları', start: '2027-01-25', end: '2027-01-31' },
-  { year: '2026-2027', kind: 'bahar_donemi', title: 'Bahar yarıyılı', start: '2027-02-15', end: '2027-05-28' },
-  { year: '2026-2027', kind: 'ara_sinav', title: 'Bahar ara sınavları', start: '2027-04-05', end: '2027-04-11' },
-  { year: '2026-2027', kind: 'final', title: 'Bahar yarıyıl sonu sınavları', start: '2027-05-31', end: '2027-06-13' },
-  { year: '2026-2027', kind: 'butunleme', title: 'Bahar bütünleme sınavları', start: '2027-06-21', end: '2027-06-27' },
-] as const;
 
 export async function seed(sql: Sql): Promise<void> {
   await sql.begin(async (tx) => {
@@ -50,17 +39,26 @@ export async function seed(sql: Sql): Promise<void> {
     for (const h of DEFAULT_HOLIDAYS) {
       await tx`INSERT INTO holidays (date, name) VALUES (${h.date}, ${h.name}) ON CONFLICT (date) DO NOTHING`;
     }
-    const [row] = await tx<{ count: number }[]>`
-      SELECT count(*)::int AS count FROM academic_calendar_events WHERE source = 'seed'`;
-    if (row?.count === 0) {
-      for (const e of SEED_CALENDAR) {
-        await tx`
-          INSERT INTO academic_calendar_events (academic_year, kind, title, start_date, end_date, source)
-          VALUES (${e.year}, ${e.kind}, ${e.title}, ${e.start}, ${e.end}, 'seed')`;
-      }
+    const seedCalendars = [
+      { data: TAKVIM_2025_2026, url: TAKVIM_2025_2026_PDF, status: 'onaylandi' },
+      { data: TAKVIM_2026_2027, url: TAKVIM_2026_2027_PDF, status: 'taslak' },
+    ];
+    for (const c of seedCalendars) {
+      await tx`
+        INSERT INTO academic_calendars (academic_year, source_url, data, extraction, status, approved_at)
+        VALUES (${c.data.academicYear}, ${c.url}, ${tx.json(c.data as never)}, 'seed', ${c.status},
+                ${c.status === 'onaylandi' ? tx`now()` : null})
+        ON CONFLICT (academic_year) DO NOTHING`;
+    }
+    for (const o of BOLUM_YAZ_BASVURU_GOZLEMLERI) {
+      await tx`
+        INSERT INTO calendar_observations (academic_year, kind, start_date, end_date, source)
+        VALUES (${o.academicYear}, 'yaz_basvuru', ${o.acilis}, ${o.kapanis}, ${o.kaynak})
+        ON CONFLICT (academic_year, kind) DO NOTHING`;
     }
     await tx`
       INSERT INTO settings (key, value) VALUES ('staj_burosu_email', ${tx.json('stajburosu@balikesir.edu.tr')})
       ON CONFLICT (key) DO NOTHING`;
   });
+  await recompute(sql);
 }

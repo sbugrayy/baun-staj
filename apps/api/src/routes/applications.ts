@@ -184,7 +184,7 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       SELECT kind, mime_type AS "mimeType", storage_path AS path FROM application_documents WHERE application_id = ${id}`;
     const holidays = await sql<{ date: string; name: string }[]>`SELECT date, name FROM holidays ORDER BY date`;
     const calendar = await sql<CalendarEvent[]>`
-      SELECT academic_year AS "academicYear", kind, title, start_date AS start, end_date AS "end" FROM academic_calendar_events`;
+      SELECT academic_year AS "academicYear", kind, title, start_date AS start, end_date AS "end" FROM academic_calendar_events WHERE approved`;
     const approved = await sql<{ no: string }[]>`
       SELECT form->>'internshipNo' AS no FROM applications
       WHERE student_id = ${user.id} AND status = 'komisyon_onayladi' AND id <> ${id}`;

@@ -122,10 +122,37 @@ Kontrol listesi `config/kontrol-listesi.yaml` dosyasındadır; maddeler koddan b
 - Resmi tatiller 2026–2027 için `packages/shared/src/holidays.ts` içinde, veritabanında `holidays` tablosunda.
 - T04: ara sınav ve final çakışması engelleyici; bütünleme, tek ders ve yaz okulu çakışması **uyarı** (yalnızca o
   sınavlara giren / yaz okuluna katılan öğrenciyi bağlar, sistem bunu henüz bilemiyor).
-- Başvuru penceresi (T03) akademik takvimden türetilecek: sistem bir önceki yılın takvimindeki kalıbı inceleyip bu
-  yıla uygulayacak. Bu adım gelene kadar pencere tanımlı değilse madde "kontrol edilemedi" olur.
-- Seed'deki akademik takvim kayıtları **örnektir** (`source = 'seed'`); gerçek tarihler takvim çekici ya da yönetici
-  paneliyle gelecek.
+- Başvuru penceresi (T03) akademik takvimden türetilir (aşağıya bakın). Komisyon o yılın takvimini onaylamadıysa
+  madde "kontrol edilemedi" olur.
+
+## Akademik takvim ve başvuru pencereleri
+
+Başvuru tarihleri sabit bir kurala bağlı değildir. Sistem önceki yılın akademik takvimini, bölümün o yıl gerçekte
+uyguladığı başvuru tarihleriyle eşleştirip kuralı bulur ve aynı kuralı bu yılın takvimine uygular.
+
+1. **Takvimi çekme** (`apps/api/src/calendar/`): sunucu `CALENDAR_SYNC_HOURS` saatte bir (varsayılan 24)
+   [ÖİDB akademik takvim sayfasını](https://oidb.balikesir.edu.tr/akademik-takvim) açar, en güncel ve bir önceki
+   yılın PDF'ini indirir, `pdftotext` ile metne çevirir ve tarihleri LLM ile JSON olarak çıkarır (Mühendislik
+   Fakültesi'nin geçtiği tablo; yoksa "Tüm Akademik Birimler"). Çıktı şemadan ve tutarlılık kontrolünden geçmezse
+   kaydedilmez. Aynı PDF ikinci kez işlenmez. Sayfa açılamazsa son sürüm kullanılır, komisyona bildirim düşer.
+   Komisyon PDF'i elle de yükleyebilir ya da tarihleri elle girebilir.
+2. **Kuralı öğrenme** (`packages/shared/src/academic-calendar.ts`): `calendar_observations` tablosunda bölümün geçmiş
+   yıllardaki gerçek başvuru tarihleri durur (ör. 2026 yazı: 1 Haziran–15 Temmuz). Sistem takvimdeki her tarihi
+   (bahar finali başı/sonu, bütünleme başı/sonu…) birkaç parametresiz dönüşümle (aynı gün, ertesi gün, ayın 1'i,
+   sonraki Pazartesi…) deneyip tüm gözlemleri birebir üreten kuralları bulur. 2025-2026 takviminden çıkan kural:
+   - açılış: bahar yarıyıl sonu sınavlarının başladığı ayın 1'i,
+   - kapanış: bahar bütünleme sınavlarının bittiği günün ertesi.
+   Gözlem yoksa ya da hiçbir aday tutmazsa bu kural varsayılan olarak kullanılır ve komisyon uyarılır. Geçen yıla
+   aynı derecede uyan başka bir yorum bu yıl farklı tarih veriyorsa o da komisyona gösterilir.
+3. **Pencereler**: yaz stajı başvurusu (yukarıdaki kural), staj en erken bütünleme sonrasındaki ilk Pazartesi,
+   en geç bir sonraki güz başlamadan önceki son iş günü (sonraki takvim yoksa tahmini). Dönem içi staj yarıyıl
+   içinde kalmalı ve başvuru stajın başlayacağı aydan önceki ayın 10'una kadar yapılmalı; sınav haftaları yasaktır.
+   2026-2027 için sonuç: başvuru **1 Haziran–3 Temmuz 2027**, staj en erken **5 Temmuz 2027**.
+4. **Komisyon onayı** (`/takvim` ekranı): türetilen pencereler onaylanana kadar öğrenci kontrollerinde kullanılmaz.
+   Komisyon okunan tarihleri ve pencereleri düzeltebilir; elle düzeltilen pencere yeniden hesaplamada korunur.
+   Takvim değişirse onay düşer ve komisyona bildirim gider.
+
+Seed, 2025-2026 (onaylı) ve 2026-2027 (onay bekliyor) takvimlerini PDF'lerden çıkarılmış gerçek tarihlerle yükler.
 
 ## Roller
 

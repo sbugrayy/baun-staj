@@ -1,3 +1,16 @@
+import { trDate } from '@baun-staj/shared';
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+
+interface CalEvent {
+  academicYear: string;
+  kind: string;
+  title: string;
+  start: string;
+  end: string;
+}
+
+const STAJ_KINDS = ['staj_basvuru_yaz', 'staj_yaz_donemi', 'staj_basvuru_donem_ici'];
 const SOURCE = 'https://ceng.balikesir.edu.tr/staj';
 
 const TEMPLATES = [
@@ -11,6 +24,15 @@ const TEMPLATES = [
 ];
 
 export function Documents() {
+  const [events, setEvents] = useState<CalEvent[]>([]);
+  useEffect(() => {
+    api
+      .get<CalEvent[]>('/api/meta/calendar')
+      .then((e) => setEvents(e.filter((x) => STAJ_KINDS.includes(x.kind))))
+      .catch(() => {});
+  }, []);
+  const years = [...new Set(events.map((e) => e.academicYear))].sort().reverse();
+
   return (
     <section>
       <div className="page-head">
@@ -23,6 +45,24 @@ export function Documents() {
         Formların güncel sürümleri bölümün staj sayfasından indirilir. Ön kontrol, formun başlığındaki doküman numarasının güncel olup
         olmadığına bakar; eski şablonla doldurulan form geri çevrilir.
       </p>
+      {years.length > 0 && (
+        <div className="card">
+          <h2>Staj takvimi</h2>
+          <p className="muted">Akademik takvimden hesaplanan ve staj komisyonunca onaylanan tarihler.</p>
+          {years.slice(0, 1).map((y) => (
+            <ul key={y} className="staj-takvim">
+              {events
+                .filter((e) => e.academicYear === y)
+                .map((e) => (
+                  <li key={e.kind + e.start}>
+                    <strong>{e.title}:</strong> {trDate(e.start)} – {trDate(e.end)}
+                  </li>
+                ))}
+              <li className="muted">{y} akademik yılı. Yaz öğretimine kayıtlıysanız yaz öğretimi süresince staj yapamazsınız.</li>
+            </ul>
+          ))}
+        </div>
+      )}
       <table className="table">
         <thead>
           <tr>

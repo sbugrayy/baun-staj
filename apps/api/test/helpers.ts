@@ -14,7 +14,7 @@ import type { LlmProvider } from '../src/llm/types.js';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://staj:staj@localhost:5432/staj_test';
 
-export async function setup(opts: { llm?: LlmProvider; today?: string } = {}): Promise<{ app: FastifyInstance; sql: Sql }> {
+export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl?: typeof fetch } = {}): Promise<{ app: FastifyInstance; sql: Sql }> {
   const sql = createSql(TEST_DB);
   await sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(sql);
@@ -27,6 +27,7 @@ export async function setup(opts: { llm?: LlmProvider; today?: string } = {}): P
     llm: opts.llm ?? new MockProvider(),
     checklist: loadChecklist(),
     now: () => new Date(`${opts.today ?? '2026-06-01'}T09:00:00Z`),
+    fetchImpl: opts.fetchImpl,
   });
   return { app, sql };
 }
@@ -79,3 +80,25 @@ export const validForm = {
   isPublicInstitution: false,
   isAbroad: false,
 };
+
+/** Metin satırları içeren küçük bir PDF (pdftotext ile okunabilir). Yalnız ASCII. */
+export function textPdf(lines: string[]): Buffer {
+  const content = ['BT', '/F1 10 Tf', '40 760 Td', '14 TL', ...lines.map((l) => `(${l.replace(/[()\\]/g, '')}) '`), 'ET'].join('\n');
+  const objs = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>',
+    `<</Length ${Buffer.byteLength(content)}>>stream\n${content}\nendstream`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(Buffer.byteLength(out));
+    out += `${i + 1} 0 obj${o}endobj\n`;
+  });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}

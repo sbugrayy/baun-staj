@@ -3,6 +3,7 @@ import {
   computeEndDate,
   countWorkdays,
   DOCUMENT_LABELS,
+  donemIciBasvuruSonGunu,
   type DocumentKind,
   type FindingStatus,
   gunAdi,
@@ -181,16 +182,48 @@ export const RULES: Record<string, Rule> = {
     return ok;
   },
 
-  // Başvuru penceresi: akademik takvimden türetilen 'staj_basvuru_*' kayıtları
+  // Başvuru penceresi: akademik takvimden türetilen ve komisyonca onaylanan 'staj_*' kayıtları
   T03(ctx) {
-    const kind = ctx.form.internshipType === 'yaz' ? 'staj_basvuru_yaz' : 'staj_basvuru_donem_ici';
-    const windows = ctx.calendar.filter((e) => e.kind === kind);
+    const { startDate, endDate } = ctx.form;
+    if (ctx.form.internshipType === 'donem_ici') {
+      const donemler = ctx.calendar.filter((e) => e.kind === 'staj_basvuru_donem_ici');
+      if (donemler.length === 0)
+        return { status: 'kontrol_edilemedi', message: 'Dönem içi staj için onaylı akademik takvim yok; komisyon kontrol etmeli.' };
+      const donem = donemler.find((d) => d.start <= startDate && endDate <= d.end);
+      if (!donem)
+        return {
+          status: 'hata',
+          message: `Dönem içi staj bir yarıyılın içinde kalmalı. Takvimdeki dönemler: ${donemler.map((d) => `${trDate(d.start)}–${trDate(d.end)}`).join(', ')}.`,
+        };
+      const sonGun = donemIciBasvuruSonGunu(startDate);
+      if (ctx.today > sonGun)
+        return {
+          status: 'hata',
+          message: `Dönem içi staj başvurusu, stajın başlayacağı aydan önceki ayın 10'una kadar yapılır. ${trDate(startDate)} tarihinde başlayan staj için son gün ${trDate(sonGun)} idi; başlangıç tarihini ileri alın.`,
+        };
+      return ok;
+    }
+
+    const windows = ctx.calendar.filter((e) => e.kind === 'staj_basvuru_yaz');
     if (windows.length === 0)
-      return { status: 'kontrol_edilemedi', message: 'Bu staj türü için akademik takvimden türetilmiş başvuru penceresi henüz tanımlı değil; komisyon kontrol etmeli.' };
+      return { status: 'kontrol_edilemedi', message: 'Yaz stajı için onaylı başvuru penceresi henüz yok; komisyon kontrol etmeli.' };
     const current = windows.find((w) => w.start <= ctx.today && ctx.today <= w.end);
-    if (current) return ok;
-    const list = windows.map((w) => `${trDate(w.start)}–${trDate(w.end)}`).join(', ');
-    return { status: 'hata', message: `Akademik takvime göre bu tür staj başvuruları şu aralıklarda yapılabiliyor: ${list}. Bugün (${trDate(ctx.today)}) bu aralığın dışında.` };
+    // Eğitim-öğretim yılı Eylül'de başlar
+    const y = Number(ctx.today.slice(0, 4)) - (Number(ctx.today.slice(5, 7)) >= 9 ? 0 : 1);
+    const buYil = `${y}-${y + 1}`;
+    if (!current && !windows.some((w) => w.academicYear === buYil))
+      return { status: 'kontrol_edilemedi', message: `${buYil} akademik takvimi henüz komisyonca onaylanmadı; başvuru penceresi komisyon tarafından kontrol edilecek.` };
+    if (!current) {
+      const list = windows.map((w) => `${w.academicYear}: ${trDate(w.start)}–${trDate(w.end)}`).join(', ');
+      return { status: 'hata', message: `Akademik takvime göre yaz stajı başvuruları şu aralıklarda yapılabiliyor: ${list}. Bugün (${trDate(ctx.today)}) bu aralığın dışında.` };
+    }
+    const donem = ctx.calendar.find((e) => e.kind === 'staj_yaz_donemi' && e.academicYear === current.academicYear);
+    if (donem && (startDate < donem.start || endDate > donem.end))
+      return {
+        status: 'hata',
+        message: `Akademik takvime (${current.academicYear}) göre yaz stajı başvuruları ${trDate(current.start)}–${trDate(current.end)} arasında yapılabiliyor ve stajınız en erken ${trDate(donem.start)} tarihinde başlayıp en geç ${trDate(donem.end)} tarihinde bitmeli. Lütfen tarihleri buna göre düzenleyin.`,
+      };
+    return ok;
   },
 
   T04(ctx) {

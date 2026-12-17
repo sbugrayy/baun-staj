@@ -129,3 +129,17 @@ textarea { margin-bottom: 0.5rem; }
 .user-pick button { width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.8rem; margin-bottom: 0.4rem; }
 .user-pick button:hover { border-color: var(--navy-2); }
 .user-pick small { display: block; color: var(--muted); }
+
+/* Akademik takvim */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.tab { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 0.45rem 0.9rem; display: flex; gap: 0.5rem; align-items: center; }
+.tab.active { border-color: var(--navy-2); box-shadow: inset 0 -3px 0 var(--navy-2); font-weight: 600; }
+.tab .pill { margin: 0; }
+.upload-row { display: flex; gap: 0.5rem; align-items: center; }
+.year-input { width: 11rem; }
+details.card > summary { cursor: pointer; margin-bottom: 0.5rem; }
+.notice ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.staj-takvim li { margin-bottom: 0.3rem; }
+.page-head .actions { flex-shrink: 0; align-items: center; margin-top: 0; }
+.page-head .btn { white-space: nowrap; }
+.row-actions { display: flex; gap: 0.4rem; }
