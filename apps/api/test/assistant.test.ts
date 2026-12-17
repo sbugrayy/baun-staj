@@ -5,6 +5,7 @@ import { HashEmbedder, OpenAiEmbedder, OpenAiReranker } from '../src/assistant/e
 import { chunkMarkdown } from '../src/assistant/knowledge.js';
 import { resetVectorBackendCache, search, tsQueryFor } from '../src/assistant/store.js';
 import { recompute } from '../src/calendar/service.js';
+import { loadChecklist } from '../src/checklist/load.js';
 import type { Sql } from '../src/db.js';
 import { MockProvider } from '../src/llm/mock.js';
 import type { ChatMessage, LlmProvider } from '../src/llm/types.js';
@@ -69,13 +70,13 @@ describe('sohbet asistanı (yerel mod)', () => {
 
   it('bilgi tabanını indeksler (pgvector varsa onunla)', async () => {
     const [r] = await sql<{ n: number; e: number }[]>`SELECT count(*)::int AS n, count(embedding)::int AS e FROM kb_chunks`;
-    expect(r!.n).toBeGreaterThan(60); // 5 dosya + 28 kontrol maddesi
+    expect(r!.n).toBeGreaterThan(60); // 5 dosya + kontrol maddeleri
     expect(r!.e).toBe(r!.n);
     const res = await app.inject({ method: 'GET', url: '/api/admin/assistant', headers: { cookie: commission } });
     // pgvector kurulu ortamda veritabanında, değilse uygulamada aranır
     const [ext] = await sql`SELECT count(*)::int AS n FROM pg_available_extensions WHERE name = 'vector'`;
     expect(res.json().status.vectorBackend).toBe(ext!.n ? 'pgvector' : 'uygulama');
-    expect(res.json().chunks.kontrol).toBe(28);
+    expect(res.json().chunks.kontrol).toBe(loadChecklist().items.length);
   });
 
   it('bitiş tarihini LLM değil iş günü fonksiyonu hesaplar; tatil düşülür, Pazartesi uyarısı verir', async () => {
