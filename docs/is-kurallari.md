@@ -1,0 +1,100 @@
+# İş kuralları ve kararlar
+
+Bu belge iş kurallarının tek kaynağıdır. Kod, kontrol listesi (`config/kontrol-listesi.yaml`) ve README bu kurallara
+uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. Kararın sahibi ve tarihi parantez içinde.
+
+## Kapsam
+
+- Başvuru: bölümün Google Formu alanları (ad soyad, doğum tarihi, TC/yabancı kimlik no, öğrenci no, cep tel,
+  e-posta, Cumartesi dahil mi, başlangıç, bitiş, gün sayısı) + evrak: EK-1/EK-1A (zorunlu), EK-2 (yalnız ücretli
+  stajda), EK-3 xlsx (zorunlu, A–U sütunları), OBS transkripti (e-imzalı ya da ıslak imzalı, dönem içi staj için).
+- AI ön kontrol → komisyon kararı → staj bürosuna toplu e-posta → staj defteri + AI özet → sicil fişi → arşiv →
+  Google Sheets aktarımı → RAG sohbet asistanı → evrak sayfası (ceng.balikesir.edu.tr/staj).
+- Giriş: hedef okul hesabı (Microsoft Entra ID / OIDC); şimdilik mock giriş (test kullanıcısı seçilir).
+- **Kapsam dışı:** firma doğrulama, e-Devlet doğrulaması.
+- Roller: öğrenci, Staj Komisyonu (yönetici), danışman (görüntüleme), staj bürosu (gelen listeleri görür/indirir).
+- Sahte veriyi Claude üretir. Buğra gerçek defter/form/Excel örnekleri gönderecek; gelince sahte belgeler onlardan
+  çoğaltılır (henüz gelmedi).
+
+## Yapay zekânın yetkisi
+
+- AI başvuruyu **kabul etmez**; engelleyici bulgu varsa gerekçesiyle geri çevirir. Öğrenci düzeltir ya da en az
+  20 karakterlik gerekçeyle "ısrar" edip komisyona gönderir (komisyonda "Israr" etiketi). Son onay komisyonun.
+- Model emin değilse madde "kontrol edilemedi" olur; komisyona not düşer, başvuruyu durdurmaz.
+- Kodla kesin doğrulanabilen her şey (biçim, tarih, iş günü, eşleşme) **kodla** karar verilir; model yalnız belgeyi
+  okur. Tarih hesabı hiçbir yerde (asistan dahil) LLM'e bırakılmaz.
+
+## İş günü ve tarih
+
+- Pazar ve resmi tatil hiç sayılmaz (ör. 15 Temmuz). **Arife yarım gün kuralı yok**: arife tam iş günü (Buğra, 2026-12-15).
+- Cumartesi yalnız işyeri çalışıyorsa ("Cumartesi dahil" = E) sayılır.
+- Bir staj **tam 20 iş günü** (hocanın madde 26'sı). Bahar bütünlemesinden sonra başlar, güz başlamadan biter.
+- Staj Pazartesi başlar; Pazartesi resmi tatilse haftanın ilk iş günü. Ek kontrollerde Pazartesi kuralı **uyarı**dır.
+- Resmi tatiller `packages/shared/src/holidays.ts` ve `holidays` tablosunda.
+- Sınav çakışması: ara sınav/final engelleyici; bütünleme, tek ders, yaz okulu uyarı.
+
+## Akademik takvim ve başvuru penceresi
+
+- Pencere sabit kural değildir: sistem önceki yılın akademik takvimini bölümün o yıl gerçekte uyguladığı başvuru
+  tarihleriyle (`calendar_observations`) eşleştirip kuralı çıkarır, bu yıla uygular (hoca da böyle istedi).
+- 2025-26 ↔ 2026 duyurusundan çıkan kural: başvuru bahar finallerinin başladığı ayın 1'i açılır, bahar bütünleme
+  bitişinin ertesi günü kapanır; staj en erken bütünleme sonrası ilk Pazartesi; güz başlamadan biter.
+  2026-27 sonucu: başvuru 1 Haziran–3 Temmuz 2027, staj en erken 5 Temmuz 2027.
+- **Çekim yalnız butonla** ("Takvimi şimdi çek"); otomatik/günlük çekim yok (Buğra, 2026-12-17).
+- **AI yalnız içinde bulunulan eğitim yılı** (Eylül'de başlar) için çalışır; geçmiş yıllar onay beklemez, 2025-26
+  verisi `003_gecmis_yil_takvimi.sql` göçünden gelir (Buğra, 2026-12-17).
+- Türetilen pencere komisyon `/takvim`'de onaylayana kadar öğrenci kontrolünde kullanılmaz; komisyon düzeltmesi
+  (`overridden`) yeniden hesaplamada korunur.
+- PDF adresleri: 2026-27 `baunwebapi.balikesir.edu.tr/uploads/1787731251412.pdf`, 2025-26 `.../1756475840822.pdf`.
+  2026-27'de Mühendislik EK-2 tablosunda; 2025-26'da yalnız "Tüm Akademik Birimler".
+
+## Başvuru ön kontrolü
+
+- Şablon kodları: EK-1 KDYS.FR.0296, EK-1A KDYS.FR.0297, EK-2 KDYS.FR.0298 (ilk yayın 19.03.2025, rev 00).
+- **Hocanın EK-1 Denetim Kuralları** (KDYS.FR.0296, sürüm 1, 17.10.2026): maddeler 0–22, 25, 26 (23 iptal, 24 → 0).
+  Yöntem: `kural` / `model` / `model_pdf`. Kontrol listesinde `M00`–`M26` olarak, belgedeki numaralarla.
+  - Madde 21: EK-1 yükleme tarihi staj başlangıcından en az 20 gün önce; onay tarihi yüklemeden sonra olamaz.
+  - Madde 19/20/22: taranmamış (bilgisayarda üretilmiş) PDF'te ıslak imza/kaşe olamaz → hata; üstüne yapıştırılmış
+    ya da başka başvuruda tekrar eden resim → "kontrol edilemedi" + komisyona kanıt.
+  - Madde 26: tam 20 iş günü, bütünleme sonrası başla, güz öncesi bit (2026: 15.07–13.09).
+- **Bölüm ek kontrolleri `E01`–`E10`** (Buğra "hepsini ekle", 2026-12-17): evrak seti, hesap/form/EK-1 eşleşmesi,
+  başvuru penceresi, Pazartesi (uyarı), Staj-I/II tekrarı, dönem içi staj, EK-2/EK-3, kaşedeki kurum adı (uyarı),
+  yetkili ile öğrenci aynı soyad (uyarı), komisyon onay alanı boş.
+- Bu v1.0 liste PR #12'dedir; `main`'de hâlâ eski 28 maddelik v0.2 (G/O/I/T/S/U/X/F) var. Durum: [durum.md](durum.md).
+- Kontrol listesinin makine-okunur ana kopyası proje dosyalarında (`kontrol-listesi/basvuru-kontrol-listesi.yaml`,
+  JSON ondan üretilir); repodaki `config/kontrol-listesi.yaml` onun kopyasıdır, biri değişirse diğeri de güncellenir.
+
+## Staj defteri
+
+- Komisyonun onayladığı stajda staj bitişinden itibaren açılır; tek PDF (taranmış/CamScanner olabilir, AI okur).
+- **Son teslim:** staj bitişinden sonraki ilk **31 Ekim** (`settings.defter_son_teslim`, komisyon değiştirebilir);
+  sonra o dönem ilk yükleme reddedilir, komisyonun istediği düzeltme yüklenebilir. Mazerette komisyon öğrenci bazlı
+  süre uzatır (Buğra, 2026-12-17).
+- Kural denetimi (`packages/shared/src/logbook.ts`): D03 kaydı olmayan iş günü, D04 staj dışı tarih, D05 Pazar/tatil/
+  seçilmeyen gün, D06 gün eksik, D07 kopya kayıt, D12 sayfada imza/kaşe yok, D13 aynı işyerindeki başka öğrencinin
+  defteriyle ≥3 gün aynı kayıt (yalnız komisyona görünür). Bilgi: D01, D08–D11.
+- AI özet, yapılan işler, teknolojiler, dikkat noktaları verir; **gün ya da karar önermez**. Kabul edilen iş gününü
+  komisyon girer (eksikse gerekçe zorunlu).
+
+## Sicil fişi
+
+- İşyeri doldurur, kapalı zarfla öğrenciye verir; öğrenci zarfı komisyona teslim eder; **yalnız komisyon** açar,
+  "zarf kapalı ve mühürlü" kutusunu işaretler, tarayıp yükler. Öğrenci fişi göremez.
+- AI fişi okur ve başvuruyla karşılaştırır (bu `E` kodları ön kontrolün `E` kodlarından ayrıdır, sicil ekranına
+  aittir): E01 ad/numara, E02 okunamadı, E03 imza/kaşe yok, E04 devam günü eksik, E05 olumsuz sonuç, E06 devamsızlık
+  (öncelikli), E07 işyeri, E08 tarihler, E09 defter–fiş gün farkı, E10 zarf mühürsüz. Sorun varsa komisyona
+  bildirim. E06–E08 komisyonca kapatılabilir (varsayılan açık).
+
+## Bildirim, e-posta, dışa aktarım
+
+- Her bildirim sistem içinde kaydedilir; kullanıcı Telegram'ı bağladıysa bota da gider (`/start KOD`, 15 dk).
+- E-posta yalnız staj bürosuna: komisyon `/gonderimler`'den butonla tek mail = toplu EK-3 xlsx + onaylı EK-1/1A.
+  Açık iş: imzalı EK-1'in öğrenciye dönmesi.
+- Google Sheets aktarımında TC, doğum tarihi, telefon aktarılmaz.
+
+## Hocadan / Buğra'dan beklenenler
+
+- Geçmiş yılların soru-cevapları (hocadan gelecek; asistan SSS'sine eklenecek).
+- Gerçek defter/form/Excel örnekleri (Buğra).
+- Açık sorular: Pazartesi dışı başlangıç, transkript güncelliği, Microsoft 365 girişi, ekip/dil kararı
+  (iskelet TypeScript ile kuruldu).

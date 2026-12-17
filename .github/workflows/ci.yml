@@ -32,3 +32,27 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # Kod bilgi grafiği (graphify): her PR'da ve main'de yeniden üretilir, artifact olarak indirilir.
+  # Grafik git'e girmez; Claude oturumları açılışta kendi kopyasını üretir (.claude/hooks/graphify-oturum.mjs).
+  graphify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install "graphifyy[sql]==0.9.130"
+      - run: graphify update .
+      - name: Özet
+        run: |
+          {
+            echo '## Kod grafiği (graphify)'
+            echo
+            head -n 60 graphify-out/GRAPH_REPORT.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graphify
+          path: |
+            graphify-out/graph.html
+            graphify-out/graph.json
+            graphify-out/GRAPH_REPORT.md
+          retention-days: 30

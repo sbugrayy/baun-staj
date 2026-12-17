@@ -21,7 +21,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Staj bürosuna toplu gönderim: tek EK-3 Excel listesi + onaylı EK-1/EK-1A ekleri (SMTP; yoksa .eml) | ✅ |
 | İmzalı EK-1'in öğrenciye dönmesi | ⏳ |
 | Staj defteri PDF + AI özet ve tarih/gün denetimi, komisyonun kabul ettiği gün, sicil fişi arşivi, arşiv CSV | ✅ |
-| Google Sheets'e aktarma | ⏳ |
+| Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
 | RAG sohbet asistanı (yönerge + el kitabı, tarih hesabı) | ⏳ |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
 | Okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
@@ -214,6 +214,12 @@ Seed, 2025-2026 (onaylı) ve 2026-2027 (onay bekliyor) takvimlerini PDF'lerden �
 | Staj Komisyonu (yönetici) | Tüm başvurular, onay / düzeltme / ret, staj bürosuna toplu gönderim, ayarlar |
 | Danışman | Başvuruları görüntüleme (not girişi sonraki adımda) |
 | Staj Bürosu | Başvuruları ve gelen toplu gönderimleri görüntüleme, EK-3 listesini indirme |
+
+## Geliştirme notları
+
+İş kuralları, mimari kararlar, PR akışı ve güncel durum [docs/](docs/) altında; Claude Code oturumları için
+kısa özet [CLAUDE.md](CLAUDE.md)'de. Kod grafiği [graphify](https://github.com/Graphify-Labs/graphify) ile üretilir
+(`graphify update .`; CI her PR'da `graphify` artifact'i olarak yükler).
 
 ## Lisans
 

@@ -1,0 +1,65 @@
+# BAÜ Staj — Claude talimatları
+
+Balıkesir Üniversitesi Bilgisayar Mühendisliği zorunlu staj sürecini yürüten web uygulaması (İnternet Programlama
+ders projesi, hoca kapsamlı istiyor). Sahibi Buğra (`sbugrayy`). Arayüz, kod yorumları, commit ve PR metinleri Türkçe.
+
+Buğra rahatsız edilmek istemiyor: yalnız kararı onun olan soruları sor, gerisini kendin bitir ve sonucu bildir.
+
+## Değişmez ilkeler
+
+- **AI kabul etmez.** Yalnız hata bulursa gerekçesiyle geri çevirir; öğrenci gerekçe yazıp ısrar edebilir, son onay
+  her zaman Staj Komisyonu'nundur. Defter ve sicil fişinde de AI yalnız özet/uyarı verir, gün ya da karar önermez.
+- **İş günü:** Pazar ve resmi tatiller hiç sayılmaz (ör. 15 Temmuz). Arife için yarım gün kuralı yoktur, arife tam
+  iş günüdür. Cumartesi yalnız işyeri çalışıyorsa (formda "E") sayılır. Bir staj tam 20 iş günüdür.
+- **Takvim:** başvuru penceresi sabit kural değildir, oidb.balikesir.edu.tr/akademik-takvim'den türetilir. Çekim
+  yalnız komisyonun "Takvimi şimdi çek" butonuyla olur (zamanlanmış çekim yok). AI yalnız içinde bulunulan eğitim
+  yılını (Eylül'de başlar) okur; geçmiş yıllar onay beklemez. Türetilen pencere komisyon onaylamadan kullanılmaz.
+- **Defter** son teslimi staj bitişinden sonraki ilk 31 Ekim'dir; sonrasında o dönem ilk yükleme reddedilir.
+- **Sicil fişi** kapalı zarfla gelir; yalnız komisyon yükler, AI okur ve sorun varsa komisyona bildirir. Öğrenci fişi görmez.
+- **E-posta** yalnız staj bürosuna gider (toplu EK-3 + onaylı EK-1/1A). Diğer bildirimler sistem içi + Telegram.
+- **Veri:** tüm örnek kişiler ve numaralar sahtedir; gerçek kişisel veri, anahtar ya da `.env` repoya girmez.
+  TC/doğum tarihi/telefon dışa aktarılmaz.
+
+Ayrıntı ve gerekçeler: [docs/is-kurallari.md](docs/is-kurallari.md). Bir kural değişirse önce orayı güncelle.
+
+## Belgeler (ne zaman okunur)
+
+| Belge | Ne zaman |
+| --- | --- |
+| [docs/is-kurallari.md](docs/is-kurallari.md) | Kontrol maddesi, tarih/iş günü, defter, sicil fişi, takvim mantığına dokunurken |
+| [docs/mimari.md](docs/mimari.md) | Yeni modül, göç, LLM çağrısı, Evren modeli seçerken |
+| [docs/calisma-akisi.md](docs/calisma-akisi.md) | Branch, test, PR açma ve birleştirme öncesi (her PR'da) |
+| [docs/durum.md](docs/durum.md) | İşe başlarken: açık PR'lar, VPS'te eksikler, bekleyen kararlar |
+| [docs/kurulum.md](docs/kurulum.md) | VPS / Docker / `.env` işlerinde |
+| [README.md](README.md) | Kullanıcıya dönük özellik anlatımı (modül tablosu dahil) |
+
+## Kod haritası: graphify
+
+`graphify-out/graph.json` kodun bilgi grafiğidir; oturum açılışında `.claude/hooks/graphify-oturum.mjs` onu kurar ve
+günceller (git'e girmez). Kod sorusunda ilk grep ya da dosya okumasından önce grafiği kullan:
+`graphify def AD`, `graphify callers AD`, `graphify importers DOSYA`, `graphify tests AD`, `graphify outline DOSYA`
+(kesin konum), `graphify query "<soru>"` (birden çok dosyaya yayılan özellik), `graphify explain "<kavram>"`.
+Ham dosyayı yalnız bu komutların gösterdiği satırlar için aç. Alt ajan istemlerine de bu kuralı yaz.
+Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API maliyeti yok). Ayrıntı: `/graphify` skill'i.
+
+## Her PR'da zorunlu
+
+1. `pnpm typecheck && pnpm test && pnpm build` geçer.
+2. `graphify update .` çalışır (CI de her PR'da grafiği üretip artifact olarak yükler).
+3. **Bu dosya ve `docs/` güncel tutulur:** yeni iş kuralı, Buğra kararı, göç, ortam değişkeni, açık iş ya da
+   tamamlanan madde varsa ilgili belgeye aynı PR'da yazılır; `docs/durum.md` her PR'da güncellenir. Bilgi tek yerde
+   durur: buraya yalnız her oturumda gereken kuralları ve belgelere bağlantıları koy.
+4. Akışın tamamı (branch adı, göç numarası, PR gövdesi, birleştirme): [docs/calisma-akisi.md](docs/calisma-akisi.md).
+   Kısayol: `/pr-oncesi` skill'i bu listeyi adım adım yürütür.
+
+## Komutlar
+
+`pnpm dev` (API :3000, web :5173) · `pnpm db:seed` · `pnpm test` (gerçek PostgreSQL, `TEST_DATABASE_URL`) ·
+`pnpm typecheck` · `pnpm build`. Gereksinimler README'de.
+
+## Dokunma
+
+- VPS `157.173.119.163`: uygulama `:8080`'de (`~/baun-staj`, Docker Compose). **80 (nginx) ve 443 (başka proje)
+  portlarına, oradaki container'lara ve yapılandırmalara dokunma.**
+- `main`'e doğrudan push yok; her iş kendi `claude/...` branch'inde, taslak PR ile.
+- Evren API anahtarı yalnız sunucudaki `.env`'de durur; sohbete, koda, issue'ya yazılmaz.
