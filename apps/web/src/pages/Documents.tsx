@@ -1,4 +1,4 @@
-import { trDate } from '@baun-staj/shared';
+import { EVRAK, EVRAK_CHECKED_AT, EVRAK_GROUP_LABELS, EVRAK_SOURCE_URL, type EvrakGroup, type EvrakItem, trDate } from '@baun-staj/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 
@@ -11,17 +11,26 @@ interface CalEvent {
 }
 
 const STAJ_KINDS = ['staj_basvuru_yaz', 'staj_yaz_donemi', 'staj_basvuru_donem_ici'];
-const SOURCE = 'https://ceng.balikesir.edu.tr/staj';
+const GROUPS: EvrakGroup[] = ['basvuru', 'staj_sonu', 'bilgi'];
 
-const TEMPLATES = [
-  { code: 'EK-1', title: 'Zorunlu Staj Kabul Formu (Yaz)', doc: 'KDYS.FR.0296', when: 'Yaz döneminde yapılan her staj için.' },
-  { code: 'EK-1A', title: 'Zorunlu Staj Kabul Formu (Dönem İçi)', doc: 'KDYS.FR.0297', when: 'Güz/bahar yarıyılı içinde yapılan staj için.' },
-  { code: 'EK-2', title: 'İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu', doc: 'KDYS.FR.0298', when: 'Yalnızca ücretli stajda (kamu kurumları hariç).' },
-  { code: 'EK-3', title: 'Staj ve İşsizlik Fonu Katkı Listesi (xlsx)', doc: 'Excel', when: 'Her başvuruda; şablonun sütunlarını bozmadan doldurun.' },
-  { code: 'Transkript', title: 'OBS Transkripti (e-imzalı)', doc: 'OBS', when: 'Dönem içi stajda devam zorunluluğu olmadığını göstermek için.' },
-  { code: 'Defter', title: 'Staj Defteri', doc: '—', when: 'Staj bitince her gün tarihli, her sayfası staj sorumlusunca imzalı ve kaşeli; başvuru sayfasından tek PDF (taranmış ya da telefonla çekilmiş olabilir) olarak yüklenir. Son teslim: staj bitişinden sonraki ilk 31 Ekim.' },
-  { code: 'Sicil', title: 'Staj Sicil Fişi', doc: '—', when: 'İşyeri doldurur, kapalı zarfa koyup kaşeler. Öğrenci zarfı açmadan staj komisyonuna teslim eder; sisteme komisyon yükler.' },
-];
+const FORMAT_LABEL: Record<NonNullable<EvrakItem['format']>, string> = {
+  pdf: 'PDF',
+  docx: 'Word',
+  xlsx: 'Excel',
+  kdys: 'Form listesi',
+  form: 'Form',
+  sayfa: 'Sayfa',
+};
+
+function DownloadLink({ item }: { item: EvrakItem }) {
+  if (!item.url) return <span className="muted">{item.code === 'Transkript' ? 'OBS’den alınır' : '—'}</span>;
+  return (
+    <a href={item.url} target="_blank" rel="noreferrer">
+      {FORMAT_LABEL[item.format ?? 'sayfa']}
+      {item.format === 'kdys' && <small className="muted">{item.docNo} ile arayın</small>}
+    </a>
+  );
+}
 
 export function Documents() {
   const [events, setEvents] = useState<CalEvent[]>([]);
@@ -37,13 +46,14 @@ export function Documents() {
     <section>
       <div className="page-head">
         <h1>Staj evrakı</h1>
-        <a className="btn" href={SOURCE} target="_blank" rel="noreferrer">
+        <a className="btn" href={EVRAK_SOURCE_URL} target="_blank" rel="noreferrer">
           Bölüm staj sayfası
         </a>
       </div>
       <p className="muted">
-        Formların güncel sürümleri bölümün staj sayfasından indirilir. Ön kontrol, formun başlığındaki doküman numarasının güncel olup
-        olmadığına bakar; eski şablonla doldurulan form geri çevrilir.
+        EK-1, EK-1A ve EK-2 üniversitenin Kalite Doküman Yönetim Sistemi’nde (KDYS) yayımlanır: “Form listesi” bağlantısını açıp doküman
+        numarasıyla arayın. Ön kontrol, yüklediğiniz formun başlığındaki doküman numarasının güncel olup olmadığına bakar; eski şablonla
+        doldurulan form geri çevrilir.
       </p>
       {years.length > 0 && (
         <div className="card">
@@ -63,27 +73,43 @@ export function Documents() {
           ))}
         </div>
       )}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Evrak</th>
-            <th>Doküman no</th>
-            <th>Ne zaman gerekir</th>
-          </tr>
-        </thead>
-        <tbody>
-          {TEMPLATES.map((t) => (
-            <tr key={t.code}>
-              <td>
-                <strong>{t.code}</strong>
-                <small className="muted block">{t.title}</small>
-              </td>
-              <td>{t.doc}</td>
-              <td>{t.when}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {GROUPS.map((g) => (
+        <div key={g} className="evrak-group">
+          <h2>{EVRAK_GROUP_LABELS[g]}</h2>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Evrak</th>
+                <th>Doküman no</th>
+                <th>Ne zaman gerekir</th>
+                <th>İndir</th>
+              </tr>
+            </thead>
+            <tbody>
+              {EVRAK.filter((t) => t.group === g).map((t) => (
+                <tr key={t.code}>
+                  <td>
+                    <strong>{t.code}</strong>
+                    <small className="muted block">{t.title}</small>
+                  </td>
+                  <td>{t.docNo ?? '—'}</td>
+                  <td>{t.when}</td>
+                  <td className="evrak-dl">
+                    <DownloadLink item={t} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      <p className="muted small-print">
+        Bağlantılar bölümün staj sayfasından alındı ({trDate(EVRAK_CHECKED_AT)}). Açılmayan bir bağlantı olursa{' '}
+        <a href={EVRAK_SOURCE_URL} target="_blank" rel="noreferrer">
+          bölüm staj sayfasına
+        </a>{' '}
+        bakın.
+      </p>
     </section>
   );
 }

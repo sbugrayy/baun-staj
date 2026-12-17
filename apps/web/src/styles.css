@@ -187,3 +187,16 @@ ul.compact { margin: 0; padding-left: 1.1rem; }
 .settings-row label.grow input, .settings-row .date-input { width: 100%; }
 .settings-row .date-input { width: 11rem; }
 details.card summary { list-style-position: inside; }
+
+/* Başvuru listesini dışa aktarma */
+.export-bar { padding: 0.7rem 1rem; }
+.export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.export-actions strong { margin-right: auto; }
+.export-bar .small-print { margin: 0.4rem 0 0; }
+.export-bar .ok-text, .export-bar .error { margin: 0.4rem 0 0; }
+
+/* Evrak sayfası */
+.evrak-group { margin-top: 1.4rem; }
+.evrak-group h2 { font-size: 1.05rem; margin-bottom: 0.4rem; }
+.evrak-dl { white-space: nowrap; }
+.evrak-dl small { display: block; }

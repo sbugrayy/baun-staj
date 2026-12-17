@@ -61,6 +61,16 @@ const envSchema = z.object({
   /** Bildirimdeki "Sistemde aç" bağlantısı için uygulamanın dış adresi (ör. http://157.173.119.163:8080). */
   PUBLIC_URL: z.string().url().optional(),
 
+  /**
+   * Komisyonun başvuru listesini aktardığı Google Sheets tablosu (kimlik ya da tam bağlantı).
+   * Servis hesabı anahtarı GOOGLE_SERVICE_ACCOUNT_FILE (dosya yolu) ya da GOOGLE_SERVICE_ACCOUNT_JSON
+   * (düz JSON veya base64) ile verilir. İkisi de yoksa aktarım STORAGE_DIR/sheets-outbox'a JSON yazar.
+   */
+  GOOGLE_SHEETS_ID: z.string().optional(),
+  GOOGLE_SHEETS_TAB: z.string().min(1).max(100).default('Başvurular'),
+  GOOGLE_SERVICE_ACCOUNT_FILE: z.string().optional(),
+  GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+
   /** Akademik takvim PDF'lerinin listelendiği sayfa. */
   CALENDAR_PAGE_URL: z.string().url().default('https://oidb.balikesir.edu.tr/akademik-takvim'),
 });
