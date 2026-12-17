@@ -6,6 +6,8 @@ import { ApplicationDetail } from './pages/ApplicationDetail';
 import { Archive } from './pages/Archive';
 import { ApplicationEdit } from './pages/ApplicationEdit';
 import { ApplicationList } from './pages/ApplicationList';
+import { Assistant } from './pages/Assistant';
+import { AssistantAdmin } from './pages/AssistantAdmin';
 import { Calendar } from './pages/Calendar';
 import { DispatchDetailPage, Dispatches } from './pages/Dispatches';
 import { Documents } from './pages/Documents';
@@ -48,6 +50,7 @@ export function App() {
           {user.role === 'komisyon' && <NavLink to="/takvim">Takvim</NavLink>}
           {(user.role === 'komisyon' || user.role === 'staj_burosu') && <NavLink to="/gonderimler">Staj bürosu</NavLink>}
           <NavLink to="/evrak">Evrak</NavLink>
+          <NavLink to="/asistan">Asistan</NavLink>
           <NavLink to="/bildirimler">
             Bildirimler{unread > 0 && <span className="badge">{unread}</span>}
           </NavLink>
@@ -79,6 +82,8 @@ export function App() {
             </>
           )}
           <Route path="/evrak" element={<Documents />} />
+          <Route path="/asistan" element={<Assistant />} />
+          {user.role === 'komisyon' && <Route path="/asistan/bilgi-tabani" element={<AssistantAdmin />} />}
           <Route path="/bildirimler" element={<Notifications onRead={() => setUnread(0)} />} />
           <Route path="*" element={<p>Sayfa bulunamadı.</p>} />
         </Routes>

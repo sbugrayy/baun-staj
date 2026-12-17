@@ -9,7 +9,9 @@ import type { Sql } from './db.js';
 import { HttpError } from './lib/http.js';
 import type { LlmProvider } from './llm/types.js';
 import type { Mailer } from './mail/mailer.js';
+import type { Embedder, Reranker } from './assistant/embeddings.js';
 import { applicationRoutes } from './routes/applications.js';
+import { assistantRoutes } from './routes/assistant.js';
 import { bureauRoutes } from './routes/bureau.js';
 import { calendarRoutes } from './routes/calendar.js';
 import { logbookRoutes } from './routes/logbooks.js';
@@ -31,6 +33,9 @@ export interface AppDeps {
   mailer?: Mailer;
   /** Telegram istemcisi; verilmezse TELEGRAM_BOT_TOKEN'a göre seçilir (testlerde sahtesi). */
   telegram?: TelegramClient;
+  /** Sohbet asistanının gömme ve yeniden sıralama modelleri; verilmezse ayara göre seçilir. */
+  embedder?: Embedder;
+  reranker?: Reranker | null;
   /** Google Sheets istemcisi; verilmezse GOOGLE_* ayarlarına göre seçilir (testlerde sahtesi). */
   sheets?: SheetsClient;
 }
@@ -64,6 +69,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await bureauRoutes(app, deps);
   await telegramRoutes(app, deps);
   await logbookRoutes(app, deps);
+  await assistantRoutes(app, deps);
   await exportRoutes(app, deps);
   return app;
 }

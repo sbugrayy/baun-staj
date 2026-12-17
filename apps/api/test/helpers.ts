@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { Embedder, Reranker } from '../src/assistant/embeddings.js';
 import { loadChecklist } from '../src/checklist/load.js';
 import { loadConfig } from '../src/config.js';
 import { createSql, type Sql } from '../src/db.js';
@@ -17,13 +18,25 @@ import type { TelegramClient } from '../src/telegram/client.js';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://staj:staj@localhost:5432/staj_test';
 
-export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl?: typeof fetch; mailer?: Mailer; telegram?: TelegramClient; sheets?: SheetsClient } = {}): Promise<{ app: FastifyInstance; sql: Sql; storage: string }> {
+export async function setup(
+  opts: {
+    llm?: LlmProvider;
+    today?: string;
+    fetchImpl?: typeof fetch;
+    mailer?: Mailer;
+    telegram?: TelegramClient;
+    sheets?: SheetsClient;
+    env?: Record<string, string>;
+    embedder?: Embedder;
+    reranker?: Reranker | null;
+  } = {},
+): Promise<{ app: FastifyInstance; sql: Sql; storage: string }> {
   const sql = createSql(TEST_DB);
   await sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(sql);
   await seed(sql);
   const storage = await mkdtemp(path.join(tmpdir(), 'staj-test-'));
-  const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, STORAGE_DIR: storage } as NodeJS.ProcessEnv);
+  const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, STORAGE_DIR: storage, ...opts.env } as NodeJS.ProcessEnv);
   const app = await buildApp({
     cfg,
     sql,
@@ -33,6 +46,8 @@ export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl
     fetchImpl: opts.fetchImpl,
     mailer: opts.mailer,
     telegram: opts.telegram,
+    embedder: opts.embedder,
+    reranker: opts.reranker,
     sheets: opts.sheets,
   });
   return { app, sql, storage };

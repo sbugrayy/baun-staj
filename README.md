@@ -22,7 +22,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | İmzalı EK-1'in öğrenciye dönmesi | ⏳ |
 | Staj defteri PDF + AI özet ve tarih/gün denetimi, komisyonun kabul ettiği gün, sicil fişi arşivi, arşiv CSV | ✅ |
 | Google Sheets'e aktarma | ⏳ |
-| RAG sohbet asistanı (yönerge + el kitabı, tarih hesabı) | ⏳ |
+| RAG sohbet asistanı: yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
 | Okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
 
@@ -33,7 +33,7 @@ Dil tercihi henüz kesinleşmedi; iskelet **TypeScript** ile kuruldu (tek dil, f
 - **API:** Node.js 22, Fastify 5, `postgres` (porsager) + düz SQL göçleri, Zod doğrulama
 - **Web:** React 19 + Vite + React Router
 - **Paylaşılan paket** (`packages/shared`): iş günü hesabı, resmi tatiller, TCKN / VKN / IBAN doğrulama, form şeması
-- **Veritabanı:** PostgreSQL 16 (sohbet asistanı için pgvector eklenecek)
+- **Veritabanı:** PostgreSQL 16 + pgvector (sohbet asistanı; yoksa vektör benzerliği uygulamada hesaplanır)
 - **Dağıtım:** Docker Compose + Caddy (otomatik HTTPS), VPS (8 GB RAM / 100 GB disk)
 
 ```

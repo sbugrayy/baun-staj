@@ -126,6 +126,24 @@ Sunucu bot mesajlarını long polling ile alır; dışarıya port açmak gerekme
 (ikincisinde `TELEGRAM_POLLING=false`). Anahtar yoksa mesajlar `storage` biriminde `telegram-outbox.jsonl` dosyasına yazılır:
 `docker compose exec api tail /data/storage/telegram-outbox.jsonl`.
 
+<<<<<<< HEAD
+## 5d. Sohbet asistanı (ek ayar gerekmez)
+
+Asistan, Evren anahtarı eklendiğinde aynı anahtarla gömme (`qwen3-embedding-8b`), yeniden sıralama
+(`qwen3-reranker-8b`) ve sohbet (`LLM_TEXT_MODEL`, varsayılan `gemma-4-31b`) modellerini kullanır. Anahtar yoksa
+yerel gömmeyle çalışır, cevap yerine ilgili kaynakları ve tarih hesaplarını gösterir. Vektör araması için
+`pgvector/pgvector` imajı yeterlidir. İsteğe bağlı ayarlar:
+
+```bash
+LLM_EMBEDDING_MODEL=qwen3-embedding-8b   # "none": yalnız metin araması
+LLM_RERANK_MODEL=qwen3-reranker-8b       # "none": yeniden sıralama yok
+ASSISTANT_HOURLY_LIMIT=30                # kullanıcı başına saatlik soru sınırı
+```
+
+Bilgi tabanı `config/bilgi-tabani/*.md` dosyalarıdır; açılışta indekslenir. Model değişince bütün parçalar yeniden
+gömülür. Komisyon **Asistan → Bilgi tabanı** ekranından yeniden indeksleyebilir, SSS ekleyebilir ve cevapsız
+soruları görebilir. Durum: `docker compose logs api | grep "Asistan bilgi tabanı"`.
+=======
 ## 5d. Google Sheets aktarımı (isteğe bağlı)
 
 Komisyon *Başvurular* ekranındaki **Google Sheets'e aktar** düğmesiyle listeyi bir tabloya yazar (seçili sekme her
@@ -150,6 +168,7 @@ GOOGLE_SERVICE_ACCOUNT_JSON=<base64 çıktısı>
 
 5. `docker compose up -d api`. Düğmeye basınca hata çıkarsa ileti nedenini söyler (ör. tablo paylaşılmamışsa
    "Düzenleyici olarak paylaşın"). Deneme modunda yazılan dosyalar: `docker compose exec api ls /data/storage/sheets-outbox`.
+>>>>>>> origin/main
 
 ## 6. Başlat
 
