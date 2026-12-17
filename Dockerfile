@@ -25,7 +25,7 @@ COPY --from=build /app/apps/api/migrations ./apps/api/migrations
 COPY --from=build /app/apps/api/package.json ./apps/api/
 COPY --from=build /app/config ./config
 WORKDIR /app/apps/api
-ENV MIGRATIONS_DIR=/app/apps/api/migrations CHECKLIST_PATH=/app/config/kontrol-listesi.yaml STORAGE_DIR=/data/storage
+ENV MIGRATIONS_DIR=/app/apps/api/migrations CHECKLIST_PATH=/app/config/kontrol-listesi.yaml KNOWLEDGE_DIR=/app/config/bilgi-tabani STORAGE_DIR=/data/storage
 EXPOSE 3000
 CMD ["node", "dist/server.js"]
 
