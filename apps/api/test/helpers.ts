@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { Embedder, Reranker } from '../src/assistant/embeddings.js';
 import { loadChecklist } from '../src/checklist/load.js';
 import { loadConfig } from '../src/config.js';
 import { createSql, type Sql } from '../src/db.js';
@@ -17,13 +18,25 @@ import type { TelegramClient } from '../src/telegram/client.js';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://staj:staj@localhost:5432/staj_test';
 
-export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl?: typeof fetch; mailer?: Mailer; telegram?: TelegramClient; sheets?: SheetsClient } = {}): Promise<{ app: FastifyInstance; sql: Sql; storage: string }> {
+export async function setup(
+  opts: {
+    llm?: LlmProvider;
+    today?: string;
+    fetchImpl?: typeof fetch;
+    mailer?: Mailer;
+    telegram?: TelegramClient;
+    sheets?: SheetsClient;
+    env?: Record<string, string>;
+    embedder?: Embedder;
+    reranker?: Reranker | null;
+  } = {},
+): Promise<{ app: FastifyInstance; sql: Sql; storage: string }> {
   const sql = createSql(TEST_DB);
   await sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(sql);
   await seed(sql);
   const storage = await mkdtemp(path.join(tmpdir(), 'staj-test-'));
-  const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, STORAGE_DIR: storage } as NodeJS.ProcessEnv);
+  const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, STORAGE_DIR: storage, ...opts.env } as NodeJS.ProcessEnv);
   const app = await buildApp({
     cfg,
     sql,
@@ -33,6 +46,8 @@ export async function setup(opts: { llm?: LlmProvider; today?: string; fetchImpl
     fetchImpl: opts.fetchImpl,
     mailer: opts.mailer,
     telegram: opts.telegram,
+    embedder: opts.embedder,
+    reranker: opts.reranker,
     sheets: opts.sheets,
   });
   return { app, sql, storage };
@@ -45,11 +60,43 @@ export async function login(app: FastifyInstance, email: string): Promise<string
   return `${c.name}=${c.value}`;
 }
 
-/** pdftoppm'in açabileceği en küçük geçerli PDF. */
-export const TINY_PDF = Buffer.from(
+/**
+ * Elle kurulmuş küçük PDF: her resim XObject olarak sayfaya yerleştirilir. pdfimages/pdftoppm
+ * ile açılabilir. Tam sayfa resim "taranmış kâğıt", küçük resim "ayrıca yapıştırılmış resim"dir.
+ */
+export function pdfWithImages(images: { x: number; y: number; w: number; h: number; px: [number, number]; fill?: number }[]): Buffer {
+  const objs: string[] = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>'];
+  const xo = images.map((_, i) => `/Im${i} ${5 + i} 0 R`).join(' ');
+  objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<<${xo}>>>>/Contents 4 0 R>>`);
+  const content = images.map((im, i) => `q ${im.w} 0 0 ${im.h} ${im.x} ${im.y} cm /Im${i} Do Q`).join('\n');
+  objs.push(`<</Length ${content.length}>>stream\n${content}\nendstream`);
+  for (const im of images) {
+    const data = Buffer.alloc(im.px[0] * im.px[1], im.fill ?? 200).toString('latin1');
+    objs.push(`<</Type/XObject/Subtype/Image/Width ${im.px[0]}/Height ${im.px[1]}/ColorSpace/DeviceGray/BitsPerComponent 8/Length ${data.length}>>stream\n${data}\nendstream`);
+  }
+  let out = '%PDF-1.4\n';
+  const offs: number[] = [];
+  objs.forEach((o, i) => {
+    offs.push(out.length);
+    out += `${i + 1} 0 obj${o}\nendobj\n`;
+  });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+/** Taranmış tek sayfalık PDF (sayfayı kaplayan tek resim). */
+export const SCANNED_PDF = pdfWithImages([{ x: 0, y: 0, w: 595, h: 842, px: [60, 84] }]);
+
+/** Bilgisayarda üretilmiş, tarama resmi olmayan en küçük PDF. */
+export const DIGITAL_PDF = Buffer.from(
   '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
     '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
 );
+
+/** Testlerde varsayılan EK-1: taranmış kâğıt. */
+export const TINY_PDF = SCANNED_PDF;
 
 export async function ek3Xlsx(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();

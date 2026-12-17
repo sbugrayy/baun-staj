@@ -9,7 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        # Üretimdeki imajla aynı: sohbet asistanı için pgvector eklentisi
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: staj
           # Geçici CI veritabanı: parola yerine yerel güven kipi

@@ -31,3 +31,9 @@ process.on('SIGTERM', close);
 
 await app.listen({ port: cfg.PORT, host: cfg.HOST });
 telegramWorker.start();
+
+// Sohbet asistanının bilgi tabanını arka planda eşitle (gömme uzun sürebilir; açılışı bekletmez)
+app.assistant
+  .reindex()
+  .then((s) => app.log.info({ assistantIndex: s }, 'Asistan bilgi tabanı hazır'))
+  .catch((err) => app.log.error(err, 'Asistan bilgi tabanı eşitlenemedi'));

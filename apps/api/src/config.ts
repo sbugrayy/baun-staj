@@ -49,6 +49,18 @@ const envSchema = z.object({
   LLM_TIMEOUT_MS: z.coerce.number().default(90_000),
 
   /**
+   * Sohbet asistanı (RAG). Gömme ve yeniden sıralama da LLM_BASE_URL'deki OpenAI uyumlu API'den
+   * (/embeddings, /rerank) alınır. LLM_PROVIDER=mock iken ikisi de yerel yedekle çalışır.
+   */
+  LLM_EMBEDDING_MODEL: z.string().default('qwen3-embedding-8b'),
+  /** Yeniden sıralama modeli; "none" verilirse yeniden sıralama yapılmaz. */
+  LLM_RERANK_MODEL: z.string().default('qwen3-reranker-8b'),
+  /** Bilgi tabanı .md dosyalarının klasörü (varsayılan: depo kökündeki config/bilgi-tabani). */
+  KNOWLEDGE_DIR: z.string().optional(),
+  /** Bir kullanıcının saatte sorabileceği en çok soru (Evren ücretli; kötüye kullanımı sınırlar). */
+  ASSISTANT_HOURLY_LIMIT: z.coerce.number().int().min(1).default(30),
+
+  /**
    * Telegram bildirimleri. Anahtar @BotFather'dan alınır. Boşsa mesajlar gönderilmez,
    * STORAGE_DIR/telegram-outbox.jsonl dosyasına yazılır ve hesap bağlama arayüzden benzetilir.
    */

@@ -109,7 +109,7 @@ describe('akademik takvim yönetimi', () => {
     expect(meta.some((e: { kind: string; academicYear: string }) => e.kind === 'staj_basvuru_yaz' && e.academicYear === '2025-2026')).toBe(true);
   });
 
-  it('onaysız takvimde T03 kontrol edilemez; komisyon onaylayınca uygulanır', async () => {
+  it('onaysız takvimde E03 kontrol edilemez; komisyon onaylayınca uygulanır', async () => {
     const cookie = await login(app, STUDENT);
     const submit = async (startDate: string, endDate: string) => {
       const res = await app.inject({
@@ -127,7 +127,8 @@ describe('akademik takvim yönetimi', () => {
         await app.inject({ method: 'POST', url: `/api/applications/${id}/documents/${kind}`, headers: { cookie, ...m.headers }, payload: m.payload });
       }
       const sub = await app.inject({ method: 'POST', url: `/api/applications/${id}/submit`, headers: { cookie } });
-      return sub.json().report.findings.find((f: { itemId: string }) => f.itemId === 'T03');
+      const findings = sub.json().report.findings as { itemId: string; status: string; message?: string }[];
+      return Object.assign(findings.find((f) => f.itemId === 'E03')!, { m26: findings.find((f) => f.itemId === 'M26')! });
     };
 
     expect((await submit('2027-07-05', '2027-07-30')).status).toBe('kontrol_edilemedi');
@@ -137,9 +138,10 @@ describe('akademik takvim yönetimi', () => {
     expect(await yazPenceresi('2026-2027')).toMatchObject({ approved: true });
 
     expect((await submit('2027-07-05', '2027-07-30')).status).toBe('gecti');
+    // Madde 26: staj bahar bütünlemesi (28.06–02.07.2027) bittikten sonra başlar
     const erken = await submit('2027-06-28', '2027-07-23');
-    expect(erken.status).toBe('hata');
-    expect(erken.message).toContain('en erken 05.07.2027');
+    expect(erken.m26.status).toBe('hata');
+    expect(erken.m26.message).toContain('en erken 03.07.2027');
   });
 
   it('takvim değişmediyse senkron onayı bozmaz', async () => {

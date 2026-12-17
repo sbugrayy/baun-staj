@@ -20,7 +20,9 @@ LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
 
 ## Göçler
 
-- Numaralar benzersiz olmalı. Açık PR'lar aynı numarayı alabiliyor (geçmişte 007/008 çakıştı); yeni göç eklemeden
+- Göçler tam dosya adıyla (`schema_migrations.name`) izlenir ve ada göre sıralanır; `main`'de iki `009_` var
+  (`009_belge_denetimi`, `009_sohbet_asistani`) ve çalışıyor, adlarını değiştirme. Yeni göçler benzersiz numara alır.
+  Açık PR'lar aynı numarayı alabiliyor (geçmişte 007/008/009 çakıştı); yeni göç eklemeden
   önce `origin/main` ve açık PR'lardaki `apps/api/migrations/` dosyalarına bak, birleştirmeden önce yeniden numarala.
 - Göç dosyası yeniden adlandırılırsa veritabanında uygulanmış kaydı da düşün (VPS'te eski ad uygulanmış olabilir).
 
@@ -52,6 +54,8 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
 - **E-posta**: `SMTP_HOST` yoksa `.eml` `STORAGE_DIR/outbox`'a yazılır.
 - **Sheets**: servis hesabı JWT; `GOOGLE_SHEETS_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON` yoksa deneme modu (`sheets-outbox`).
 - **Evrak**: `shared/evrak.ts`; EK-1/1A/2'nin ayrı indirme bağlantısı yok, kalite.balikesir.edu.tr/formlar'da doküman koduyla aranır.
+- **Ön kontrol v1.0** (PR #12): model EK-1 alanlarını okur, karar `packages/shared/src/denetim.ts` + `checklist/rules.ts`
+  ile kodla verilir; PDF incelemesi `lib/pdf-inspect.ts` (`pdfinfo`/`pdfimages`).
 - **RAG asistan** (PR #11): bilgi tabanı `config/bilgi-tabani/*.md` + kontrol maddeleri + `kb_faq`; IDF tsvector +
   pgvector (yoksa `real[]`), RRF, rerank. Tarih soruları `shared/soru-tarihleri.ts` ile hesaplanır, LLM'e yalnız
   sonuç gider; yalnız onaylı takvim olayları kullanılır.

@@ -60,7 +60,8 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 - **Bölüm ek kontrolleri `E01`–`E10`** (Buğra "hepsini ekle", 2026-12-17): evrak seti, hesap/form/EK-1 eşleşmesi,
   başvuru penceresi, Pazartesi (uyarı), Staj-I/II tekrarı, dönem içi staj, EK-2/EK-3, kaşedeki kurum adı (uyarı),
   yetkili ile öğrenci aynı soyad (uyarı), komisyon onay alanı boş.
-- Bu v1.0 liste PR #12'dedir; `main`'de hâlâ eski 28 maddelik v0.2 (G/O/I/T/S/U/X/F) var. Durum: [durum.md](durum.md).
+- Bu v1.0 liste PR #12 ile geldi; eski v0.2 maddeleri (G/O/I/T/S/U/X/F) bunlara toplandı, O02 yaş, I03 faaliyet
+  alanı, I04 yurt dışı adres çıkarıldı.
 - Kontrol listesinin makine-okunur ana kopyası proje dosyalarında (`kontrol-listesi/basvuru-kontrol-listesi.yaml`,
   JSON ondan üretilir); repodaki `config/kontrol-listesi.yaml` onun kopyasıdır, biri değişirse diğeri de güncellenir.
 

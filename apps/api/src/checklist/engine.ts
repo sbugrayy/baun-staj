@@ -1,8 +1,9 @@
-import type { CheckReport, DocumentKind, Finding, FindingStatus } from '@baun-staj/shared';
+import { type CheckReport, type DocumentKind, EK1_FIELDS, type Ek1Fields, type Finding, type FindingStatus } from '@baun-staj/shared';
 import { loadImages, readXlsx } from '../lib/documents.js';
+import { describeInspection, type PdfInspection } from '../lib/pdf-inspect.js';
 import type { LlmProvider } from '../llm/types.js';
-import type { Checklist, ChecklistItem } from './load.js';
-import { type CheckContext, RULES } from './rules.js';
+import { type Checklist, type ChecklistItem, usesModel } from './load.js';
+import { type CheckContext, type CheckDocument, RULES } from './rules.js';
 
 /** Maddedeki 'evrak' metinlerinden ilgili belge türlerini çıkarır. */
 export function documentKindsForItem(item: ChecklistItem): DocumentKind[] {
@@ -25,45 +26,82 @@ function worse(a: Finding | undefined, b: Finding): Finding {
   return RANK[b.status] > RANK[a.status] ? b : a;
 }
 
+const isFormKind = (k: DocumentKind) => k === 'ek1' || k === 'ek1a';
+
+/** Modelin döndürdüğü alanları bilinen anahtarlarla sınırlar. */
+function toEk1Fields(raw: Record<string, unknown> | undefined): Ek1Fields | null {
+  if (!raw) return null;
+  const out: Ek1Fields = {};
+  let n = 0;
+  for (const key of Object.keys(EK1_FIELDS) as (keyof typeof EK1_FIELDS)[]) {
+    const v = raw[key];
+    if (v === undefined) continue;
+    n++;
+    out[key] = v === null || typeof v === 'boolean' ? v : String(v);
+  }
+  return n > 0 ? out : null;
+}
+
 export interface RunCheckOptions {
   checklist: Checklist;
   provider: LlmProvider;
   ctx: CheckContext;
+  /** PDF iç yapısını inceler (madde 19, 20, 22); verilmezse PDF incelemesi yapılmaz. */
+  inspect?: (doc: CheckDocument) => Promise<PdfInspection | null>;
   log?: (msg: string, err?: unknown) => void;
 }
 
 /**
- * Başvuru ön kontrolü. 1) Kural motoru kesin maddeleri değerlendirir.
- * 2) Kalan, belge içeriğine dayalı maddeler her belge için LLM'e tek istekte gider.
- * Engelleyici bir hata varsa sonuç 'geri_cevrildi' olur. Sistem hiçbir zaman
- * başvuruyu kabul etmez; 'gecti' yalnızca komisyona iletilebilir demektir.
+ * Başvuru ön kontrolü (hocanın EK-1 denetim kuralları + bölüm ek kontrolleri).
+ *
+ * 1) PDF belgelerin iç yapısı incelenir (taranmış mı, ayrı eklenmiş resim var mı).
+ * 2) Her belge görsel dil modeline tek istekte gider: model EK-1 alanlarını okur ve
+ *    "modelle karar" maddelerine karar verir. PDF bulguları isteme kanıt olarak eklenir.
+ * 3) "Kuralla karar" maddeleri modelin okuduğu değerlerle kodla değerlendirilir.
+ * 4) Hem kural hem model kısmı olan maddelerde kötü olan sonuç alınır.
+ *
+ * Engelleyici bir hata varsa sonuç 'geri_cevrildi' olur. Sistem hiçbir zaman başvuruyu
+ * kabul etmez; 'gecti' yalnızca komisyona iletilebilir demektir.
  */
-export async function runCheck({ checklist, provider, ctx, log }: RunCheckOptions): Promise<CheckReport> {
+export async function runCheck({ checklist, provider, ctx, inspect, log }: RunCheckOptions): Promise<CheckReport> {
   const byId = new Map<string, Finding>();
+  const itemById = new Map(checklist.items.map((i) => [i.id, i]));
+  const pdf: Partial<Record<DocumentKind, PdfInspection | null>> = {};
+  let ek1Fields: Ek1Fields | null = null;
 
-  const ruleItems = checklist.items.filter((i) => RULES[i.id]);
-  for (const item of ruleItems) {
-    const out = await RULES[item.id]!(ctx);
-    byId.set(item.id, {
-      itemId: item.id,
-      title: item.baslik,
-      severity: out.severity ?? item.onem,
-      status: out.status,
-      message: out.message,
-      source: 'kural',
-    });
+  if (inspect) {
+    for (const doc of ctx.documents) {
+      if (doc.mimeType !== 'application/pdf' || !isFormKind(doc.kind)) continue;
+      try {
+        pdf[doc.kind] = await inspect(doc);
+      } catch (err) {
+        log?.(`PDF incelemesi başarısız (${doc.kind})`, err);
+        pdf[doc.kind] = null;
+      }
+    }
   }
 
-  const llmItems = checklist.items.filter((i) => !RULES[i.id]);
+  const modelItems = checklist.items.filter(usesModel);
   for (const doc of ctx.documents) {
-    const items = llmItems.filter((i) => documentKindsForItem(i).includes(doc.kind));
-    if (items.length === 0) continue;
+    const items = modelItems.filter((i) => documentKindsForItem(i).includes(doc.kind));
+    const wantFields = isFormKind(doc.kind);
+    if (items.length === 0 && !wantFields) continue;
     let findings: Finding[];
     try {
       const images = await loadImages(doc.path, doc.mimeType);
-      const text =
-        doc.kind === 'ek3' ? (await readXlsx(doc.path)).rows.map((r) => r.join(' | ')).join('\n') : undefined;
-      const res = await provider.reviewDocument({ kind: doc.kind, images, text, items, formContext: ctx.form });
+      const text = doc.kind === 'ek3' ? (await readXlsx(doc.path)).rows.map((r) => r.join(' | ')).join('\n') : undefined;
+      const p = pdf[doc.kind];
+      const res = await provider.reviewDocument({
+        kind: doc.kind,
+        images,
+        text,
+        items,
+        formContext: ctx.form,
+        fields: wantFields ? { ...EK1_FIELDS } : undefined,
+        definitions: checklist.definitions,
+        evidence: p ? describeInspection(p) : undefined,
+      });
+      if (wantFields) ek1Fields = toEk1Fields(res.extracted);
       const known = new Map(items.map((i) => [i.id, i]));
       findings = res.findings
         .filter((f) => known.has(f.itemId))
@@ -89,19 +127,46 @@ export async function runCheck({ checklist, provider, ctx, log }: RunCheckOption
     for (const f of findings) byId.set(f.itemId, worse(byId.get(f.itemId), f));
   }
 
-  // Belgesi yüklenmemiş belge maddeleri: G01 eksik evrakı zaten raporlar.
-  for (const item of llmItems) {
+  const ruleCtx: CheckContext = { ...ctx, ek1Fields, pdf };
+  for (const item of checklist.items) {
+    const rule = RULES[item.id];
+    if (!rule) continue;
+    const out = await rule(ruleCtx);
+    const f: Finding = {
+      itemId: item.id,
+      title: item.baslik,
+      severity: out.severity ?? item.onem,
+      status: out.status,
+      message: out.message,
+      source: 'kural',
+    };
+    const prev = byId.get(item.id);
+    // Model "geçti" dediyse ama kural "uygulanmaz" diyorsa modelin kararı kalır (worse bunu sağlar).
+    byId.set(item.id, worse(prev, f));
+  }
+
+  // Değerlendirilemeyen model maddeleri (ilgili belge yüklenmemiş): E01 eksik evrakı raporlar.
+  for (const item of checklist.items) {
     if (!byId.has(item.id))
-      byId.set(item.id, { itemId: item.id, title: item.baslik, severity: item.onem, status: 'uygulanmaz', source: 'llm' });
+      byId.set(item.id, { itemId: item.id, title: item.baslik, severity: item.onem, status: 'uygulanmaz', source: usesModel(item) ? 'llm' : 'kural' });
   }
 
   const order = new Map(checklist.items.map((i, idx) => [i.id, idx]));
-  const findings = [...byId.values()].sort((a, b) => order.get(a.itemId)! - order.get(b.itemId)!);
+  const findings = [...byId.values()]
+    .filter((f) => itemById.has(f.itemId))
+    .sort((a, b) => order.get(a.itemId)! - order.get(b.itemId)!)
+    .map((f) => {
+      const item = itemById.get(f.itemId)!;
+      return { ...f, no: item.no, group: item.grup, method: item.yontem };
+    });
   const blocked = findings.some((f) => f.status === 'hata' && f.severity === 'engelleyici');
   return {
     verdict: blocked ? 'geri_cevrildi' : 'gecti',
     findings,
     model: provider.visionModel,
+    checklistVersion: checklist.version,
+    extracted: ek1Fields ?? undefined,
+    pdf: Object.keys(pdf).length ? (pdf as Record<string, unknown>) : undefined,
     createdAt: new Date().toISOString(),
   };
 }
