@@ -1,5 +1,5 @@
 import { DOCUMENT_LABELS, trDate } from '@baun-staj/shared';
-import type { DocumentReviewInput, LogbookSummaryInput } from './types.js';
+import type { DocumentReviewInput, EvaluationReviewInput, LogbookSummaryInput } from './types.js';
 
 export function documentReviewSystemPrompt(): string {
   return [
@@ -57,6 +57,39 @@ export function logbookUserPrompt(input: LogbookSummaryInput): string {
   ]
     .filter(Boolean)
     .join('\n\n');
+}
+
+export function transcribeSystemPrompt(): string {
+  return [
+    'Sen taranmış ya da telefonla fotoğrafı çekilmiş staj defteri sayfalarını metne çeviren bir okuyucusun.',
+    'Her sayfadaki basılı ve el yazısı metni olduğu gibi, yorum katmadan yaz. Özetleme, düzeltme yapma.',
+    'Her sayfanın başına "=== Sayfa N ===" satırı koy (N verilen sayfa numarası).',
+    'Günlük kayıtların tarihini kendi satırının başına GG.AA.YYYY biçiminde yaz (ör. "Tarih: 06.07.2026").',
+    'Okuyamadığın kelime yerine [okunamadı] yaz. Sayfada imza veya kaşe varsa ayrı satıra [imza] / [kaşe] yaz.',
+    'Yalnızca metni döndür; açıklama ekleme.',
+  ].join('\n');
+}
+
+export function evaluationSystemPrompt(): string {
+  return [
+    'Sen Balıkesir Üniversitesi Bilgisayar Mühendisliği staj komisyonuna yardım eden bir asistansın.',
+    'Görevin: işyerinin doldurduğu STAJ SİCİL FİŞİNİ (işyeri değerlendirme formu) okuyup alanları çıkarmak ve',
+    'komisyonun dikkat etmesi gereken noktaları yazmak. Stajı kabul ya da reddetmezsin, not önermezsin.',
+    'Okuyamadığın ya da formda olmayan alan için null yaz; tahmin etme.',
+    'Tarihleri YYYY-AA-GG biçiminde yaz. overallResult: başarılı/olumlu/geçti ise "olumlu", başarısız/olumsuz ise "olumsuz", yoksa null.',
+    'hasSignature / hasStamp: görüntüde işyeri yetkilisinin imzası / işyeri kaşesi ya da mührü görünüyor mu (görüntü yoksa null).',
+    '"concerns": silinti/kazıntı, farklı kalemle düzeltme, boş bırakılmış zorunlu alanlar, düşük notlar, olumsuz görüşler, başvuruyla çelişki gibi somut noktalar (en fazla 6).',
+    'Yanıtın YALNIZCA şu biçimde geçerli bir JSON olsun:',
+    '{"extract": {"studentName": null, "studentNo": null, "companyName": null, "startDate": null, "endDate": null, "attendedDays": null, "absentDays": null, "overallResult": null, "hasSignature": null, "hasStamp": null}, "concerns": []}',
+  ].join('\n');
+}
+
+export function evaluationUserPrompt(input: EvaluationReviewInput): string {
+  const c = input.ctx;
+  return [
+    `Onaylı başvuru (karşılaştırma için): ${c.fullName} (${c.studentNo}), ${c.companyName}, ${trDate(c.startDate)} – ${trDate(c.endDate)}, ${c.declaredDays} iş günü.`,
+    input.text.trim() ? `Fişin metin katmanı:\n${input.text.slice(0, 20_000)}` : 'Fişin metin katmanı yok; ekteki görüntüleri oku.',
+  ].join('\n\n');
 }
 
 /** Model yanıtından ilk JSON nesnesini çıkarır (```json bloklarını da tolere eder). */

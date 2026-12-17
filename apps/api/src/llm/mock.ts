@@ -1,5 +1,14 @@
 import { extractEntries, foldTr, type LogbookAiSummary } from '@baun-staj/shared';
-import type { ChatMessage, DocumentReviewInput, DocumentReviewResult, LlmProvider, LogbookSummaryInput } from './types.js';
+import type {
+  ChatMessage,
+  DocumentImage,
+  DocumentReviewInput,
+  DocumentReviewResult,
+  EvaluationReviewInput,
+  EvaluationReviewResult,
+  LlmProvider,
+  LogbookSummaryInput,
+} from './types.js';
 
 /** Mock özetin tanıdığı teknolojiler (defter metninde geçiyorsa listelenir). */
 const TECH = [
@@ -48,6 +57,40 @@ export class MockProvider implements LlmProvider {
         (topics.length ? `İlk kayıtlarda: ${topics.slice(0, 3).join(' ')}` : '')
       : '[Deneme modu — AI kullanılmadı] Defter taranmış görüntü; metin okunamadı. Komisyon defteri elle okumalı.';
     return { summary: summary.trim(), topics, technologies, concerns: [] };
+  }
+
+  /** Görüntü okuyamaz: taranmış defterde tarih denetimi yapılamaz, ekranda belirtilir. */
+  async transcribePages(_images: DocumentImage[], _firstPageNo: number): Promise<string> {
+    return '';
+  }
+
+  /** Görüntü okuyamaz; metin katmanı varsa basit kalıplarla alanları çıkarır (deneme verisi için). */
+  async reviewEvaluationForm(input: EvaluationReviewInput): Promise<EvaluationReviewResult> {
+    const t = input.text;
+    const m = (re: RegExp) => re.exec(t)?.[1]?.trim() ?? null;
+    const no = m(/(?:ogrenci|öğrenci)\s*no\s*[:.]?\s*(\d{6,})/i) ?? m(/\((\d{9,})\)/);
+    const days = m(/devam\s*(?:ettigi|ettiği)\s*g[uü]n\s*[:.]?\s*(\d+)/i);
+    const absent = m(/devams[iı]zl[iı]k\s*[:.]?\s*(\d+)/i);
+    const result = /genel\s*de[gğ]erlendirme\s*[:.]?\s*(ba[sş]ar[iı]s[iı]z|olumsuz)/i.test(t)
+      ? 'olumsuz'
+      : /genel\s*de[gğ]erlendirme\s*[:.]?\s*(ba[sş]ar[iı]l[iı]|olumlu)/i.test(t)
+        ? 'olumlu'
+        : null;
+    return {
+      extract: {
+        studentName: m(/(?:ogrenci|öğrenci)(?:\s*ad[iı]\s*soyad[iı])?\s*:\s*([^(\n]+?)\s*(?:\(|\s{2,}|$)/im),
+        studentNo: no,
+        companyName: m(/(?:isyeri|işyeri)\s*[:.]\s*([^\n]+?)(?:\s{2,}|$)/im),
+        startDate: null,
+        endDate: null,
+        attendedDays: days ? Number(days) : null,
+        absentDays: absent ? Number(absent) : null,
+        overallResult: result,
+        hasSignature: t ? /imza/i.test(t) : null,
+        hasStamp: t ? /ka[sş]e|m[uü]h[uü]r/i.test(t) : null,
+      },
+      concerns: [],
+    };
   }
 
   async chat(_messages: ChatMessage[]): Promise<string> {

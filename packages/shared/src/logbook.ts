@@ -21,16 +21,39 @@ export const LOGBOOK_STATUS_LABELS: Record<LogbookStatus, string> = {
 export const EVALUATION_FORM_CHANNELS = ['kapali_zarf', 'posta', 'eposta', 'elden'] as const;
 export type EvaluationFormChannel = (typeof EVALUATION_FORM_CHANNELS)[number];
 export const EVALUATION_FORM_CHANNEL_LABELS: Record<EvaluationFormChannel, string> = {
-  kapali_zarf: 'Kapalı zarf (elden)',
-  posta: 'Posta / kargo',
+  kapali_zarf: 'Öğrenci kapalı zarfla teslim etti',
+  posta: 'İşyerinden posta / kargo',
   eposta: 'İşyerinden e-posta',
-  elden: 'Elden (zarfsız)',
+  elden: 'Zarfsız / açık teslim',
 };
+
+/** Defter son teslim günü varsayılanı (AA-GG): 31 Ekim. Komisyon ayarlardan değiştirebilir. */
+export const DEFAULT_LOGBOOK_DEADLINE = '10-31';
+
+export function isValidMonthDay(mmdd: string): boolean {
+  return /^\d{2}-\d{2}$/.test(mmdd) && isValidIso(`2024-${mmdd}`);
+}
+
+/**
+ * Defterin son teslim tarihi: staj bitişinden sonraki (bitiş günü dahil) ilk AA-GG günü.
+ * Ör. 2026 yazında biten staj → 31.10.2026; 15.12.2026'da biten dönem içi staj → 31.10.2027.
+ * 29 Şubat seçilmişse artık olmayan yılda 28 Şubat kullanılır.
+ */
+export function logbookDeadline(endDate: IsoDate, mmdd: string = DEFAULT_LOGBOOK_DEADLINE): IsoDate {
+  const at = (y: number) => {
+    const d = `${y}-${mmdd}`;
+    return isValidIso(d) ? d : `${y}-02-28`;
+  };
+  const y = Number(endDate.slice(0, 4));
+  const d = at(y);
+  return d >= endDate ? d : at(y + 1);
+}
 
 /** Onaylı bir stajın kapanış durumu (defter + sicil fişi). */
 export type ClosingState =
   | 'devam_ediyor'
   | 'defter_bekleniyor'
+  | 'defter_suresi_gecti'
   | 'inceleniyor'
   | 'duzeltme_istendi'
   | 'sicil_bekleniyor'
@@ -40,6 +63,7 @@ export type ClosingState =
 export const CLOSING_STATE_LABELS: Record<ClosingState, string> = {
   devam_ediyor: 'Staj sürüyor',
   defter_bekleniyor: 'Defter bekleniyor',
+  defter_suresi_gecti: 'Defter teslim süresi geçti',
   inceleniyor: 'Defter komisyonda',
   duzeltme_istendi: 'Defterde düzeltme istendi',
   sicil_bekleniyor: 'Sicil fişi bekleniyor',
@@ -47,12 +71,19 @@ export const CLOSING_STATE_LABELS: Record<ClosingState, string> = {
   defter_reddedildi: 'Defter reddedildi',
 };
 
-export function closingState(endDate: string, today: string, logbook: LogbookStatus | null, hasEvaluation: boolean): ClosingState {
+export function closingState(
+  endDate: string,
+  today: string,
+  logbook: LogbookStatus | null,
+  hasEvaluation: boolean,
+  deadlineMmdd: string = DEFAULT_LOGBOOK_DEADLINE,
+): ClosingState {
   if (logbook === 'ret') return 'defter_reddedildi';
   if (logbook === 'kabul') return hasEvaluation ? 'tamamlandi' : 'sicil_bekleniyor';
   if (logbook === 'duzeltme_istendi') return 'duzeltme_istendi';
   if (logbook === 'komisyon_bekliyor') return 'inceleniyor';
-  return endDate > today ? 'devam_ediyor' : 'defter_bekleniyor';
+  if (endDate > today) return 'devam_ediyor';
+  return today > logbookDeadline(endDate, deadlineMmdd) ? 'defter_suresi_gecti' : 'defter_bekleniyor';
 }
 
 export interface LogbookEntry {
@@ -69,6 +100,8 @@ export interface LogbookWarning {
   title: string;
   message: string;
   dates?: IsoDate[];
+  /** İlgili başka başvurular (yalnız komisyon ekranında bağlantı olarak gösterilir). */
+  related?: string[];
 }
 
 export interface LogbookAnalysis {
@@ -348,5 +381,149 @@ export interface LogbookReport {
   model: string;
   /** Metin yoksa AI'a sayfa görüntüleri gönderildi mi. */
   usedImages: boolean;
+  /** Denetlenen metnin kaynağı: PDF'in kendi metni, AI'ın sayfa görüntülerinden okuduğu metin ya da hiçbiri. */
+  textSource?: 'pdf' | 'ai_okuma' | 'yok';
+  /** Görüntüden okunan sayfa sayısı (taranmış defter). */
+  ocrPages?: number;
   createdAt: string;
+}
+
+/** Sicil fişinden AI'ın okuduğu alanlar (okuyamadığı alan null). */
+export interface EvaluationExtract {
+  studentName: string | null;
+  studentNo: string | null;
+  companyName: string | null;
+  startDate: IsoDate | null;
+  endDate: IsoDate | null;
+  /** İşyerinin yazdığı devam edilen gün. */
+  attendedDays: number | null;
+  /** Devamsızlık günü (yazıyorsa). */
+  absentDays: number | null;
+  /** Genel değerlendirme: fişte yazan sonuç. */
+  overallResult: 'olumlu' | 'olumsuz' | null;
+  hasSignature: boolean | null;
+  hasStamp: boolean | null;
+}
+
+export interface EvaluationWarning {
+  code: string;
+  severity: 'uyari' | 'bilgi';
+  title: string;
+  message: string;
+}
+
+export interface EvaluationReport {
+  extract: EvaluationExtract | null;
+  /** AI'ın kendi yazdığı dikkat noktaları. */
+  concerns: string[];
+  warnings: EvaluationWarning[];
+  aiError?: string;
+  model: string;
+  createdAt: string;
+}
+
+/** Komisyonun açıp açmayacağına karar verdiği ek kurallar (Buğra onaylayınca açılır). */
+export const OPTIONAL_RULES = {
+  E_ISYERI_TARIH: 'Sicil fişindeki işyeri ve tarihler başvuruyla karşılaştırılır',
+  E_OLUMSUZ_ONCELIK: 'Devamsızlık ya da olumsuz sonuç komisyona öncelikli uyarı olarak gider',
+} as const;
+export type OptionalRule = keyof typeof OPTIONAL_RULES;
+
+const nameTokens = (s: string) => foldTr(s).split(/[^a-z]+/).filter((w) => w.length >= 2);
+
+/**
+ * AI'ın sicil fişinden okuduklarını onaylı başvuruyla karşılaştırır. Karar vermez; komisyona uyarı üretir.
+ */
+export function compareEvaluationForm(
+  ex: EvaluationExtract,
+  ctx: LogbookContext,
+  rules: ReadonlySet<OptionalRule> = new Set(),
+  extra: { logbookDays?: number | null; envelopeSealed?: boolean | null } = {},
+): EvaluationWarning[] {
+  const w: EvaluationWarning[] = [];
+  if (extra.envelopeSealed === false) {
+    w.push({ code: 'E10', severity: 'uyari', title: 'Zarf kapalı/mühürlü teslim alınmadı', message: 'Komisyon, sicil fişinin zarfının kapalı ve mühürlü olmadığını kaydetti; fişin işyerinden geldiği doğrulanmalı.' });
+  }
+  if (ex.studentNo && ex.studentNo.replace(/\D/g, '') !== ctx.studentNo) {
+    w.push({ code: 'E01', severity: 'uyari', title: 'Öğrenci numarası uyuşmuyor', message: `Fişte ${ex.studentNo} yazıyor; başvurudaki numara ${ctx.studentNo}.` });
+  } else if (ex.studentName) {
+    const want = nameTokens(ctx.fullName);
+    const got = new Set(nameTokens(ex.studentName));
+    if (want.length && !want.every((t) => got.has(t))) {
+      w.push({ code: 'E01', severity: 'uyari', title: 'Öğrenci adı uyuşmuyor', message: `Fişte "${ex.studentName}" yazıyor; başvurudaki ad "${ctx.fullName}".` });
+    }
+  }
+  if (!ex.studentName && !ex.studentNo) {
+    w.push({ code: 'E02', severity: 'uyari', title: 'Öğrenci bilgisi okunamadı', message: 'Fişte öğrencinin adı ya da numarası okunamadı; fişin bu öğrenciye ait olduğunu kontrol edin.' });
+  }
+  if (ex.hasSignature === false || ex.hasStamp === false) {
+    const miss = [ex.hasSignature === false ? 'imza' : '', ex.hasStamp === false ? 'kaşe/mühür' : ''].filter(Boolean).join(' ve ');
+    w.push({ code: 'E03', severity: 'uyari', title: 'İmza veya kaşe yok', message: `Fişte işyeri yetkilisinin ${miss} görünmüyor.` });
+  }
+  if (ex.attendedDays != null && ex.attendedDays < ctx.declaredDays) {
+    w.push({ code: 'E04', severity: 'uyari', title: 'Devam günü eksik', message: `İşyeri ${ex.attendedDays} gün devam yazmış; başvuruda ${ctx.declaredDays} iş günü beyan edildi.` });
+  }
+  if (ex.attendedDays != null && extra.logbookDays != null && ex.attendedDays !== extra.logbookDays) {
+    w.push({
+      code: 'E09',
+      severity: 'uyari',
+      title: 'Defter ile sicil fişi gün sayısı farklı',
+      message: `Sicil fişinde ${ex.attendedDays} gün devam yazıyor; defterde geçerli güne ait ${extra.logbookDays} günlük kayıt var.`,
+    });
+  }
+  const priority = rules.has('E_OLUMSUZ_ONCELIK');
+  if (ex.overallResult === 'olumsuz') {
+    w.push({ code: 'E05', severity: 'uyari', title: priority ? 'ÖNCELİKLİ: İşyeri değerlendirmesi olumsuz' : 'İşyeri değerlendirmesi olumsuz', message: 'Fişteki genel değerlendirme olumsuz / başarısız.' });
+  }
+  if (priority && ex.absentDays != null && ex.absentDays > 0) {
+    w.push({ code: 'E06', severity: 'uyari', title: 'ÖNCELİKLİ: Devamsızlık var', message: `Fişte ${ex.absentDays} gün devamsızlık yazıyor.` });
+  }
+  if (rules.has('E_ISYERI_TARIH')) {
+    if (ex.companyName) {
+      const words = foldTr(ctx.companyName).split(/[^a-z0-9]+/).filter((x) => x.length >= 4 && !['ltd', 'sti', 'anonim', 'sirketi', 'limited', 'hizmetleri', 'teknolojileri'].includes(x));
+      const got = foldTr(ex.companyName);
+      if (words.length && !words.some((x) => got.includes(x))) {
+        w.push({ code: 'E07', severity: 'uyari', title: 'İşyeri uyuşmuyor', message: `Fişteki işyeri "${ex.companyName}"; başvurudaki "${ctx.companyName}".` });
+      }
+    }
+    const diff: string[] = [];
+    if (ex.startDate && ex.startDate !== ctx.startDate) diff.push(`başlangıç ${trDate(ex.startDate)} (başvuru ${trDate(ctx.startDate)})`);
+    if (ex.endDate && ex.endDate !== ctx.endDate) diff.push(`bitiş ${trDate(ex.endDate)} (başvuru ${trDate(ctx.endDate)})`);
+    if (diff.length) w.push({ code: 'E08', severity: 'uyari', title: 'Staj tarihleri uyuşmuyor', message: `Fişte ${diff.join(', ')}.` });
+  }
+  return w;
+}
+
+/**
+ * Taranmış defterin AI okumasında (her sayfa "=== Sayfa N ===" ile başlar, imza/kaşe [imza]/[kaşe] diye işaretlenir)
+ * günlük kaydı olup imzası ya da kaşesi görünmeyen sayfaları bulur.
+ */
+export function pagesMissingSignature(ocrText: string): { unsigned: number[]; unstamped: number[]; checked: number } {
+  const unsigned: number[] = [];
+  const unstamped: number[] = [];
+  let checked = 0;
+  const parts = ocrText.split(/^=+\s*Sayfa\s+(\d+)\s*=+\s*$/im);
+  for (let i = 1; i < parts.length; i += 2) {
+    const page = Number(parts[i]);
+    const body = parts[i + 1] ?? '';
+    if (!extractEntries(body).length) continue; // kapak, içindekiler vb.
+    checked++;
+    const f = foldTr(body);
+    if (!/\[imza\]/.test(f)) unsigned.push(page);
+    if (!/\[(kase|muhur)\]/.test(f)) unstamped.push(page);
+  }
+  return { unsigned, unstamped, checked };
+}
+
+/** İki defterin neredeyse aynı günlük kayıtlarını sayar (aynı işyerindeki öğrenciler arası kopya şüphesi). */
+export function crossLogbookMatches(a: LogbookEntry[], b: LogbookEntry[], threshold = 0.85, minWords = 8): { a: IsoDate; b: IsoDate }[] {
+  const bs = b.filter((e) => e.words >= minWords).map((e) => ({ date: e.date, set: wordSet(e.text) }));
+  const out: { a: IsoDate; b: IsoDate }[] = [];
+  for (const e of a) {
+    if (e.words < minWords) continue;
+    const s = wordSet(e.text);
+    const hit = bs.find((x) => jaccard(s, x.set) >= threshold);
+    if (hit) out.push({ a: e.date, b: hit.date });
+  }
+  return out;
 }

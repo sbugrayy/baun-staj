@@ -139,6 +139,12 @@ describe('LLM bulguları', () => {
     async summarizeLogbook() {
       return { summary: '', topics: [], technologies: [], concerns: [] };
     },
+    async transcribePages() {
+      return '';
+    },
+    async reviewEvaluationForm() {
+      throw new Error('kullanılmaz');
+    },
     async chat() {
       return '';
     },

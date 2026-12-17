@@ -133,26 +133,30 @@ Kontrol listesi `config/kontrol-listesi.yaml` dosyasındadır; maddeler koddan b
 
 Komisyonun onayladığı stajda, **staj bitiş tarihinden itibaren** başvuru sayfasında "Staj defteri" kartı açılır.
 
-1. **Öğrenci** defteri tek PDF olarak yükler (`LOGBOOK_MAX_MB`, varsayılan 30). Komisyon karar verene kadar ya da
-   komisyon düzeltme isterse yeniden yükleyebilir; her yükleme yeni sürüm ve yeni ön inceleme demektir.
-2. **Kural denetimi** (`packages/shared/src/logbook.ts`) defter metnindeki satır başı tarihlerden günlük kayıtları çıkarır
-   ve staj tarihleriyle karşılaştırır. Uyarılar: D03 kaydı olmayan iş günü, D04 staj tarihleri dışında kayıt, D05 Pazar /
-   resmi tatil / seçilmeyen güne kayıt, D06 kayıtlı gün beyan edilenden az, D07 birbirinin aynısı (kopyala-yapıştır)
-   kayıtlar; bilgi notları: D01 metin yok (taranmış), D08 çok kısa kayıt, D09/D10 öğrenci adı veya işyeri adı geçmiyor.
-3. **AI özeti** (Evren, `gemma-4-31b`): 4–8 cümlelik özet, yapılan işler, kullanılan teknolojiler ve "dikkat edilecek
-   noktalar" (mühendislikle ilgisiz işler, çelişkiler, imza/kaşe eksikliği vb.). AI **kabul/ret ya da gün önermez**.
-   AI hata verirse kural raporu yine kaydedilir; komisyon "Yeniden incele" ile tekrarlar. `LLM_PROVIDER=mock`'ta
-   defterden çıkarımla "deneme modu" özeti üretilir ve ekranda öyle yazar.
-4. **Komisyon** kabul edilen iş gününü girer (beyan edilenden az ise gerekçe zorunlu), ya da düzeltme ister / reddeder.
-   Öğrenciye sistem içi + Telegram bildirimi gider. Defter kuyruğu: **Defterler** sayfası.
-5. **Sicil fişi** işyerinden bölüme kapalı zarfla (ya da posta/e-posta) gelir; komisyon ya da staj bürosu tarayıp
-   başvuru sayfasından arşive ekler (ulaşma tarihi, kanal, işyeri görüşü). Öğrenci dosyayı **göremez**, yalnızca ulaştığını
-   görür ve bildirim alır.
-6. **Arşiv** sayfası (komisyon, staj bürosu, danışman): yıl / durum / arama filtreli liste ve Excel için CSV
-   (`;` ayraçlı, UTF-8 BOM). Durumlar: staj sürüyor → defter bekleniyor → defter komisyonda → sicil fişi bekleniyor → tamamlandı.
+1. **Öğrenci** defteri tek PDF olarak yükler (`LOGBOOK_MAX_MB`, varsayılan 30). Taranmış ya da telefonla çekilmiş
+   (CamScanner vb.) PDF olabilir. Komisyon karar verene kadar ya da düzeltme isterse yeniden yükleyebilir.
+2. **Son teslim:** staj bitişinden sonraki ilk **31 Ekim** (Buğra kararı). Sonrasında o dönem için ilk yükleme kabul
+   edilmez; komisyonun istediği düzeltme yüklenebilir. Gün/ay komisyonca **Defterler → Son teslim ve kurallar**'dan
+   değiştirilir (`settings.defter_son_teslim`). Mazereti olan öğrenciye komisyon başvuru sayfasından süre uzatır.
+3. **Taranmış defter:** metin katmanı yoksa sayfalar (en fazla 45) JPEG'e çevrilip 6'şar sayfa `gemma-4-31b`'ye okutulur;
+   tarih denetimi bu okuma üzerinden yapılır (D11 bilgi notu). Okumada `[imza]`/`[kaşe]` işareti olmayan günlük kayıt
+   sayfaları D12 uyarısı olur.
+4. **Kural denetimi** (`packages/shared/src/logbook.ts`): D03 kaydı olmayan iş günü, D04 staj dışı tarih, D05 Pazar /
+   resmi tatil / seçilmeyen gün, D06 gün sayısı eksik, D07 kopya kayıtlar, D12 sayfada imza/kaşe yok, D13 aynı işyerinde
+   staj yapan başka öğrencinin defteriyle aynı kayıtlar (≥3 gün; bağlantı yalnız komisyona görünür). Bilgi: D01, D08–D11.
+5. **AI özeti**: özet, yapılan işler, teknolojiler, dikkat edilecek noktalar. AI **kabul/ret ya da gün önermez**.
+6. **Komisyon** kabul edilen iş gününü girer (eksikse gerekçe zorunlu), düzeltme ister ya da reddeder.
+7. **Sicil fişi:** işyeri doldurup kapalı zarfla öğrenciye verir; **öğrenci zarfı komisyona teslim eder**, komisyon açar,
+   "zarf kapalı ve mühürlü" kutusunu işaretler ve tarayıp yükler. AI fişi okur (öğrenci, işyeri, tarihler, devam günü,
+   devamsızlık, genel sonuç, imza, kaşe) ve başvuruyla karşılaştırır: E01 ad/numara, E02 okunamadı, E03 imza/kaşe yok,
+   E04 devam günü eksik, E05 olumsuz sonuç, E06 devamsızlık (öncelikli), E07 işyeri, E08 tarihler, E09 defter ile fişin
+   gün sayısı farklı, E10 zarf mühürsüz. Sorun varsa komisyona bildirim gider. Öğrenci fişi göremez.
+   E06–E08 komisyonun kapatabileceği ek kurallardır (varsayılan açık).
+8. **Arşiv** (komisyon, staj bürosu, danışman): yıl / durum / arama filtreli liste ve Excel için CSV.
 
 Örnek veri (`pnpm db:seed`) 2026 yazında bitmiş iki sahte staj ekler: Mehmet Kaya (eksiksiz defter, sicil fişi ulaşmış)
-ve Can Öztürk (son 3 gün yazılmamış, 15 Temmuz tatiline kayıt, iki gün kopya; sicil fişi yok).
+ve Can Öztürk (son 3 gün yazılmamış, 15 Temmuz tatiline kayıt, iki gün kopya; sicil fişinde kaşe yok, devam 16 gün).
+Buğra'nın göndereceği gerçek defter/form örnekleri gelince sahte belgeler onlardan çoğaltılacak.
 
 ## Telegram bildirimleri
 

@@ -28,15 +28,21 @@ export function sniffMime(buf: Buffer): AllowedMime | null {
 }
 
 /** PDF'in ilk sayfalarını PNG'ye çevirir (poppler-utils / pdftoppm gerekir). */
-export async function pdfToImages(file: string, maxPages = 2): Promise<DocumentImage[]> {
+export async function pdfToImages(file: string, maxPages = 2, opts: { dpi?: number; firstPage?: number; jpeg?: boolean } = {}): Promise<DocumentImage[]> {
   const dir = await mkdtemp(path.join(tmpdir(), 'staj-pdf-'));
+  const first = opts.firstPage ?? 1;
   try {
-    await run('pdftoppm', ['-png', '-r', '130', '-f', '1', '-l', String(maxPages), file, path.join(dir, 'p')], {
-      timeout: 30_000,
+    // JPEG: telefonla çekilmiş/taranmış çok sayfalı defterlerde PNG'den çok daha küçük
+    const fmt = opts.jpeg ? ['-jpeg', '-jpegopt', 'quality=80'] : ['-png'];
+    await run('pdftoppm', [...fmt, '-r', String(opts.dpi ?? 130), '-f', String(first), '-l', String(first + maxPages - 1), file, path.join(dir, 'p')], {
+      timeout: 120_000,
     });
-    const pages = (await readdir(dir)).filter((f) => f.endsWith('.png')).sort();
+    const pages = (await readdir(dir)).filter((f) => /\.(png|jpg)$/.test(f)).sort();
     return Promise.all(
-      pages.map(async (p) => ({ mimeType: 'image/png' as const, base64: (await readFile(path.join(dir, p))).toString('base64') })),
+      pages.map(async (p) => ({
+        mimeType: p.endsWith('.jpg') ? ('image/jpeg' as const) : ('image/png' as const),
+        base64: (await readFile(path.join(dir, p))).toString('base64'),
+      })),
     );
   } finally {
     await rm(dir, { recursive: true, force: true });

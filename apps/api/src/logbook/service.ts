@@ -3,6 +3,10 @@ import { promisify } from 'node:util';
 import {
   analyzeLogbook,
   type ApplicationForm,
+  crossLogbookMatches,
+  extractEntries,
+  foldTr,
+  pagesMissingSignature,
   type LogbookContext,
   type LogbookReport,
 } from '@baun-staj/shared';
@@ -12,8 +16,11 @@ import type { LlmProvider } from '../llm/types.js';
 
 const run = promisify(execFile);
 
-/** Taranmış defterde AI'a gönderilecek en fazla sayfa görüntüsü. */
+/** Okuma da yapılamazsa özet için AI'a gönderilecek en fazla sayfa görüntüsü. */
 export const LOGBOOK_IMAGE_PAGES = 6;
+/** Taranmış defterde metne çevrilecek en fazla sayfa ve bir istekte gönderilen sayfa (Evren: istek başına en fazla 8 görsel). */
+export const LOGBOOK_OCR_MAX_PAGES = 45;
+export const LOGBOOK_OCR_BATCH = 6;
 
 /** PDF'in metnini (okuma sırasıyla) ve sayfa sayısını çıkarır. pdftotext her sayfanın sonuna \f koyar. */
 export async function readPdfText(file: string): Promise<{ text: string; pageCount: number }> {
@@ -49,8 +56,8 @@ export interface ReviewDeps {
  */
 export async function reviewLogbook(deps: ReviewDeps, logbookId: string): Promise<LogbookReport> {
   const { sql, llm } = deps;
-  const [lb] = await sql<{ path: string; version: number; form: ApplicationForm; fullName: string; studentNo: string }[]>`
-    SELECT l.storage_path AS path, l.version, a.form, u.full_name AS "fullName", u.student_no AS "studentNo"
+  const [lb] = await sql<{ path: string; version: number; form: ApplicationForm; fullName: string; studentNo: string; studentId: string }[]>`
+    SELECT l.storage_path AS path, l.version, a.form, u.full_name AS "fullName", u.student_no AS "studentNo", a.student_id AS "studentId"
     FROM logbooks l JOIN applications a ON a.id = l.application_id JOIN users u ON u.id = a.student_id
     WHERE l.id = ${logbookId}`;
   if (!lb) throw new Error('Defter bulunamadı');
@@ -64,15 +71,98 @@ export async function reviewLogbook(deps: ReviewDeps, logbookId: string): Promis
   } catch (err) {
     deps.log('Defter metni çıkarılamadı', err);
   }
-  const analysis = analyzeLogbook({ text, pageCount, ctx, holidays: [...holidays] });
-
+  // Taranmış / telefonla çekilmiş defter (CamScanner vb.): metin katmanı yok. Sayfaları görüntüye çevirip AI ile metne dönüştür.
   const scanned = text.trim().length < 50;
   let images: Awaited<ReturnType<typeof pdfToImages>> = [];
+  let textSource: NonNullable<LogbookReport['textSource']> = scanned ? 'yok' : 'pdf';
+  let ocrPages = 0;
   if (scanned) {
+    const pages = Math.min(Math.max(pageCount, 1), LOGBOOK_OCR_MAX_PAGES);
+    const parts: string[] = [];
+    for (let first = 1; first <= pages; first += LOGBOOK_OCR_BATCH) {
+      const n = Math.min(LOGBOOK_OCR_BATCH, pages - first + 1);
+      let batch: typeof images = [];
+      try {
+        batch = await pdfToImages(lb.path, n, { firstPage: first, dpi: 110, jpeg: true });
+      } catch (err) {
+        deps.log('Defter sayfaları görüntüye çevrilemedi', err);
+        break;
+      }
+      if (first === 1) images = batch.slice(0, LOGBOOK_IMAGE_PAGES);
+      try {
+        const t = await llm.transcribePages(batch, first);
+        if (t.trim()) {
+          parts.push(t);
+          ocrPages += batch.length;
+        }
+      } catch (err) {
+        deps.log(`Defter sayfaları ${first}-${first + n - 1} okunamadı`, err);
+      }
+    }
+    const ocrText = parts.join('\n');
+    if (ocrText.trim().length >= 50) {
+      text = ocrText;
+      textSource = 'ai_okuma';
+    }
+  }
+
+  const analysis = analyzeLogbook({ text: textSource === 'yok' ? '' : text, pageCount, ctx, holidays: [...holidays] });
+  if (textSource === 'ai_okuma') {
+    analysis.warnings.unshift({
+      code: 'D11',
+      severity: 'bilgi',
+      title: 'Taranmış defter, metin görüntüden okundu',
+      message: `Defterde metin katmanı yok (tarama ya da fotoğraf). ${ocrPages} sayfa AI ile okunarak denetlendi${
+        pageCount > LOGBOOK_OCR_MAX_PAGES ? `; ilk ${LOGBOOK_OCR_MAX_PAGES} sayfa okundu, kalanı elle kontrol edilmeli` : ''
+      }. El yazısında tarih okuma hatası olabilir; uyarıları defterle karşılaştırın.`,
+    });
+  }
+
+  if (textSource === 'ai_okuma') {
+    const sig = pagesMissingSignature(text);
+    if (sig.unsigned.length || sig.unstamped.length) {
+      const parts = [
+        sig.unsigned.length ? `imza görünmeyen sayfalar: ${sig.unsigned.join(', ')}` : '',
+        sig.unstamped.length ? `kaşe görünmeyen sayfalar: ${sig.unstamped.join(', ')}` : '',
+      ].filter(Boolean);
+      analysis.warnings.push({
+        code: 'D12',
+        severity: 'uyari',
+        title: 'Sayfada imza veya kaşe yok',
+        message: `Günlük kayıt bulunan ${sig.checked} sayfadan ${parts.join('; ')}. Her sayfa staj sorumlusunca imzalanıp kaşelenmeli.`,
+      });
+    }
+  }
+
+  // Aynı işyerinde staj yapan diğer öğrencilerin defterleriyle karşılaştır (kopya şüphesi)
+  if (textSource !== 'yok') {
     try {
-      images = await pdfToImages(lb.path, LOGBOOK_IMAGE_PAGES);
+      const key = companyKey(ctx.companyName);
+      const others = await sql<{ applicationId: string; companyName: string; text: string }[]>`
+        SELECT a.id AS "applicationId", a.form->>'companyName' AS "companyName", l.extracted_text AS text
+        FROM logbooks l JOIN applications a ON a.id = l.application_id
+        WHERE l.id <> ${logbookId} AND a.student_id <> ${lb.studentId} AND l.extracted_text IS NOT NULL`;
+      const mine = extractEntries(text);
+      const related: string[] = [];
+      let most = 0;
+      for (const o of others.filter((x) => companyKey(x.companyName) === key)) {
+        const n = crossLogbookMatches(mine, extractEntries(o.text)).length;
+        if (n >= 3) {
+          related.push(o.applicationId);
+          most = Math.max(most, n);
+        }
+      }
+      if (related.length) {
+        analysis.warnings.push({
+          code: 'D13',
+          severity: 'uyari',
+          title: 'Başka öğrencinin defteriyle aynı kayıtlar',
+          message: `Aynı işyerinde staj yapan ${related.length} öğrencinin defteriyle ${most} günlük kayıt neredeyse aynı. Komisyon defterleri karşılaştırmalı.`,
+          related,
+        });
+      }
     } catch (err) {
-      deps.log('Defter sayfaları görüntüye çevrilemedi', err);
+      deps.log('Defterler arası karşılaştırma yapılamadı', err);
     }
   }
 
@@ -80,8 +170,8 @@ export async function reviewLogbook(deps: ReviewDeps, logbookId: string): Promis
   let aiError: string | undefined;
   try {
     ai = await llm.summarizeLogbook({
-      text: scanned ? '' : text,
-      images,
+      text: textSource === 'yok' ? '' : text,
+      images: textSource === 'yok' ? images : [],
       ctx,
       ruleWarnings: analysis.warnings.map((w) => `${w.title}: ${w.message}`),
     });
@@ -94,15 +184,26 @@ export async function reviewLogbook(deps: ReviewDeps, logbookId: string): Promis
     analysis,
     ai,
     aiError,
-    model: llm.name === 'mock' ? 'mock' : scanned ? llm.visionModel : llm.textModel,
+    model: llm.name === 'mock' ? 'mock' : textSource === 'pdf' ? llm.textModel : llm.visionModel,
     usedImages: scanned && images.length > 0,
+    textSource,
+    ocrPages: ocrPages || undefined,
     createdAt: deps.now().toISOString(),
   };
   await sql.begin(async (tx) => {
     await tx`INSERT INTO logbook_reviews (logbook_id, version, report, model) VALUES (${logbookId}, ${lb.version}, ${tx.json(report as never)}, ${report.model})`;
-    await tx`UPDATE logbooks SET page_count = ${analysis.pageCount || null} WHERE id = ${logbookId}`;
+    await tx`UPDATE logbooks SET page_count = ${analysis.pageCount || null}, extracted_text = ${textSource === 'yok' ? null : text.slice(0, 500_000)}
+             WHERE id = ${logbookId}`;
   });
   return report;
+}
+
+/** İşyeri adını karşılaştırma için sadeleştirir (şirket türü ekleri atılır). */
+export function companyKey(name: string): string {
+  return foldTr(name)
+    .replace(/\b(a\.?\s?s|ltd|sti|san|tic|anonim|sirketi|limited|ve)\b\.?/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 /** Bildirimde kısa kalsın diye uyarıları sayar. */

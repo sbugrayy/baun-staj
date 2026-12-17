@@ -5,6 +5,7 @@ import {
   EVALUATION_FORM_CHANNEL_LABELS,
   EVALUATION_FORM_CHANNELS,
   type EvaluationFormChannel,
+  type EvaluationReport,
   LOGBOOK_STATUS_LABELS,
   type LogbookReport,
   type LogbookStatus,
@@ -12,11 +13,14 @@ import {
 } from '@baun-staj/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorText } from '../api';
+import { Link } from 'react-router-dom';
 import { useSession } from '../session';
 
 interface Closing {
   applicable: boolean;
   uploadOpensOn: string;
+  deadline: string;
+  extension: { until: string; note: string | null } | null;
   canUpload: boolean;
   state: ClosingState;
   logbook: {
@@ -39,6 +43,8 @@ interface Closing {
     note?: string | null;
     originalName?: string;
     uploadedByName?: string;
+    aiReport?: EvaluationReport | null;
+    envelopeSealed?: boolean | null;
   } | null;
 }
 
@@ -90,13 +96,23 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
         </div>
         {error && <p className="error">{error}</p>}
         {!lb && c.state === 'devam_ediyor' && (
-          <p className="muted">Staj bitince ({trDate(c.uploadOpensOn)} ve sonrası) defterinizi tek PDF olarak buradan yükleyeceksiniz.</p>
+          <p className="muted">
+            Staj bitince ({trDate(c.uploadOpensOn)} ve sonrası) defterinizi tek PDF olarak buradan yükleyeceksiniz. Son teslim:{' '}
+            <strong>{trDate(c.deadline)}</strong>.
+          </p>
+        )}
+        {!lb && c.state === 'defter_suresi_gecti' && (
+          <p className="warn">
+            Defter son teslim tarihi {trDate(c.deadline)} geçti; bu dönem için defter kabul edilmiyor.
+            {role === 'ogrenci' ? ' Mazeretiniz varsa staj komisyonuyla görüşün.' : ' Son teslim gününü Defterler sayfasından değiştirebilirsiniz.'}
+          </p>
         )}
         {!lb && c.state === 'defter_bekleniyor' && (
           <p className={role === 'ogrenci' ? '' : 'muted'}>
             {role === 'ogrenci'
-              ? 'Stajınız bitti. Her günün kaydı tarihli, staj sorumlusunca imzalı ve kaşeli olacak şekilde defterinizi tek PDF olarak yükleyin.'
-              : 'Öğrenci defteri henüz yüklemedi.'}
+              ? 'Stajınız bitti. Her günün kaydı tarihli, staj sorumlusunca imzalı ve kaşeli olacak şekilde defterinizi tek PDF olarak yükleyin. Taranmış ya da telefonla çekilmiş (CamScanner vb.) PDF de olur; sayfalar AI ile okunur.'
+              : 'Öğrenci defteri henüz yüklemedi.'}{' '}
+            Son teslim: <strong>{trDate(c.deadline)}</strong>.
           </p>
         )}
         {lb && (
@@ -156,10 +172,19 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
             />
           </label>
         )}
+        {c.extension && (
+          <p className="muted small-print">
+            Komisyon son teslim tarihini {trDate(c.extension.until)} olarak uzattı{c.extension.note && role !== 'ogrenci' ? ` (${c.extension.note})` : ''}.
+          </p>
+        )}
         {c.canUpload && lb?.status === 'komisyon_bekliyor' && (
           <p className="muted small-print">Komisyon karar verene kadar defteri düzeltip yeniden yükleyebilirsiniz; ön inceleme yenilenir.</p>
         )}
       </div>
+
+      {role === 'komisyon' && (!lb || lb.status === 'duzeltme_istendi') && c.state !== 'devam_ediyor' && (
+        <ExtensionCard c={c} busy={busy} onSave={(body) => act('extension', () => api.post(`${base}/logbook/extension`, body))} />
+      )}
 
       {c.review && <ReviewCard report={c.review} declaredDays={form.declaredDays} canRerun={role === 'komisyon'} busy={busy} onRerun={() => act('review', () => api.post(`${base}/logbook/review`))} />}
 
@@ -264,13 +289,22 @@ function ReviewCard({ report, declaredDays, canRerun, busy, onRerun }: { report:
               <strong>{w.title}</strong>
               <span className="ftag">{w.severity === 'uyari' ? 'Uyarı' : 'Bilgi'}</span>
               <p>{w.message}</p>
+              {w.related && w.related.length > 0 && (
+                <p>
+                  {w.related.map((rid, i) => (
+                    <Link key={rid} to={`/basvurular/${rid}`} className="related-link">
+                      Karşılaştır: defter {i + 1}
+                    </Link>
+                  ))}
+                </p>
+              )}
             </div>
           </li>
         ))}
       </ul>
       <small className="muted">
         {new Date(report.createdAt).toLocaleString('tr-TR')} · {report.model === 'mock' ? 'deneme modu (AI anahtarı yok)' : report.model}
-        {report.usedImages ? ' · taranmış sayfalar görüntüden okundu' : ''}
+        {report.textSource === 'ai_okuma' ? ` · taranmış defter, ${report.ocrPages ?? 0} sayfa AI ile okundu` : report.usedImages ? ' · taranmış sayfalar görüntüden özetlendi' : ''}
       </small>
     </div>
   );
@@ -335,6 +369,7 @@ function DecisionCard({
 
 function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string; role: string; busy: string; act: (l: string, fn: () => Promise<unknown>) => void }) {
   const staff = role === 'komisyon' || role === 'staj_burosu';
+  const canEdit = role === 'komisyon';
   const ev = c.evaluationForm;
   const today = new Date().toISOString().slice(0, 10);
   const [via, setVia] = useState<EvaluationFormChannel>('kapali_zarf');
@@ -342,13 +377,14 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
   const [result, setResult] = useState('');
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [sealed, setSealed] = useState(true);
   const [open, setOpen] = useState(false);
 
   if (c.state === 'devam_ediyor' && !ev) return null;
 
   const submit = () => {
     if (!file) return;
-    const q = new URLSearchParams({ receivedVia: via, receivedOn: on });
+    const q = new URLSearchParams({ receivedVia: via, receivedOn: on, sealed: String(sealed) });
     if (result) q.set('employerResult', result);
     if (note.trim()) q.set('note', note.trim());
     act('evaluation', async () => {
@@ -364,16 +400,20 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
       {!ev && (
         <p className="muted">
           {role === 'ogrenci'
-            ? 'Sicil fişiniz henüz bölüme ulaşmadı. Fişi işyeriniz doldurur ve kapalı zarfla bölüme gönderir; ulaşınca bildirim alırsınız.'
-            : 'İşyerinden sicil fişi henüz ulaşmadı.'}
+            ? 'Sicil fişini işyeriniz doldurup kapalı zarfa koyar ve kaşeler. Zarfı açmadan staj komisyonuna teslim edin; komisyon zarfı açıp sisteme girince bildirim alırsınız.'
+            : 'Öğrenci sicil fişini kapalı zarfla henüz teslim etmedi.'}
         </p>
       )}
-      {ev && role === 'ogrenci' && <p>Sicil fişiniz {trDate(ev.receivedOn)} tarihinde bölüme ulaştı ve arşivlendi.</p>}
+      {ev && role === 'ogrenci' && <p>Sicil fişiniz {trDate(ev.receivedOn)} tarihinde komisyona teslim edildi ve arşivlendi.</p>}
       {ev && role !== 'ogrenci' && (
         <dl className="facts">
-          <dt>Ulaştı</dt>
+          <dt>Teslim alındı</dt>
           <dd>
             {trDate(ev.receivedOn)} · {ev.receivedVia ? EVALUATION_FORM_CHANNEL_LABELS[ev.receivedVia] : ''}
+          </dd>
+          <dt>Zarf</dt>
+          <dd className={ev.envelopeSealed === false ? 'warn' : ''}>
+            {ev.envelopeSealed === true ? 'Kapalı ve mühürlü teslim alındı' : ev.envelopeSealed === false ? 'Kapalı/mühürlü DEĞİLDİ' : '—'}
           </dd>
           <dt>İşyeri görüşü</dt>
           <dd>{ev.employerResult === 'olumlu' ? 'Olumlu' : ev.employerResult === 'olumsuz' ? 'Olumsuz' : '—'}</dd>
@@ -396,16 +436,19 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
           </dd>
         </dl>
       )}
-      {staff && !open && (
+      {ev && role !== 'ogrenci' && ev.aiReport && (
+        <EvaluationReview report={ev.aiReport} canRerun={canEdit} busy={busy} onRerun={() => act('evreview', () => api.post(`${base}/evaluation-form/review`))} />
+      )}
+      {canEdit && !open && (
         <button className="btn" onClick={() => setOpen(true)}>
-          {ev ? 'Sicil fişini değiştir' : 'Sicil fişini arşive ekle'}
+          {ev ? 'Sicil fişini değiştir' : 'Zarfı açtım, sicil fişini yükle'}
         </button>
       )}
-      {staff && open && (
+      {canEdit && open && (
         <div className="form evaluation-form">
           <div className="grid">
             <label>
-              Nasıl ulaştı
+              Nasıl teslim edildi
               <select value={via} onChange={(e) => setVia(e.target.value as EvaluationFormChannel)}>
                 {EVALUATION_FORM_CHANNELS.map((k) => (
                   <option key={k} value={k}>
@@ -415,7 +458,7 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
               </select>
             </label>
             <label>
-              Ulaştığı tarih
+              Teslim tarihi
               <input type="date" value={on} max={today} onChange={(e) => setOn(e.target.value)} />
             </label>
             <label>
@@ -430,6 +473,10 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
               Not
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ör. zarf mühürlü geldi" />
             </label>
+            <label className="check span2">
+              <input type="checkbox" checked={sealed} onChange={(e) => setSealed(e.target.checked)} />
+              Zarf kapalı ve işyerince mühürlü/kaşeli teslim alındı
+            </label>
             <label>
               Taranmış fiş (PDF/JPEG/PNG)
               <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -437,7 +484,7 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
           </div>
           <div className="actions">
             <button className="btn primary" disabled={!file || !!busy} onClick={submit}>
-              {busy === 'evaluation' ? 'Kaydediliyor…' : 'Arşive ekle'}
+              {busy === 'evaluation' ? 'AI inceliyor…' : 'Yükle ve AI ile incele'}
             </button>
             <button className="btn" onClick={() => setOpen(false)}>
               Vazgeç
@@ -446,5 +493,111 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
         </div>
       )}
     </div>
+  );
+}
+
+const EXTRACT_LABELS: [keyof NonNullable<EvaluationReport['extract']>, string][] = [
+  ['studentName', 'Öğrenci'],
+  ['studentNo', 'Öğrenci no'],
+  ['companyName', 'İşyeri'],
+  ['startDate', 'Başlangıç'],
+  ['endDate', 'Bitiş'],
+  ['attendedDays', 'Devam edilen gün'],
+  ['absentDays', 'Devamsızlık'],
+  ['overallResult', 'Genel sonuç'],
+  ['hasSignature', 'İmza'],
+  ['hasStamp', 'Kaşe / mühür'],
+];
+
+function show(v: unknown): string {
+  if (v === null || v === undefined) return 'okunamadı';
+  if (v === true) return 'var';
+  if (v === false) return 'yok';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return trDate(v);
+  return String(v);
+}
+
+function EvaluationReview({ report, canRerun, busy, onRerun }: { report: EvaluationReport; canRerun: boolean; busy: string; onRerun: () => void }) {
+  const issues = report.warnings.filter((w) => w.severity === 'uyari').length + report.concerns.length;
+  return (
+    <div className={`sub-card ${issues ? 'warn-card' : 'ok-card'}`}>
+      <div className="card-head">
+        <h3>AI incelemesi</h3>
+        {canRerun && (
+          <button className="btn small" disabled={!!busy} onClick={onRerun}>
+            {busy === 'evreview' ? 'İnceleniyor…' : 'Yeniden incele'}
+          </button>
+        )}
+      </div>
+      {report.aiError && <p className="warn">{report.aiError}</p>}
+      {report.extract && (
+        <dl className="facts compact-facts">
+          {EXTRACT_LABELS.map(([k, label]) => (
+            <div key={k} className="fact-pair">
+              <dt>{label}</dt>
+              <dd className={report.extract![k] === null ? 'muted' : ''}>{show(report.extract![k])}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {report.extract && issues === 0 && <p className="ok-text">Fiş başvuruyla uyumlu görünüyor; AI dikkat edilecek bir nokta bulmadı.</p>}
+      {(report.warnings.length > 0 || report.concerns.length > 0) && (
+        <ul className="findings">
+          {report.warnings.map((w) => (
+            <li key={w.code} className={`finding ${w.severity === 'uyari' ? 'f-hata sev-uyari' : 'f-kontrol_edilemedi'}`}>
+              <span className="fid">{w.code}</span>
+              <div>
+                <strong>{w.title}</strong>
+                <p>{w.message}</p>
+              </div>
+            </li>
+          ))}
+          {report.concerns.map((t) => (
+            <li key={t} className="finding f-hata sev-uyari">
+              <span className="fid">AI</span>
+              <div>
+                <p>{t}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <small className="muted">
+        {new Date(report.createdAt).toLocaleString('tr-TR')} · {report.model === 'mock' ? 'deneme modu (AI anahtarı yok, yalnız metin katmanı okundu)' : report.model}
+      </small>
+    </div>
+  );
+}
+
+function ExtensionCard({ c, busy, onSave }: { c: Closing; busy: string; onSave: (b: { until: string | null; note?: string }) => void }) {
+  const [until, setUntil] = useState(c.extension?.until ?? '');
+  const [note, setNote] = useState(c.extension?.note ?? '');
+  return (
+    <details className="card" open={c.state === 'defter_suresi_gecti'}>
+      <summary>
+        <strong>Defter süresini uzat</strong> <span className="muted">· şu anki son teslim {trDate(c.deadline)}</span>
+      </summary>
+      <p className="muted">Mazereti olan öğrenciye yalnızca bu staj için yeni son teslim tarihi verin. Öğrenciye bildirim gider.</p>
+      <div className="settings-row">
+        <label>
+          Yeni son teslim
+          <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="date-input" />
+        </label>
+        <label className="grow">
+          Mazeret
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ör. sağlık raporu sundu" />
+        </label>
+      </div>
+      <div className="actions">
+        <button className="btn primary" disabled={!!busy || !until || note.trim().length < 5} onClick={() => onSave({ until, note: note.trim() })}>
+          Süreyi uzat
+        </button>
+        {c.extension && (
+          <button className="btn" disabled={!!busy} onClick={() => onSave({ until: null })}>
+            Uzatmayı kaldır
+          </button>
+        )}
+      </div>
+    </details>
   );
 }
