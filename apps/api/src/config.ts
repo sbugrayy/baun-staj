@@ -46,6 +46,19 @@ const envSchema = z.object({
   LLM_JSON_MODE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   LLM_TIMEOUT_MS: z.coerce.number().default(90_000),
 
+  /**
+   * Telegram bildirimleri. Anahtar @BotFather'dan alınır. Boşsa mesajlar gönderilmez,
+   * STORAGE_DIR/telegram-outbox.jsonl dosyasına yazılır ve hesap bağlama arayüzden benzetilir.
+   */
+  TELEGRAM_BOT_TOKEN: z.string().regex(/^\d+:[\w-]+$/, 'TELEGRAM_BOT_TOKEN biçimi 123456:ABC... olmalı').optional(),
+  /** Bot kullanıcı adı (@ olmadan). Boşsa açılışta getMe ile öğrenilir. */
+  TELEGRAM_BOT_USERNAME: z.string().regex(/^\w+$/).optional(),
+  /** Bot mesajlarını getUpdates (long polling) ile dinle. Aynı anahtarla iki sunucu çalışıyorsa birinde false yapın. */
+  TELEGRAM_POLLING: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  TELEGRAM_API_BASE: z.string().url().default('https://api.telegram.org'),
+  /** Bildirimdeki "Sistemde aç" bağlantısı için uygulamanın dış adresi (ör. http://157.173.119.163:8080). */
+  PUBLIC_URL: z.string().url().optional(),
+
   /** Akademik takvim PDF'lerinin listelendiği sayfa. */
   CALENDAR_PAGE_URL: z.string().url().default('https://oidb.balikesir.edu.tr/akademik-takvim'),
 });

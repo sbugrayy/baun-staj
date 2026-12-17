@@ -5,18 +5,23 @@ import { recompute } from './calendar/service.js';
 import { createSql } from './db.js';
 import { migrate } from './lib/migrate.js';
 import { createLlmProvider } from './llm/index.js';
+import { createTelegramClient } from './telegram/client.js';
+import { TelegramWorker } from './telegram/worker.js';
 
 const cfg = loadConfig();
 const sql = createSql(cfg.DATABASE_URL);
 await migrate(sql);
 
 const llm = createLlmProvider(cfg);
-const app = await buildApp({ cfg, sql, llm, checklist: loadChecklist(cfg.CHECKLIST_PATH), now: () => new Date() });
+const telegram = createTelegramClient(cfg);
+const app = await buildApp({ cfg, sql, llm, telegram, checklist: loadChecklist(cfg.CHECKLIST_PATH), now: () => new Date() });
+const telegramWorker = new TelegramWorker(sql, telegram, { publicUrl: cfg.PUBLIC_URL, polling: cfg.TELEGRAM_POLLING, log: app.log });
 
 // Göçle gelen veriler ve geçmiş yıl onayları için pencereleri açılışta yeniden hesapla
 await recompute(sql);
 
 const close = async () => {
+  await telegramWorker.stop();
   await app.close();
   await sql.end();
   process.exit(0);
@@ -25,3 +30,4 @@ process.on('SIGINT', close);
 process.on('SIGTERM', close);
 
 await app.listen({ port: cfg.PORT, host: cfg.HOST });
+telegramWorker.start();

@@ -108,6 +108,24 @@ STAJ_BUROSU_EMAIL=gercek-staj-burosu@ornek.edu.tr
 
 Deneme sırasında `STAJ_BUROSU_EMAIL`'i kendi adresinize ayarlayın; aksi halde örnek adres kullanılır.
 
+## 5c. Telegram botu (isteğe bağlı)
+
+1. Telegram'da **@BotFather**'a `/newbot` yazın, ad ve `_bot` ile biten bir kullanıcı adı verin (ör. `baun_staj_bot`).
+2. Verdiği anahtarı `.env`'e ekleyin (sohbete ya da koda yapıştırmayın):
+
+```bash
+TELEGRAM_BOT_TOKEN=123456789:AA...
+TELEGRAM_BOT_USERNAME=baun_staj_bot        # boşsa açılışta bottan öğrenilir
+PUBLIC_URL=http://157.173.119.163:8080     # mesajdaki "Sistemde aç" bağlantısı için
+```
+
+3. `docker compose up -d api` çalıştırın. `docker compose logs api | grep -i telegram` çıktısında `"mode":"bot"` görünmeli.
+4. Bildirimler sayfasında *Telegram'ı bağla* → *Telegram'da aç* → *Başlat*; ardından *Deneme mesajı gönder*.
+
+Sunucu bot mesajlarını long polling ile alır; dışarıya port açmak gerekmez. Aynı anahtarla iki sunucu çalıştırmayın
+(ikincisinde `TELEGRAM_POLLING=false`). Anahtar yoksa mesajlar `storage` biriminde `telegram-outbox.jsonl` dosyasına yazılır:
+`docker compose exec api tail /data/storage/telegram-outbox.jsonl`.
+
 ## 6. Başlat
 
 ```bash

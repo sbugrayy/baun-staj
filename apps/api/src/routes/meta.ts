@@ -49,7 +49,7 @@ export async function metaRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
   app.get('/api/notifications', async (req) => {
     const user = requireUser(req);
     return sql`
-      SELECT id, title, body, link, read_at AS "readAt", created_at AS "createdAt"
+      SELECT id, title, body, link, read_at AS "readAt", created_at AS "createdAt", telegram_status AS "telegramStatus"
       FROM notifications WHERE user_id = ${user.id} ORDER BY created_at DESC LIMIT 50`;
   });
 
