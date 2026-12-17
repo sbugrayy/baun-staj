@@ -7,13 +7,29 @@ describe('OpenAiCompatibleProvider', () => {
     let captured: { url: string; body: any; auth: string } | undefined;
     const fetchImpl = (async (url: string, init: RequestInit) => {
       captured = { url, body: JSON.parse(String(init.body)), auth: (init.headers as Record<string, string>).authorization! };
-      const content = '```json\n{"findings":[{"itemId":"G03","status":"gecti"}],"extracted":{"dokuman_no":"KDYS.FR.0296"}}\n```';
+      const content = '```json\n{"findings":[{"itemId":"M25","status":"gecti"}],"extracted":{"dokuman_no":"KDYS.FR.0296"}}\n```';
       return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
     }) as unknown as typeof fetch;
     const p = new OpenAiCompatibleProvider({ baseUrl: 'https://llm.example/v1/', apiKey: 'k', visionModel: 'vl', textModel: 't', timeoutMs: 1000, fetchImpl });
-    const item = loadChecklist().items.find((i) => i.id === 'G03')!;
-    const res = await p.reviewDocument({ kind: 'ek1', images: [{ mimeType: 'image/png', base64: 'AAAA' }], items: [item], formContext: {} });
-    expect(res.findings[0]).toEqual({ itemId: 'G03', status: 'gecti' });
+    const item = loadChecklist().items.find((i) => i.id === 'M25')!;
+    const checklist = loadChecklist();
+    const res = await p.reviewDocument({
+      kind: 'ek1',
+      images: [{ mimeType: 'image/png', base64: 'AAAA' }],
+      items: [item],
+      formContext: {},
+      fields: { onay_tarihi: 'Öğrencinin onayı kısmındaki tarih' },
+      definitions: checklist.definitions,
+      evidence: ['PDF taranmış: 1/1 sayfa tarama resmi taşıyor.'],
+    });
+    expect(res.extracted).toEqual({ dokuman_no: 'KDYS.FR.0296' });
+    const prompt: string = captured!.body.messages[1].content[0].text;
+    expect(prompt).toContain('M25 (madde 25)');
+    expect(prompt).toContain('Revizyon No 01');
+    expect(prompt).toContain('onay_tarihi');
+    expect(prompt).toContain('islak:');
+    expect(prompt).toContain('PDF taranmış');
+    expect(res.findings[0]).toEqual({ itemId: 'M25', status: 'gecti' });
     expect(captured!.url).toBe('https://llm.example/v1/chat/completions');
     expect(captured!.auth).toBe('Bearer k');
     expect(captured!.body.model).toBe('vl');

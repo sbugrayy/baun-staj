@@ -15,6 +15,12 @@ export interface DocumentReviewInput {
   items: ChecklistItem[];
   /** Öğrencinin başvuru formunda yazdıkları; çapraz kontrol için. */
   formContext: Record<string, unknown>;
+  /** Belgeden okunması istenen alanlar (anahtar → açıklama); yanıtta `extracted` altında döner. */
+  fields?: Record<string, string>;
+  /** Denetim kurallarının ortak tanımları (boş değer, ıslak, resim olarak yapıştırılmamış...). */
+  definitions?: Record<string, string>;
+  /** PDF iç yapı incelemesinin bulguları; model kararına kanıt olarak eklenir. */
+  evidence?: string[];
 }
 
 export interface DocumentReviewResult {

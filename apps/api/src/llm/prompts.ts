@@ -4,26 +4,41 @@ import type { DocumentReviewInput, LogbookSummaryInput } from './types.js';
 export function documentReviewSystemPrompt(): string {
   return [
     'Sen Balıkesir Üniversitesi Bilgisayar Mühendisliği staj komisyonu için çalışan bir evrak ön kontrol asistanısın.',
-    'Görevin: verilen staj evrakını yalnızca verilen kontrol maddelerine göre incelemek.',
+    'Komisyon üyeleriyle aynı ölçütlerle karar vermen için sana denetim kuralları ve ortak tanımlar verilir.',
+    'Görevin iki parçalı: (1) istenen alanları belgeden YAZILDIĞI GİBİ okumak, (2) yalnızca verilen kontrol maddelerine karar vermek.',
     'Başvuruyu ASLA kabul etmezsin, yalnızca bulgu raporlarsın; son kararı komisyon verir.',
-    'Her madde için durum: "gecti" (madde sağlanıyor), "hata" (açıkça sağlanmıyor) veya "kontrol_edilemedi" (belge okunamıyor, alan görünmüyor ya da emin değilsin).',
+    'Alan okurken: değeri düzeltme, biçimlendirme ya da tamamlama yapma; boşsa boş metin ("") yaz. Alana kaşe basılmışsa kaşede okunan metni yaz.',
+    '"*_var" ile biten alanlar için true ya da false yaz.',
+    'Her madde için durum: "gecti" (madde doğru), "hata" (madde yanlış) veya "kontrol_edilemedi" (belge okunamıyor, alan görünmüyor ya da emin değilsin).',
     'Emin olmadığın durumda "hata" değil "kontrol_edilemedi" seç. Uydurma bilgi yazma.',
-    '"hata" için öğrenciye hitap eden, kısa, somut ve Türkçe bir gerekçe yaz (hangi alan, ne bulundu, ne olmalı).',
+    'Her bulgu için öğrenciye hitap eden, kısa, somut ve Türkçe bir gerekçe yaz (hangi alan, ne bulundu, ne olmalı). "gecti" için de kısa gerekçe yaz.',
     'Yanıtın YALNIZCA şu biçimde geçerli bir JSON olsun:',
-    '{"extracted": {"alan_adi": "değer"}, "findings": [{"itemId": "G03", "status": "gecti|hata|kontrol_edilemedi", "message": "..."}]}',
+    '{"extracted": {"alan_adi": "değer"}, "findings": [{"itemId": "M19", "status": "gecti|hata|kontrol_edilemedi", "message": "..."}]}',
   ].join('\n');
 }
 
 export function documentReviewUserPrompt(input: DocumentReviewInput): string {
   const items = input.items
-    .map((i) => `- ${i.id} — ${i.baslik}\n  Kural: ${i.kural}${i.nasil ? `\n  Nasıl: ${i.nasil}` : ''}`)
+    .map((i) => {
+      const kosul = i.kosullar.length ? i.kosullar.map((k) => `    • ${k}`).join('\n') : `    • ${i.kural}`;
+      return `- ${i.id}${i.no !== undefined ? ` (madde ${i.no})` : ''} — ${i.baslik}\n${kosul}${i.nasil ? `\n  Nasıl: ${i.nasil}` : ''}`;
+    })
     .join('\n');
+  const defs = input.definitions && Object.keys(input.definitions).length
+    ? `Ortak tanımlar:\n${Object.entries(input.definitions).map(([k, v]) => `- ${k}: ${v}`).join('\n')}`
+    : '';
+  const fields = input.fields
+    ? `Belgeden okunacak alanlar ("extracted" altında, anahtarlar aynen):\n${Object.entries(input.fields).map(([k, v]) => `- ${k}: ${v}`).join('\n')}`
+    : '';
   return [
     `Belge türü (öğrencinin yüklediği alan): ${DOCUMENT_LABELS[input.kind]}`,
     `Öğrencinin başvuru formundaki bilgiler (çapraz kontrol için): ${JSON.stringify(input.formContext)}`,
+    defs,
+    input.evidence?.length ? `PDF dosyasının iç yapısı (sistem incelemesi):\n${input.evidence.map((e) => `- ${e}`).join('\n')}` : '',
     input.text ? `Belgenin metin içeriği:\n${input.text.slice(0, 20_000)}` : '',
-    `Kontrol maddeleri:\n${items}`,
-    'Her madde için bir bulgu döndür.',
+    fields,
+    items ? `Kontrol maddeleri:\n${items}` : 'Bu belge için karar verilecek madde yok; yalnızca alanları oku ("findings": []).',
+    items ? 'Her madde için bir bulgu döndür.' : '',
   ]
     .filter(Boolean)
     .join('\n\n');

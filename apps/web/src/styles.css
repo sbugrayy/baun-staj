@@ -113,6 +113,12 @@ textarea { margin-bottom: 0.5rem; }
 .f-hata.sev-uyari .ftag { color: var(--warn); }
 .f-gecti .ftag { color: var(--ok); }
 .f-kontrol_edilemedi .ftag, .f-uygulanmaz .ftag { color: var(--muted); }
+.fmethod { margin-left: 0.5rem; font-size: 0.72rem; color: var(--muted); border: 1px solid #dde2e8; border-radius: 4px; padding: 0 0.3rem; }
+.fgroup { font-size: 0.95rem; margin: 0.75rem 0 0.4rem; }
+.extracted { margin-top: 0.75rem; }
+.extracted dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.3rem 1rem; margin: 0.5rem 0 0; }
+.extracted dt { font-size: 0.75rem; color: var(--muted); }
+.extracted dd { margin: 0; font-size: 0.88rem; }
 
 .timeline { margin: 0; padding-left: 1.2rem; }
 .timeline li { margin-bottom: 0.4rem; }

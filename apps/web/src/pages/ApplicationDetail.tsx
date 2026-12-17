@@ -270,11 +270,65 @@ const STATUS_TEXT: Record<Finding['status'], string> = {
   uygulanmaz: 'Uygulanmaz',
 };
 
+const METHOD_TEXT: Record<string, string> = {
+  kural: 'kuralla',
+  model: 'modelle',
+  model_pdf: 'model + PDF',
+  kural_model: 'kural + model',
+};
+
+const FIELD_TEXT: Record<string, string> = {
+  ogrenci_no: 'Öğrenci no',
+  ad_soyad: 'Ad soyad',
+  tc_kimlik_no: 'Kimlik no',
+  ogrenci_eposta: 'E-posta',
+  ogrenci_telefon: 'Telefon',
+  firma_adi: 'Firma',
+  firma_telefon: 'Firma telefonu',
+  firma_eposta: 'Firma e-postası',
+  baslama_tarihi: 'Başlama',
+  bitis_tarihi: 'Bitiş',
+  cumartesi: 'Cumartesi',
+  ucret: 'Ücret',
+  gun_sayisi: 'Gün sayısı',
+  yetkili_ad_soyad: 'Yetkili',
+  yetkili_unvan: 'Unvan',
+  yetkili_eposta: 'Yetkili e-postası',
+  yetkili_telefon: 'Yetkili telefonu',
+  onay_tarihi: 'Onay tarihi',
+};
+
+const findingLabel = (f: Finding) => (f.group === 'denetim' && f.no !== undefined ? `Madde ${f.no}` : f.itemId);
+
+function FindingList({ items }: { items: Finding[] }) {
+  return (
+    <ul className="findings">
+      {items.map((f) => (
+        <li key={f.itemId} className={`finding f-${f.status} sev-${f.severity}`}>
+          <span className="fid" title={f.itemId}>{findingLabel(f)}</span>
+          <div>
+            <strong>{f.title}</strong>
+            <span className="ftag">
+              {STATUS_TEXT[f.status]}
+              {f.status === 'hata' && f.severity === 'uyari' && ' (uyarı)'}
+            </span>
+            {f.method && <span className="fmethod">{METHOD_TEXT[f.method] ?? f.method}</span>}
+            {f.message && <p>{f.message}</p>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function CheckResult({ report }: { report: CheckReport }) {
   const [showAll, setShowAll] = useState(false);
   const problems = report.findings.filter((f) => f.status === 'hata');
   const unchecked = report.findings.filter((f) => f.status === 'kontrol_edilemedi');
   const list = showAll ? report.findings : problems;
+  const denetim = list.filter((f) => f.group !== 'ek');
+  const ek = list.filter((f) => f.group === 'ek');
+  const fields = Object.entries(report.extracted ?? {}).filter(([k]) => FIELD_TEXT[k]);
   return (
     <div className={`card ${report.verdict === 'gecti' ? 'ok-card' : 'bad-card'}`}>
       <h2>Ön kontrol sonucu</h2>
@@ -284,31 +338,42 @@ function CheckResult({ report }: { report: CheckReport }) {
           : 'Başvurunuz aşağıdaki nedenlerle geri çevrildi. Düzeltip yeniden gönderin ya da gerekçenizi yazın.'}
         <small className="muted block">
           {new Date(report.createdAt).toLocaleString('tr-TR')} · {problems.length} hata, {unchecked.length} kontrol edilemeyen madde
+          {report.checklistVersion && ` · kontrol listesi v${report.checklistVersion}`}
         </small>
       </p>
-      <ul className="findings">
-        {list.map((f) => (
-          <li key={f.itemId} className={`finding f-${f.status} sev-${f.severity}`}>
-            <span className="fid">{f.itemId}</span>
-            <div>
-              <strong>{f.title}</strong>
-              <span className="ftag">
-                {STATUS_TEXT[f.status]}
-                {f.status === 'hata' && f.severity === 'uyari' && ' (uyarı)'}
-              </span>
-              {f.message && <p>{f.message}</p>}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {denetim.length > 0 && (
+        <>
+          <h3 className="fgroup">EK-1 denetim kuralları</h3>
+          <FindingList items={denetim} />
+        </>
+      )}
+      {ek.length > 0 && (
+        <>
+          <h3 className="fgroup">Bölüm ek kontrolleri</h3>
+          <FindingList items={ek} />
+        </>
+      )}
       {!showAll && unchecked.length > 0 && (
         <p className="muted">
-          {unchecked.length} madde otomatik kontrol edilemedi ({unchecked.map((f) => f.itemId).join(', ')}); bunları komisyon elle inceler.
+          {unchecked.length} madde otomatik kontrol edilemedi ({unchecked.map(findingLabel).join(', ')}); bunları komisyon elle inceler.
         </p>
       )}
       <button className="link" onClick={() => setShowAll(!showAll)}>
         {showAll ? 'Yalnızca sorunları göster' : `Tüm ${report.findings.length} maddeyi göster`}
       </button>
+      {fields.length > 0 && (
+        <details className="extracted">
+          <summary>AI'nin EK-1'den okuduğu alanlar</summary>
+          <dl>
+            {fields.map(([k, v]) => (
+              <div key={k}>
+                <dt>{FIELD_TEXT[k]}</dt>
+                <dd>{v === '' || v == null ? <span className="muted">boş</span> : String(v)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
     </div>
   );
 }
