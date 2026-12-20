@@ -19,7 +19,10 @@ Her staj için ayrı başvuru yapılır, her biri 20 iş günüdür ve tarihleri
 ## İşyeri Cumartesi çalışıyor, Cumartesi günleri sayılır mı?
 
 İşyeri Cumartesi çalışıyorsa Cumartesi iş günü sayılır. EK-1'de Cumartesi alanı "E" işaretlenmeli,
-başvuru formunda da "Cumartesi dahil" seçilmelidir. Pazar hiçbir zaman sayılmaz.
+başvuru formunda da "Cumartesi dahil" seçilmelidir. Pazar hiçbir zaman sayılmaz. Staj yine 20 iş
+günüdür; Cumartesiler sayıldığı için takvimde daha erken biter. Fakülte yönergesinin "Cumartesi
+çalışmasının sayılması komisyon onayına bağlıdır" hükmü, bölümde EK-1'deki "E" işaretinin
+komisyonca onaylanmasıyla uygulanır.
 
 ## Arife günü yarım gün mü sayılır?
 
@@ -86,8 +89,12 @@ komisyon veya staj bürosu yükler; ulaştığında size bildirim gelir.
 
 ## Defter ve sicil fişini ne zamana kadar teslim etmeliyim?
 
-Bölümün her yıl duyurduğu son güne kadar. El Kitabı'na göre staj bitiminden itibaren en geç 2 ay,
-fakülte yönergesine göre stajı izleyen yarıyılın ilk 30 günü içinde. Geciken dosya kabul edilmez.
+Staj defteri, staj bitişinden sonraki ilk 31 Ekim gününe kadar sisteme yüklenir (bölüm kararı;
+staj komisyonu bu günü değiştirebilir, güncel gün asistanın hesap kartında görünür). Bu tarihten
+sonra o dönem için defter kabul edilmez. Örneğin Ağustos 2026'da biten stajın defteri en geç
+31 Ekim 2026'da, Aralık 2026'da biten dönem içi stajın defteri en geç 31 Ekim 2027'de yüklenir.
+Mazereti olan öğrenciye staj komisyonu yalnız o staj için yeni bir son teslim tarihi verebilir.
+Sicil fişini işyeri kapalı zarfla gönderir; zarfı yalnız komisyon açıp sisteme yükler.
 
 ## Staj sonucuna nasıl itiraz ederim?
 

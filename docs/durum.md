@@ -7,20 +7,34 @@ Son güncelleme: 2026-12-20.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | agy model tercihi, durum.md güncellemesi | |
+| (bu PR) | agy model tercihi (`docs/orkestra.md`) | VPS'e gerek yok |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
-- VPS canlıda, 2026-12-20 itibarıyla main'in son hâli çekili (PR #15 dahil).
+- VPS'te PR #15'e kadar her şey çekili (2026-12-20).
+- PR #17 birleşti; VPS'e çekildiği bilinmiyor. Çekmek için: `git pull && docker compose up -d --build && docker compose exec api node dist/scripts/seed.js`.
+  Seed, örnek başvuruların (Zeynep, Can, Elif) diskte olmayan EK-1/EK-3 dosyalarını yeniden yazar; canlıda bu dosyalar
+  yoktu, belge indirme ve staj bürosu gönderimi 500 veriyordu. Bitmiş staj örnekleri (Mehmet, Can 2026) canlıda hiç
+  yüklenmemişti; seed onları da ekler.
+- Canlıdaki eski örnek kayıtlar seed değişikliğinden etkilenmez: Zeynep 19 gün, Elif haftada 2 gün ve sınav haftasıyla
+  çakışan tarihlerle durur. Temiz örnek isteniyorsa o başvurular elle silinip seed yeniden çalıştırılır (Buğra'nın kararı).
+- 2026-12-20 canlı testinde oluşan kayıtlar ("E2E test" gerekçeli): Ayşe Yılmaz Staj-I (onaylı, staj bürosuna
+  iletildi, .eml), Mehmet Kaya Staj-II 06.07–03.08.2026 (defter kabul, sicil fişi yüklü, süre 15.01.2027'ye uzatıldı),
+  bir deneme Sheets aktarımı (dosya modu). İstenirse silinebilir.
 - Eksik ortam değerleri: `TELEGRAM_BOT_TOKEN` ve `PUBLIC_URL` (Buğra @BotFather'dan alacak), Google servis hesabı
   (`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`). Yokken ilgili modüller deneme modunda çalışır.
 - Evren anahtarı `.env`'de, şartlar onaylı, `LLM_PROVIDER=openai`. 2026-27 takvimi canlıda onaylandı.
 
 ## Bekleyen işler
 
+- AI ön kontrolü canlıda 2,5–3 dk sürüyor ve istek o kadar açık kalıyor; uzarsa arka plan işine (pg-boss) taşınmalı.
+- Asistan Cumartesi sorusunda yönerge metnini ("komisyon onayına bağlı") öne çıkarabiliyor; SSS netleştirildi,
+  canlıda "Yeniden indeksle" sonrası tekrar bakılmalı.
+
 - agy orkestrası (`AGENTS.md`, `docs/orkestra.md`, `.opencode/agent/analyst.md`) kuruldu; agy 1.6.1 Buğra'nın PC'sinde
   girişli, `gemini-4-neon-high` ile duman testi geçti (41 sn, ~40k token). Analist modeli seçilmedi (NVIDIA NIM isteğe
   bağlı). `doctor.mjs` CLAUDE.md bölümünü arar; talimatlar bilerek `docs/orkestra.md`'de, o satırın FAIL olması beklenir.
+- `docs/kurulum.md`'deki commit edilmiş birleştirme çakışması giderildi (5d Sheets, 5e Sohbet asistanı).
 
 - Evren `/embeddings` ve `/rerank` uçlarının biçimi canlıda doğrulanmalı (hata olursa asistan metin aramasına düşer).
 
@@ -35,5 +49,5 @@ PR #1 iskelet · #2 VPS kurulumu · #3 .env CRLF temizliği · #4 akademik takvi
 #6 staj bürosuna toplu gönderim · #7 Telegram · #8 staj defteri + sicil fişi arşivi · #9 Google Sheets + evrak
 bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi AI, 7 ek kural ·
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
-E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi düzeltmesi ·
-#15 agy orkestrası, kurulum.md çakışma düzeltmesi.
+E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
+#17 canlı uçtan uca test düzeltmeleri + Playwright duman testi.

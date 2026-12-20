@@ -1,10 +1,10 @@
-import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { requireUser } from '../auth.js';
 import { notFound } from '../lib/http.js';
+import { storedFileStream } from '../lib/files.js';
 import {
   type BureauDeps,
   bureauRecipient,
@@ -102,8 +102,9 @@ export async function bureauRoutes(app: FastifyInstance, deps: AppDeps): Promise
       SELECT excel_path AS "excelPath", eml_path AS "emlPath" FROM bureau_dispatches WHERE id = ${id}`;
     const p = file === 'excel' ? d?.excelPath : d?.emlPath;
     if (!p) throw notFound('Dosya');
+    const stream = await storedFileStream(p, file === 'excel' ? 'Excel' : 'E-posta');
     reply.header('content-type', file === 'excel' ? XLSX : 'message/rfc822');
     reply.header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(p))}`);
-    return reply.send(createReadStream(p));
+    return reply.send(stream);
   });
 }

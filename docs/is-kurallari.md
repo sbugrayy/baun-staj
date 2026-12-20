@@ -54,6 +54,7 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 - **Hocanın EK-1 Denetim Kuralları** (KDYS.FR.0296, sürüm 1, 17.10.2026): maddeler 0–22, 25, 26 (23 iptal, 24 → 0).
   Yöntem: `kural` / `model` / `model_pdf`. Kontrol listesinde `M00`–`M26` olarak, belgedeki numaralarla.
   - Madde 21: EK-1 yükleme tarihi staj başlangıcından en az 20 gün önce; onay tarihi yüklemeden sonra olamaz.
+    Bölüm sayfası "15 gün önce" der; sistem (asistan dahil) hocanın 20 gününü kullanır, bilgi tabanında ikisi de yazılı.
   - Madde 19/20/22: taranmamış (bilgisayarda üretilmiş) PDF'te ıslak imza/kaşe olamaz → hata; üstüne yapıştırılmış
     ya da başka başvuruda tekrar eden resim → "kontrol edilemedi" + komisyona kanıt.
   - Madde 26: tam 20 iş günü, bütünleme sonrası başla, güz öncesi bit (2026: 15.07–13.09).
@@ -74,6 +75,9 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 - Kural denetimi (`packages/shared/src/logbook.ts`): D03 kaydı olmayan iş günü, D04 staj dışı tarih, D05 Pazar/tatil/
   seçilmeyen gün, D06 gün eksik, D07 kopya kayıt, D12 sayfada imza/kaşe yok, D13 aynı işyerindeki başka öğrencinin
   defteriyle ≥3 gün aynı kayıt (yalnız komisyona görünür). Bilgi: D01, D08–D11.
+- Arşiv/kapanış durumu: başlangıçtan önce "Staj başlamadı", bitişe kadar "Staj sürüyor", sonra defter durumları.
+- Sohbet asistanı defter sorusunda son teslimi bu ayardan ve öğrencinin uzatmasından hesaplar (El Kitabı'nın 2 ay ve
+  yönergenin 30 gün metinleri bilgi tabanında kaynak olarak durur ama sistemin kuralı 31 Ekim'dir).
 - AI özet, yapılan işler, teknolojiler, dikkat noktaları verir; **gün ya da karar önermez**. Kabul edilen iş gününü
   komisyon girer (eksikse gerekçe zorunlu).
 

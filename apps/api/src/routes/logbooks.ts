@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -24,6 +23,7 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type SessionUser } from '../auth.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
+import { storedFileStream } from '../lib/files.js';
 import { notify, notifyRole } from '../lib/notify.js';
 import { effectiveDeadline, enabledOptionalRules, logbookDeadlineSetting, reviewEvaluation } from '../logbook/evaluation.js';
 import { reportHeadline, reviewLogbook } from '../logbook/service.js';
@@ -132,11 +132,12 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     await sql`INSERT INTO application_events (application_id, actor_id, type, note) VALUES (${applicationId}, ${actorId}, ${type}, ${note ?? null})`;
   }
 
-  function sendFile(reply: FastifyReply, file: string, mime: string, name: string) {
+  async function sendFile(reply: FastifyReply, file: string, mime: string, name: string) {
+    const stream = await storedFileStream(file);
     reply.header('content-type', mime);
     reply.header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(name)}`);
     reply.header('cache-control', 'private, no-store');
-    return reply.send(createReadStream(file));
+    return reply.send(stream);
   }
 
   // Staj sonrası durum: defter, son AI raporu, sicil fişi (öğrenci yalnız ulaştığını görür)
@@ -166,7 +167,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
         isStudent && a.status === 'komisyon_onayladi' && t >= a.form.endDate && inTime && (!lb || STUDENT_REPLACEABLE.includes(lb.status)),
       extension: a.extendedTo ? { until: a.extendedTo, note: a.extensionNote } : null,
       state: ((st) => (st === 'defter_suresi_gecti' && t <= deadline ? 'defter_bekleniyor' : st))(
-        closingState(a.form.endDate, t, lb?.status ?? null, !!ev, mmdd),
+        closingState(a.form.endDate, t, lb?.status ?? null, !!ev, mmdd, a.form.startDate),
       ),
       logbook: lb ? logbook : null,
       // Başka öğrencilere ait bağlantılar öğrenciye gösterilmez
@@ -474,7 +475,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const mmdd = await logbookDeadlineSetting(sql);
     const out = rows.map((r) => {
       const deadline = effectiveDeadline(r.endDate, mmdd, r.extendedTo);
-      let state = closingState(r.endDate, t, r.logbookStatus, !!r.evaluationReceivedOn, mmdd);
+      let state = closingState(r.endDate, t, r.logbookStatus, !!r.evaluationReceivedOn, mmdd, r.form.startDate);
       if (state === 'defter_suresi_gecti' && t <= deadline) state = 'defter_bekleniyor';
       return { ...r, deadline, state };
     });

@@ -35,6 +35,9 @@ LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
 - `evren.*` ve `*.balikesir.edu.tr` bulut konteynerden **engelli**; doğrulama gerekirse Buğra'nın bilgisayarındaki
   tarayıcıdan ya da VPS'ten yapılır. Bulutta testler `LLM_PROVIDER=mock` ile çalışır.
 - Sağlayıcı `LlmProvider` arayüzünün arkasında; başka OpenAI uyumlu servise geçmek için `LLM_BASE_URL` + model adları.
+- Zaman aşımı iki kademeli: sohbet `LLM_TIMEOUT_MS` (90 sn), belge okuyan çağrılar (EK-1 denetimi, defter özeti,
+  sicil fişi, sayfa okuma) `LLM_DOCUMENT_TIMEOUT_MS` (300 sn). 2026-12-20 canlı testinde `gemma-4-31b` ile defter
+  özeti ve sicil fişi incelemesi 90 sn'de kesilip hep "AI özeti üretilemedi"ye düşüyordu; EK-1 ön kontrolü 2,5–3 dk sürdü.
 
 | Görev | Model |
 | --- | --- |
@@ -58,7 +61,12 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
   ile kodla verilir; PDF incelemesi `lib/pdf-inspect.ts` (`pdfinfo`/`pdfimages`).
 - **RAG asistan** (PR #11): bilgi tabanı `config/bilgi-tabani/*.md` + kontrol maddeleri + `kb_faq`; IDF tsvector +
   pgvector (yoksa `real[]`), RRF, rerank. Tarih soruları `shared/soru-tarihleri.ts` ile hesaplanır, LLM'e yalnız
-  sonuç gider; yalnız onaylı takvim olayları kullanılır.
+  sonuç gider; yalnız onaylı takvim olayları kullanılır. Defter/sicil sorusunda (`defter` niyeti) son teslim komisyonun
+  ayarından (`settings.defter_son_teslim`) ve öğrencinin uzatmasından hesaplanır; evrak süresi ön kontrolle aynı
+  (`TESLIM_EN_AZ_GUN`, 20 gün).
+- **Kayıtlı dosyalar** (`lib/files.ts`): indirme uçları dosyayı `storedFileStream` ile açar; kaydı olup diskte olmayan
+  dosya 500 yerine anlaşılır 404 verir, staj bürosu gönderimi kimin EK-1'i eksikse 409 ile söyler. `seed.js` örnek
+  başvuruların kaybolan dosyalarını yeniden yazar.
 
 ## Yerel geliştirme
 

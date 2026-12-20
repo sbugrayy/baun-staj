@@ -84,4 +84,25 @@ describe('OpenAiCompatibleProvider', () => {
     });
     expect(r.concerns).toEqual(['Silinti var']);
   });
+  it('belge çağrılarında uzun, sohbette kısa zaman aşımı kullanır', async () => {
+    const realTimeout = AbortSignal.timeout;
+    const used: number[] = [];
+    AbortSignal.timeout = ((ms: number) => {
+      used.push(ms);
+      return realTimeout.call(AbortSignal, ms);
+    }) as typeof AbortSignal.timeout;
+    try {
+      const fetchImpl = (async () => {
+        const content = JSON.stringify({ summary: 'Özet.', topics: [], technologies: [], concerns: [] });
+        return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+      }) as unknown as typeof fetch;
+      const p = new OpenAiCompatibleProvider({ baseUrl: 'https://x/v1', apiKey: 'k', visionModel: 'vl', textModel: 't', timeoutMs: 1000, documentTimeoutMs: 5000, fetchImpl });
+      const ctx = { fullName: 'A B', studentNo: '1', companyName: 'C', startDate: '2026-08-03', endDate: '2026-08-28', declaredDays: 20, saturdayIncluded: false };
+      await p.summarizeLogbook({ text: '03.08.2026 iş', images: [], ctx, ruleWarnings: [] });
+      await p.chat([{ role: 'user', content: 'merhaba' }]);
+      expect(used).toEqual([5000, 1000]);
+    } finally {
+      AbortSignal.timeout = realTimeout;
+    }
+  });
 });

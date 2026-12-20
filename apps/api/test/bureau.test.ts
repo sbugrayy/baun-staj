@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
@@ -239,6 +239,39 @@ describe('sahte örnek veri', () => {
     const apps = p.json().applications as { hasEk1: boolean; hasEk3: boolean }[];
     expect(apps).toHaveLength(3);
     expect(apps.every((a) => a.hasEk1 && a.hasEk3)).toBe(true);
+
+    // Diskte kaybolan örnek belgeleri yeniden çalıştırmada geri yazılır (canlıda 500'e yol açıyordu)
+    const docs = await sql<{ storagePath: string }[]>`SELECT storage_path AS "storagePath" FROM application_documents`;
+    await rm(docs[0]!.storagePath);
+    expect(await seedDemoApplications(sql, storage)).toBe(0);
+    for (const d of await sql<{ storagePath: string }[]>`SELECT storage_path AS "storagePath" FROM application_documents`) {
+      await expect(access(d.storagePath)).resolves.toBeUndefined();
+    }
+    await app.close();
+    await sql.end();
+  });
+});
+
+describe('diskte bulunmayan belge', () => {
+  it('indirmede anlaşılır 404, staj bürosu gönderiminde kimin dosyası olduğunu söyleyen 409 verir', async () => {
+    const mailer = new FakeMailer();
+    const { app, sql } = await setup({ mailer, today: '2026-06-20' });
+    const dir = await mkdtemp(path.join(tmpdir(), 'staj-lost-'));
+    const id = await approved(sql, dir, AYSE, validForm);
+    await rm(path.join(dir, `${id}-ek1.pdf`));
+    const cookie = await login(app, COMMISSION);
+
+    const doc = await app.inject({ method: 'GET', url: `/api/applications/${id}/documents/ek1`, headers: { cookie } });
+    expect(doc.statusCode).toBe(404);
+    expect(doc.headers['content-type']).toContain('application/json');
+    expect(doc.json().error).toContain('sunucuda bulunamadı');
+
+    const r = await app.inject({ method: 'POST', url: '/api/bureau/dispatches', headers: { cookie }, payload: {} });
+    expect(r.statusCode, r.body).toBe(409);
+    expect(r.json().error).toContain('Ayşe Yılmaz');
+    expect(mailer.sent).toHaveLength(0);
+    const [n] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM bureau_dispatches`;
+    expect(n!.n).toBe(0);
     await app.close();
     await sql.end();
   });
