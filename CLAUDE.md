@@ -31,6 +31,7 @@ Ayrıntı ve gerekçeler: [docs/is-kurallari.md](docs/is-kurallari.md). Bir kura
 | [docs/calisma-akisi.md](docs/calisma-akisi.md) | Branch, test, PR açma ve birleştirme öncesi (her PR'da) |
 | [docs/durum.md](docs/durum.md) | İşe başlarken: açık PR'lar, VPS'te eksikler, bekleyen kararlar |
 | [docs/kurulum.md](docs/kurulum.md) | VPS / Docker / `.env` işlerinde |
+| [docs/orkestra.md](docs/orkestra.md) | Kod işini agy'ye (Antigravity CLI) devretmeden ya da büyük dosyayı analiste vermeden önce |
 | [README.md](README.md) | Kullanıcıya dönük özellik anlatımı (modül tablosu dahil) |
 
 ## Kod haritası: graphify

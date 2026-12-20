@@ -18,6 +18,11 @@ Son güncelleme: 2026-12-17.
 
 ## Bekleyen işler
 
+- agy orkestrası (`AGENTS.md`, `docs/orkestra.md`, `.opencode/agent/analyst.md`) kuruldu; agy 1.6.1 Buğra'nın PC'sinde
+  girişli, `gemini-4-neon-high` ile duman testi geçti (41 sn, ~40k token). Analist modeli seçilmedi (NVIDIA NIM isteğe
+  bağlı). `doctor.mjs` CLAUDE.md bölümünü arar; talimatlar bilerek `docs/orkestra.md`'de, o satırın FAIL olması beklenir.
+- `docs/kurulum.md`'deki commit edilmiş birleştirme çakışması giderildi (5d Sheets, 5e Sohbet asistanı).
+
 - Evren `/embeddings` ve `/rerank` uçlarının biçimi canlıda doğrulanmalı (hata olursa asistan metin aramasına düşer).
 
 - İmzalı EK-1'in öğrenciye dönmesi.
