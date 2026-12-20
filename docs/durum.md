@@ -18,6 +18,9 @@ Son güncelleme: 2026-12-17.
 
 ## Bekleyen işler
 
+- Branch `claude/agy-orkestra` (PR açılmadı): agy orkestra dosyaları (`AGENTS.md`, `docs/orkestra.md`,
+  `.opencode/agent/analyst.md`). Analist modeli seçilmedi (NVIDIA NIM isteğe bağlı).
+
 - Evren `/embeddings` ve `/rerank` uçlarının biçimi canlıda doğrulanmalı (hata olursa asistan metin aramasına düşer).
 
 - İmzalı EK-1'in öğrenciye dönmesi.

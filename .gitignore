@@ -9,3 +9,6 @@ coverage/
 
 # graphify
 graphify-out/
+
+# agent-orchestra task briefs and reports
+.orchestra/
