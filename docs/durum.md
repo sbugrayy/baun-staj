@@ -7,12 +7,12 @@ Son güncelleme: 2026-12-20.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Canlı uçtan uca test bulgularının düzeltmeleri + Playwright duman testi | VPS'te `git pull && docker compose up -d --build`, ardından `seed.js` |
+| (bu PR) | agy model tercihi (`docs/orkestra.md`) | VPS'e gerek yok |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
 - VPS'te PR #15'e kadar her şey çekili (2026-12-20).
-- Bu PR'dan sonra: `git pull && docker compose up -d --build && docker compose exec api node dist/scripts/seed.js`.
+- PR #17 birleşti; VPS'e çekildiği bilinmiyor. Çekmek için: `git pull && docker compose up -d --build && docker compose exec api node dist/scripts/seed.js`.
   Seed, örnek başvuruların (Zeynep, Can, Elif) diskte olmayan EK-1/EK-3 dosyalarını yeniden yazar; canlıda bu dosyalar
   yoktu, belge indirme ve staj bürosu gönderimi 500 veriyordu. Bitmiş staj örnekleri (Mehmet, Can 2026) canlıda hiç
   yüklenmemişti; seed onları da ekler.
@@ -49,4 +49,5 @@ PR #1 iskelet · #2 VPS kurulumu · #3 .env CRLF temizliği · #4 akademik takvi
 #6 staj bürosuna toplu gönderim · #7 Telegram · #8 staj defteri + sicil fişi arşivi · #9 Google Sheets + evrak
 bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi AI, 7 ek kural ·
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
-E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası.
+E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
+#17 canlı uçtan uca test düzeltmeleri + Playwright duman testi.

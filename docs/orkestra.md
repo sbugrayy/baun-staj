@@ -37,7 +37,9 @@ Mimari, plan, inceleme ve testler şefte kalır. agy'nin uyduğu kurallar [AGENT
    agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits --output-format json
    ```
 
-   `<model-id>` yerine `agy models` listesinden bir kimlik yaz; bu projede `gemini-4-neon-high` çalıştı (2026-12-20).
+   `<model-id>` yerine `agy models` listesinden bir kimlik yaz. Model seçimi (Buğra, 2026-12-20): varsayılan Claude
+   Sonnet 5.5 (`agy models`'taki sonnet kimliği, iş yüküne göre low/medium/high). Sonnet limiti dolunca Gemini Neon'a
+   (`gemini-4-neon-high` bu projede çalıştı), ağır işte Gemini Carbon'a geç. Seçimi iş yüküne göre şef yapar.
    Model adları sık değişir, eski brifden kopyalama. `--new-project` her zaman verilir: agy'nin proje belleği başka
    projeye kilitlenebilir. `--output-format json` süre ve token kullanımını da verir. Çıktı boşsa sorun model değil
    izindir: `--output-format stream-json` ile hangi aracın engellendiğine bak.
