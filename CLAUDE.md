@@ -56,7 +56,7 @@ Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API mal
 ## Komutlar
 
 `pnpm dev` (API :3000, web :5173) · `pnpm db:seed` · `pnpm test` (gerçek PostgreSQL, `TEST_DATABASE_URL`) ·
-`pnpm typecheck` · `pnpm build`. Gereksinimler README'de.
+`pnpm typecheck` · `pnpm build` · `pnpm e2e` (Playwright duman testi, `BASE_URL`). Gereksinimler README'de.
 
 ## Dokunma
 

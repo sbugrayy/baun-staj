@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import {
   type ApplicationForm,
@@ -20,6 +19,7 @@ import type { CalendarEvent } from '../checklist/rules.js';
 import type { AppDeps } from '../app.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
+import { storedFileStream } from '../lib/files.js';
 import { notify, notifyRole } from '../lib/notify.js';
 import { inspectPdf, type PdfInspection } from '../lib/pdf-inspect.js';
 import type { Sql } from '../db.js';
@@ -227,9 +227,10 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       SELECT storage_path AS "storagePath", mime_type AS "mimeType", original_name AS "originalName"
       FROM application_documents WHERE application_id = ${id} AND kind = ${kind}`;
     if (!doc) throw notFound('Belge');
+    const stream = await storedFileStream(doc.storagePath);
     reply.header('content-type', doc.mimeType);
     reply.header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(doc.originalName)}`);
-    return reply.send(createReadStream(doc.storagePath));
+    return reply.send(stream);
   });
 
   app.delete('/api/applications/:id/documents/:kind', async (req) => {

@@ -69,9 +69,9 @@ export function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/basvurular" replace />} />
           <Route path="/basvurular" element={<ApplicationList />} />
-          <Route path="/basvurular/yeni" element={<ApplicationEdit />} />
+          <Route path="/basvurular/yeni" element={user.role === 'ogrenci' ? <ApplicationEdit /> : <Navigate to="/basvurular" replace />} />
           <Route path="/basvurular/:id" element={<ApplicationDetail />} />
-          <Route path="/basvurular/:id/duzenle" element={<ApplicationEdit />} />
+          {user.role === 'ogrenci' && <Route path="/basvurular/:id/duzenle" element={<ApplicationEdit />} />}
           {user.role === 'komisyon' && <Route path="/takvim" element={<Calendar />} />}
           {(user.role === 'komisyon' || user.role === 'danisman') && <Route path="/defterler" element={<Logbooks />} />}
           {user.role !== 'ogrenci' && <Route path="/arsiv" element={<Archive />} />}

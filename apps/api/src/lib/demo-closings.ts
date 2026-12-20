@@ -64,6 +64,7 @@ const MEHMET_WORK = [
   ['Kullanici rollerine gore yetkilendirme ara katmanini inceledim.', 'Eksik yetki kontrolu olan bir ucu bulup duzeltme istegi actim.'],
   ['Mobil ekibin kullandigi bildirim servisine e-posta sablonu ekledim.', 'Sablonlari Turkce ve Ingilizce olarak hazirladim.'],
   ['Staj projemin son eksiklerini tamamladim, kod incelemesinden gecirdim.', 'Proje belgelerini depo wiki sayfasina yazdim.'],
+  ['Servis gunluklerinden hata oranini gosteren bir pano hazirladim.', 'Panoyu ekip toplantisinda tanitip esik degerlerini birlikte belirledik.'],
   ['Staj sorumluma ve ekibe staj boyunca yaptigim isleri sundum.', 'Geri bildirimleri not aldim; teslim islemlerini tamamladim.'],
 ];
 
@@ -119,15 +120,15 @@ const DEMOS: ClosingDemo[] = [
       isPaid: false,
       saturdayIncluded: false,
       startDate: '2026-07-06',
-      endDate: '2026-07-31',
-      declaredDays: 19,
+      endDate: '2026-08-03',
+      declaredDays: 20,
       companyName: 'Ege Dijital Yazılım Hizmetleri A.Ş.',
       isPublicInstitution: false,
       isAbroad: false,
     },
     entries: (days) => days.map((date, i) => ({ date, lines: MEHMET_WORK[i % MEHMET_WORK.length]! })),
     supervisor: 'Bilgisayar Muhendisi Seda Arslan',
-    evaluation: { receivedOn: '2026-08-10', via: 'kapali_zarf', result: 'olumlu', attendedDays: 19, absentDays: 0, stamped: true },
+    evaluation: { receivedOn: '2026-08-10', via: 'kapali_zarf', result: 'olumlu', attendedDays: 20, absentDays: 0, stamped: true },
   },
   {
     email: 'can.ozturk@ogr.balikesir.edu.tr',
@@ -143,8 +144,8 @@ const DEMOS: ClosingDemo[] = [
       isPaid: false,
       saturdayIncluded: false,
       startDate: '2026-07-13',
-      endDate: '2026-08-07',
-      declaredDays: 19,
+      endDate: '2026-08-10',
+      declaredDays: 20,
       companyName: 'Karesi Bilgi İşlem Hizmetleri Ltd. Şti.',
       isPublicInstitution: false,
       isAbroad: false,
@@ -156,7 +157,7 @@ const DEMOS: ClosingDemo[] = [
     },
     supervisor: 'Sistem Yoneticisi Burak Celik',
     // Öğrenci kapalı zarfı getirdi; fişte kaşe yok ve devam günü eksik: AI komisyonu uyarır.
-    evaluation: { receivedOn: '2026-08-14', via: 'kapali_zarf', result: 'olumlu', attendedDays: 16, absentDays: 3, stamped: false },
+    evaluation: { receivedOn: '2026-08-14', via: 'kapali_zarf', result: 'olumlu', attendedDays: 17, absentDays: 3, stamped: false },
   },
 ];
 

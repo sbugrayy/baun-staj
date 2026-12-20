@@ -30,8 +30,8 @@ describe('örnek bitmiş stajlar', () => {
       FROM logbooks l JOIN applications a ON a.id = l.application_id JOIN users u ON u.id = a.student_id
       JOIN logbook_reviews r ON r.logbook_id = l.id ORDER BY u.full_name`;
     expect(rows).toEqual([
-      expect.objectContaining({ name: 'Can Öztürk', codes: ['D03', 'D05', 'D06', 'D07'], days: 16, ev: true }),
-      expect.objectContaining({ name: 'Mehmet Kaya', codes: [], days: 19, ev: true }),
+      expect.objectContaining({ name: 'Can Öztürk', codes: ['D03', 'D05', 'D06', 'D07'], days: 17, ev: true }),
+      expect.objectContaining({ name: 'Mehmet Kaya', codes: [], days: 20, ev: true }),
     ]);
     const ev = await sql<{ codes: string[] }[]>`
       SELECT ARRAY(SELECT w->>'code' FROM jsonb_array_elements(e.ai_report->'warnings') w) AS codes

@@ -7,7 +7,7 @@ import { foldTr } from './logbook.js';
  * packages/shared iş günü fonksiyonlarıyla yapılır, LLM yalnız sonucu anlatır.
  */
 
-export type SoruNiyeti = 'basvuru' | 'tatil' | 'bitis' | 'sure' | 'takvim' | 'durum';
+export type SoruNiyeti = 'basvuru' | 'tatil' | 'bitis' | 'sure' | 'takvim' | 'durum' | 'defter';
 
 export interface SoruTarihleri {
   /** Soruda geçen tarihler, geçtiği sırayla (tekrarsız). */
@@ -102,6 +102,7 @@ export function soruyuCozumle(soru: string, today: IsoDate): SoruTarihleri {
   if (/kac (is )?gun|gun sayisi|kac gun|sayil/.test(t) || tarihler.length >= 2) niyetler.push('sure');
   if (/takvim|ne zaman|hangi tarih|donem|yaz staji|donem ici|sinav|butunleme|final|tarih/.test(t)) niyetler.push('takvim');
   if (/basvurum|durum|onaylan|ne asamada|reddedil|geri cevril/.test(t)) niyetler.push('durum');
+  if (/defter|sicil|staj dosyas/.test(t)) niyetler.push('defter');
 
   return { tarihler, gunSayisi, cumartesi, niyetler };
 }

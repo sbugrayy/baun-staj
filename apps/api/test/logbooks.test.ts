@@ -100,7 +100,7 @@ describe('staj defteri ve sicil fişi', () => {
     expect(res.statusCode).toBe(409);
     expect(res.json().error).toContain('staj bitince');
     const st = (await app.inject({ method: 'GET', url: `/api/applications/${future}/logbook`, headers: { cookie: student } })).json();
-    expect(st).toMatchObject({ canUpload: false, state: 'devam_ediyor', logbook: null });
+    expect(st).toMatchObject({ canUpload: false, state: 'baslamadi', logbook: null });
   });
 
   it('PDF dışındaki dosyayı reddeder', async () => {
@@ -233,7 +233,7 @@ describe('staj defteri ve sicil fişi', () => {
     expect(res.years).toEqual([2026]);
     const row = res.rows.find((r: { applicationId: string }) => r.applicationId === id);
     expect(row).toMatchObject({ state: 'tamamlandi', acceptedDays: 15, logbookStatus: 'kabul', evaluationReceivedOn: '2026-08-31' });
-    const filtered = (await app.inject({ method: 'GET', url: '/api/archive?state=devam_ediyor', headers: { cookie: komisyon } })).json();
+    const filtered = (await app.inject({ method: 'GET', url: '/api/archive?state=baslamadi', headers: { cookie: komisyon } })).json();
     expect(filtered.rows).toHaveLength(1);
     expect((await app.inject({ method: 'GET', url: '/api/archive', headers: { cookie: student } })).statusCode).toBe(403);
     const csv = await app.inject({ method: 'GET', url: '/api/archive.csv?q=yılmaz', headers: { cookie: buro } });

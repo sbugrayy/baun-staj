@@ -85,6 +85,8 @@ export interface OpenAiCompatibleOptions {
   visionModel: string;
   textModel: string;
   timeoutMs: number;
+  /** Belge okuyan çağrılar için; verilmezse timeoutMs. */
+  documentTimeoutMs?: number;
   maxTokens?: number;
   jsonMode?: boolean;
   fetchImpl?: typeof fetch;
@@ -107,7 +109,8 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
-  private async complete(model: string, messages: unknown[], json: boolean): Promise<string> {
+  private async complete(model: string, messages: unknown[], json: boolean, long = true): Promise<string> {
+    const timeoutMs = long ? (this.opts.documentTimeoutMs ?? this.opts.timeoutMs) : this.opts.timeoutMs;
     const res = await this.fetchImpl(`${this.opts.baseUrl.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${this.opts.apiKey}` },
@@ -118,7 +121,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         max_tokens: this.opts.maxTokens ?? 4096,
         ...(json && this.opts.jsonMode !== false ? { response_format: { type: 'json_object' } } : {}),
       }),
-      signal: AbortSignal.timeout(this.opts.timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -191,6 +194,6 @@ export class OpenAiCompatibleProvider implements LlmProvider {
   }
 
   async chat(messages: ChatMessage[]): Promise<string> {
-    return this.complete(this.textModel, messages, false);
+    return this.complete(this.textModel, messages, false, false);
   }
 }

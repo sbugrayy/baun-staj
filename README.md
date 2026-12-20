@@ -66,6 +66,13 @@ pnpm test
 pnpm typecheck
 ```
 
+Uçtan uca duman testi (Playwright; her rolle sayfaları gezer, veri yazmaz). Uygulama çalışırken:
+
+```bash
+pnpm e2e                                         # yerel pnpm dev
+BASE_URL=http://157.173.119.163:8080 pnpm e2e    # canlı
+```
+
 ## VPS'e kurulum
 
 Adım adım rehber: [docs/kurulum.md](docs/kurulum.md) (Docker, `.env`, Evren anahtarı, HTTPS).

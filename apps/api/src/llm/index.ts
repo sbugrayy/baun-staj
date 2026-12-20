@@ -14,6 +14,7 @@ export function createLlmProvider(cfg: Config): LlmProvider {
       visionModel: cfg.LLM_VISION_MODEL,
       textModel: cfg.LLM_TEXT_MODEL,
       timeoutMs: cfg.LLM_TIMEOUT_MS,
+      documentTimeoutMs: cfg.LLM_DOCUMENT_TIMEOUT_MS,
       maxTokens: cfg.LLM_MAX_TOKENS,
       jsonMode: cfg.LLM_JSON_MODE,
     });

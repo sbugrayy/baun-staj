@@ -26,6 +26,17 @@
    Bayat satır görürsen sil ya da düzelt.
 5. **Ekran görüntüsü:** arayüz değiştiyse uygulamayı çalıştırıp ekran görüntüsü alınmıştır.
 
+## Uçtan uca test
+
+- **Duman testi** (veri yazmaz): `pnpm e2e` yerel `pnpm dev`'e (:5173), `BASE_URL=http://157.173.119.163:8080 pnpm e2e`
+  canlıya bakar. Her rolle sayfaları gezer (5xx, konsol hatası, yanlış role açılan sayfa), staj bürosuna gidecek
+  belgelerin diskte olduğunu ve asistanın defter son teslimini hesapladığını denetler. Testler `e2e/`, ayar
+  `playwright.config.ts`. Bulut konteyner canlının :8080 portuna erişemez; canlı test Buğra'nın bilgisayarındaki
+  Playwright MCP'si (Claude masaüstü eklentisi) ya da onun terminalinden çalışır.
+- **Tam akış** (veri yazar, canlıda yalnız Buğra onaylayınca): `/canli-test` skill'i adımları ve sahte belge
+  üretimini anlatır. İlk tur 2026-12-20'de yapıldı; bulgular ve düzeltmeler PR'da.
+- Arayüzü değiştiren PR'da duman testini yerelde çalıştır.
+
 ## PR
 
 - Taslak olarak aç; başlık Türkçe ve sonucu anlatır.
@@ -44,4 +55,4 @@ hem bu repodaki ilgili belgeye yazılır; repo, Buğra'nın yerel oturumlarını
 
 `.claude/settings.json` projede şu eklentileri etkinleştirir (ilk açılışta Claude Code kurmayı önerir):
 `supermatt`, `mattpocock-skills`, `claude-code-setup`, `claude-md-management`, `frontend-design`.
-Repo içi skill'ler `.claude/skills/` altında: `graphify`, `pr-oncesi`.
+Repo içi skill'ler `.claude/skills/` altında: `graphify`, `pr-oncesi`, `canli-test` (uçtan uca test).

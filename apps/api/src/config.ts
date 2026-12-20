@@ -46,7 +46,13 @@ const envSchema = z.object({
   LLM_MAX_TOKENS: z.coerce.number().default(4096),
   /** response_format: json_object gönderilsin mi (desteklemeyen modelde false yapın). */
   LLM_JSON_MODE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** Sohbet ve kısa çağrıların zaman aşımı. */
   LLM_TIMEOUT_MS: z.coerce.number().default(90_000),
+  /**
+   * Belge okuyan uzun çağrıların (EK-1 denetimi, defter özeti, sicil fişi, sayfa okuma) zaman aşımı.
+   * Canlıda (2026-12-20) gemma-4-31b ile defter özeti ve sicil fişi incelemesi 90 sn'yi aşıp hep düşüyordu.
+   */
+  LLM_DOCUMENT_TIMEOUT_MS: z.coerce.number().default(300_000),
 
   /**
    * Sohbet asistanı (RAG). Gömme ve yeniden sıralama da LLM_BASE_URL'deki OpenAI uyumlu API'den
