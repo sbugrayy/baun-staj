@@ -178,7 +178,7 @@ export function ApplicationDetail() {
         </div>
       </div>
 
-      {a.lastCheck && <CheckResult report={a.lastCheck} />}
+      {a.lastCheck && <CheckResult report={a.lastCheck} owner={isOwner} />}
 
       {a.insistReason && (
         <div className="card warn-card">
@@ -323,7 +323,7 @@ function FindingList({ items }: { items: Finding[] }) {
   );
 }
 
-function CheckResult({ report }: { report: CheckReport }) {
+function CheckResult({ report, owner }: { report: CheckReport; owner: boolean }) {
   const [showAll, setShowAll] = useState(false);
   const problems = report.findings.filter((f) => f.status === 'hata');
   const unchecked = report.findings.filter((f) => f.status === 'kontrol_edilemedi');
@@ -337,8 +337,12 @@ function CheckResult({ report }: { report: CheckReport }) {
       <h2>Ön kontrol sonucu</h2>
       <p>
         {report.verdict === 'gecti'
-          ? 'Engelleyici bir sorun bulunmadı; başvurunuz komisyon onayına iletildi.'
-          : 'Başvurunuz aşağıdaki nedenlerle geri çevrildi. Düzeltip yeniden gönderin ya da gerekçenizi yazın.'}
+          ? owner
+            ? 'Engelleyici bir sorun bulunmadı; başvurunuz komisyon onayına iletildi.'
+            : 'Ön kontrol engelleyici bir sorun bulmadı.'
+          : owner
+            ? 'Başvurunuz aşağıdaki nedenlerle geri çevrildi. Düzeltip yeniden gönderin ya da gerekçenizi yazın.'
+            : 'Ön kontrol başvuruyu aşağıdaki bulgularla geri çevirdi. Bulgular karar değildir; son karar komisyonundur.'}
         <small className="muted block">
           {new Date(report.createdAt).toLocaleString('tr-TR')} · {problems.length} hata, {unchecked.length} kontrol edilemeyen madde
           {report.checklistVersion && ` · kontrol listesi v${report.checklistVersion}`}

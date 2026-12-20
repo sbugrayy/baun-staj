@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ApplicationForm } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
+import { fileExists } from './files.js';
 import { rowFromForm, studentEk3Template } from '../mail/ek3.js';
 
 /**
@@ -55,6 +56,8 @@ const ascii = (s: string) =>
 
 interface Demo {
   email: string;
+  /** Eski sürümde kullanılan başlangıç tarihleri: yeniden çalıştırınca aynı örnek ikinci kez eklenmesin. */
+  legacyStartDates?: string[];
   form: ApplicationForm;
   company: { address: string; staff: number; phone: string; vkn: string; taxOffice: string; bank: string; iban: string };
 }
@@ -74,8 +77,8 @@ const DEMOS: Demo[] = [
       isPaid: false,
       saturdayIncluded: false,
       startDate: '2027-07-05',
-      endDate: '2027-07-30',
-      declaredDays: 19,
+      endDate: '2027-08-02',
+      declaredDays: 20,
       companyName: 'Kuzey Ege Yazılım Teknolojileri A.Ş.',
       isPublicInstitution: false,
       isAbroad: false,
@@ -122,6 +125,7 @@ const DEMOS: Demo[] = [
   },
   {
     email: 'elif.sahin@ogr.balikesir.edu.tr',
+    legacyStartDates: ['2027-03-04'],
     form: {
       fullName: 'Elif Şahin',
       birthDate: '2005-06-28',
@@ -133,9 +137,10 @@ const DEMOS: Demo[] = [
       internshipType: 'donem_ici',
       isPaid: false,
       saturdayIncluded: false,
-      selectedWeekdays: [4, 5],
-      startDate: '2027-03-04',
-      endDate: '2027-05-14',
+      // Dönem içinde haftada en az 3 gün ve sınav haftalarının dışında (bahar ara sınavı 05–13.04.2027)
+      selectedWeekdays: [3, 4, 5],
+      startDate: '2027-04-14',
+      endDate: '2027-06-02',
       declaredDays: 20,
       companyName: 'Balıkesir Akıllı Şehir Çözümleri A.Ş.',
       isPublicInstitution: false,
@@ -153,15 +158,82 @@ const DEMOS: Demo[] = [
   },
 ];
 
-/** Örnek onaylı başvuruları (EK-1/EK-1A PDF + EK-3 xlsx ile) ekler. Aynı öğrencide aynı tarihli başvuru varsa atlar. */
+/** Bir örnek başvurunun EK-1/EK-1A PDF'i ve EK-3 xlsx'i. */
+async function demoFiles(d: Demo, department: string) {
+  const f = d.form;
+  const ek1Kind = f.internshipType === 'yaz' ? 'ek1' : 'ek1a';
+  const ek1 = simplePdf([
+    f.internshipType === 'yaz' ? 'EK-1 ZORUNLU STAJ KABUL FORMU (YAZ)  KDYS.FR.0296  Rev. 00' : 'EK-1A ZORUNLU STAJ KABUL FORMU (DONEM ICI)  KDYS.FR.0297  Rev. 00',
+    'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
+    '',
+    `Adi Soyadi: ${ascii(f.fullName)}`,
+    `T.C. Kimlik No: ${f.nationalId}`,
+    `Ogrenci No: ${f.studentNo}    Bolum: Bilgisayar Muhendisligi`,
+    `Dogum Tarihi: ${f.birthDate.split('-').reverse().join('-')}`,
+    `Staj: Staj-${f.internshipNo}   Baslama: ${f.startDate}   Bitis: ${f.endDate}   Gun: ${f.declaredDays}`,
+    `Cumartesi calisiliyor mu: ${f.saturdayIncluded ? 'E' : 'H'}    Ucret aliyor mu: ${f.isPaid ? 'E' : 'H'}`,
+    '',
+    `Isyeri: ${ascii(f.companyName)}`,
+    `Adres: ${ascii(d.company.address)}`,
+    `Calisan sayisi: ${d.company.staff}   Tel: ${d.company.phone}`,
+    '',
+    'Isyeri Yetkilisi: Imza / Kase  [imzali]',
+    'Bolum Staj Komisyonu: ONAYLANDI',
+  ]);
+  const row = rowFromForm(f, department);
+  row[14] = d.company.address;
+  row[15] = d.company.staff;
+  row[16] = d.company.phone;
+  row[17] = d.company.vkn;
+  row[18] = d.company.taxOffice;
+  row[19] = d.company.bank;
+  row[20] = d.company.iban;
+  const ek3 = await studentEk3Template(row);
+  return { ek1Kind, ek1, ek3 } as const;
+}
+
+/**
+ * Daha önce eklenmiş örnek başvurunun diskte bulunmayan belgelerini yeniden yazar. Canlıda örnek
+ * başvuruların kaydı vardı ama dosyaları yoktu (indirme ve staj bürosu gönderimi 500 veriyordu).
+ */
+async function repairDemoFiles(sql: Sql, storageDir: string, applicationId: string, d: Demo, department: string): Promise<number> {
+  const docs = await sql<{ kind: string; storagePath: string }[]>`
+    SELECT kind, storage_path AS "storagePath" FROM application_documents WHERE application_id = ${applicationId}`;
+  const lost = [];
+  for (const doc of docs) if (!(await fileExists(doc.storagePath))) lost.push(doc);
+  if (!lost.length) return 0;
+  const files = await demoFiles(d, department);
+  const dir = path.resolve(storageDir, 'applications', applicationId);
+  await mkdir(dir, { recursive: true });
+  let fixed = 0;
+  for (const doc of lost) {
+    const content = doc.kind === 'ek3' ? files.ek3 : doc.kind === files.ek1Kind ? files.ek1 : null;
+    if (!content) continue;
+    const file = path.join(dir, doc.kind === 'ek3' ? 'ek3-demo.xlsx' : `${files.ek1Kind}-demo.pdf`);
+    await writeFile(file, content);
+    await sql`UPDATE application_documents SET storage_path = ${file}, size_bytes = ${content.length}
+              WHERE application_id = ${applicationId} AND kind = ${doc.kind}`;
+    fixed++;
+  }
+  return fixed;
+}
+
+/**
+ * Örnek onaylı başvuruları (EK-1/EK-1A PDF + EK-3 xlsx ile) ekler. Aynı öğrencide aynı tarihli başvuru
+ * varsa eklemez, yalnız diskte kaybolan belgelerini yeniden yazar.
+ */
 export async function seedDemoApplications(sql: Sql, storageDir: string): Promise<number> {
   let added = 0;
   const [komisyon] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'komisyon' ORDER BY email LIMIT 1`;
   for (const d of DEMOS) {
     const [u] = await sql<{ id: string; department: string }[]>`SELECT id, department FROM users WHERE email = ${d.email}`;
     if (!u) continue;
-    const [exists] = await sql`SELECT 1 FROM applications WHERE student_id = ${u.id} AND start_date = ${d.form.startDate}`;
-    if (exists) continue;
+    const [exists] = await sql<{ id: string }[]>`
+      SELECT id FROM applications WHERE student_id = ${u.id} AND start_date IN ${sql([d.form.startDate, ...(d.legacyStartDates ?? [])])}`;
+    if (exists) {
+      await repairDemoFiles(sql, storageDir, exists.id, d, u.department);
+      continue;
+    }
 
     const f = d.form;
     const [a] = await sql<{ id: string }[]>`
@@ -172,40 +244,11 @@ export async function seedDemoApplications(sql: Sql, storageDir: string): Promis
     const dir = path.resolve(storageDir, 'applications', id);
     await mkdir(dir, { recursive: true });
 
-    const ek1Kind = f.internshipType === 'yaz' ? 'ek1' : 'ek1a';
-    const ek1 = simplePdf([
-      f.internshipType === 'yaz' ? 'EK-1 ZORUNLU STAJ KABUL FORMU (YAZ)  KDYS.FR.0296  Rev. 00' : 'EK-1A ZORUNLU STAJ KABUL FORMU (DONEM ICI)  KDYS.FR.0297  Rev. 00',
-      'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-      '',
-      `Adi Soyadi: ${ascii(f.fullName)}`,
-      `T.C. Kimlik No: ${f.nationalId}`,
-      `Ogrenci No: ${f.studentNo}    Bolum: Bilgisayar Muhendisligi`,
-      `Dogum Tarihi: ${f.birthDate.split('-').reverse().join('-')}`,
-      `Staj: Staj-${f.internshipNo}   Baslama: ${f.startDate}   Bitis: ${f.endDate}   Gun: ${f.declaredDays}`,
-      `Cumartesi calisiliyor mu: ${f.saturdayIncluded ? 'E' : 'H'}    Ucret aliyor mu: ${f.isPaid ? 'E' : 'H'}`,
-      '',
-      `Isyeri: ${ascii(f.companyName)}`,
-      `Adres: ${ascii(d.company.address)}`,
-      `Calisan sayisi: ${d.company.staff}   Tel: ${d.company.phone}`,
-      '',
-      'Isyeri Yetkilisi: Imza / Kase  [imzali]',
-      'Bolum Staj Komisyonu: ONAYLANDI',
-    ]);
+    const { ek1Kind, ek1, ek3 } = await demoFiles(d, u.department);
     const ek1Path = path.join(dir, `${ek1Kind}-demo.pdf`);
     await writeFile(ek1Path, ek1);
-
-    const row = rowFromForm(f, u.department);
-    row[14] = d.company.address;
-    row[15] = d.company.staff;
-    row[16] = d.company.phone;
-    row[17] = d.company.vkn;
-    row[18] = d.company.taxOffice;
-    row[19] = d.company.bank;
-    row[20] = d.company.iban;
-    const ek3 = await studentEk3Template(row);
     const ek3Path = path.join(dir, 'ek3-demo.xlsx');
     await writeFile(ek3Path, ek3);
-
     await sql`
       INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path) VALUES
         (${id}, ${ek1Kind}, ${`${ek1Kind.toUpperCase()}_${f.studentNo}.pdf`}, 'application/pdf', ${ek1.length}, ${ek1Path}),

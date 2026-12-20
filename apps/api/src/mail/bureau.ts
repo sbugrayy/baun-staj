@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type ApplicationForm, toIso, trDate } from '@baun-staj/shared';
 import type { Config } from '../config.js';
 import type { Sql } from '../db.js';
+import { fileExists } from '../lib/files.js';
 import { HttpError } from '../lib/http.js';
 import { notify, notifyRole } from '../lib/notify.js';
 import { buildBureauWorkbook, type Ek3Row, rowFromForm, rowFromUploadedEk3, type SummaryRow } from './ek3.js';
@@ -151,6 +152,15 @@ export async function createDispatch(deps: BureauDeps, userId: string, ids?: str
   const missing = apps.filter((a) => !a.ek1Path);
   if (missing.length) {
     throw new HttpError(409, `Onaylı EK-1/EK-1A dosyası olmayan başvuru var: ${missing.map((m) => m.form.fullName).join(', ')}`);
+  }
+  // Kaydı olup diskte bulunmayan EK-1 eki gönderimi 500 ile düşürüyordu; komisyona kimin dosyası olduğunu söyle
+  const lost: string[] = [];
+  for (const a of apps) if (!(await fileExists(a.ek1Path!))) lost.push(a.form.fullName);
+  if (lost.length) {
+    throw new HttpError(
+      409,
+      `EK-1/EK-1A dosyası sunucuda bulunamayan başvuru var: ${lost.join(', ')}. Bu başvuruları seçimden çıkarıp gönderin; dosyanın yeniden yüklenmesi gerekiyor.`,
+    );
   }
 
   const department = apps[0]!.department;

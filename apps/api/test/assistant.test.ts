@@ -50,7 +50,7 @@ describe('sohbet asistanı (yerel mod)', () => {
 
   beforeAll(async () => {
     resetVectorBackendCache();
-    ({ app, sql } = await setup({ today: TODAY, env: { ASSISTANT_HOURLY_LIMIT: '12' } }));
+    ({ app, sql } = await setup({ today: TODAY, env: { ASSISTANT_HOURLY_LIMIT: '15' } }));
     await recompute(sql, TODAY);
     const status = await app.assistant.reindex();
     expect(status.ok).toBe(true);
@@ -129,6 +129,22 @@ describe('sohbet asistanı (yerel mod)', () => {
     expect(JSON.stringify(body.review)).not.toContain('Ayşe');
   });
 
+  it('defter son teslimini komisyonun ayarından hesaplar; evrak süresi ön kontrolle aynı (20 gün)', async () => {
+    let m = await ask('Staj defterimi en geç ne zaman teslim etmeliyim?');
+    const d = m.meta.hesaplar.find((h) => h.tur === 'defter')!;
+    expect(d.satirlar.join(' ')).toContain('ilk 31 Ekim');
+    expect(m.content).toContain('31 Ekim');
+
+    m = await ask('14.08.2026 tarihinde biten stajın defteri ne zamana kadar yüklenir?');
+    expect(m.meta.hesaplar.find((h) => h.tur === 'defter')!.satirlar.join(' ')).toContain('31.10.2026');
+    expect(m.meta.hesaplar.some((h) => h.tur === 'bitis')).toBe(false);
+
+    m = await ask("6 Temmuz 2027'de başlarsam 20 iş günü ne zaman biter?");
+    const bitis = m.meta.hesaplar.find((h) => h.tur === 'bitis')!.satirlar.join(' ');
+    expect(bitis).toContain('16.06.2027');
+    expect(bitis).toContain('20 gün önce');
+  });
+
   it('öğrenci kendi başvurularını sorabilir', async () => {
     const m = await ask('Başvurum ne durumda?');
     expect(m.meta.hesaplar.some((h) => h.tur === 'basvurularim')).toBe(true);
@@ -164,7 +180,7 @@ describe('sohbet asistanı (yerel mod)', () => {
   });
 
   it('saatlik soru sınırı', async () => {
-    // Bu kullanıcı önceki testlerde 8 soru sordu; sınır 12
+    // Bu kullanıcı önceki testlerde 11 soru sordu; sınır 15
     for (let i = 0; i < 4; i++) await ask(`Staj defteri kaç sayfa olmalı ${i}?`);
     const res = await app.inject({ method: 'POST', url: '/api/assistant/ask', headers: { cookie: student }, payload: { question: 'bir soru daha' } });
     expect(res.statusCode).toBe(429);

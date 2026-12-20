@@ -43,7 +43,8 @@ Dönem içi staj başvurusu, stajın başlayacağı aydan önceki ayın 10'una k
 Örneğin Kasım ayında başlayacak bir dönem içi staj için başvuru en geç 10 Ekim'dir.
 
 Evraklar stajın başlangıcından en geç 15 gün önce tamamlanmalıdır; en erken 30 gün önceden
-hazırlanabilir. Fakülte yönergesi de belgelerin staj başlamadan en az 10 gün önce tamamlanmasını
+hazırlanabilir. Bu sistemdeki ön kontrol (EK-1 denetim kuralları, madde 21) daha sıkıdır: EK-1/EK-1A
+staj başlangıcından en az 20 gün önce sisteme yüklenmiş olmalıdır. Fakülte yönergesi de belgelerin staj başlamadan en az 10 gün önce tamamlanmasını
 şart koşar; belgelerini zamanında teslim etmeyen öğrenci staj yapamaz.
 
 ## İş günü nasıl sayılır
@@ -108,7 +109,8 @@ Sicil fişini işyeri doldurur, kapalı bir zarfa koyar; zarfın üzerine öğre
 Defter ve sicil fişi, staj bitiminden sonra bölümün duyurduğu tarihe kadar teslim edilir (El
 Kitabı: staj bitiminden itibaren en geç 2 ay; fakülte yönergesi: stajı izleyen yarıyılın ilk 30
 günü). Gecikmeli teslim kabul edilmez. Örneğin 2026 yazı stajlarının evrakı için son gün 30 Ekim
-2026 Cuma mesai bitimiydi. İki staj yapıldıysa ikisi birlikte teslim edilebilir.
+2026 Cuma mesai bitimiydi. İki staj yapıldıysa ikisi birlikte teslim edilebilir. Bu sistemde defter,
+staj bitişinden sonraki ilk 31 Ekim gününe kadar yüklenir (bölüm kararı, komisyon değiştirebilir).
 
 ## Değerlendirme ve itiraz
 

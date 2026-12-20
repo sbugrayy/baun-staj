@@ -115,6 +115,10 @@ describe('defter son teslim', () => {
     expect(closingState('2026-08-28', '2026-11-01', null, false)).toBe('defter_suresi_gecti');
     expect(closingState('2026-08-28', '2026-11-01', 'komisyon_bekliyor', false)).toBe('inceleniyor');
   });
+  it('başlamamış staj "sürüyor" değil "başlamadı" görünür', () => {
+    expect(closingState('2027-07-30', '2026-12-20', null, false, '10-31', '2027-07-05')).toBe('baslamadi');
+    expect(closingState('2027-07-30', '2027-07-05', null, false, '10-31', '2027-07-05')).toBe('devam_ediyor');
+  });
 });
 
 describe('sicil fişi karşılaştırması', () => {

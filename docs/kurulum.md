@@ -84,6 +84,9 @@ Sonra adrese göre **birini** seçin:
    unset EVREN_KEY
    ```
 
+Belge okuyan AI çağrıları (EK-1 denetimi, defter özeti, sicil fişi) `LLM_DOCUMENT_TIMEOUT_MS` kadar (varsayılan 300000 =
+5 dk) bekler; `.env`'de yoksa varsayılan kullanılır. `LLM_TIMEOUT_MS` (90 sn) yalnız sohbet içindir.
+
 Anahtarı sohbete, koda ya da GitHub'a yapıştırmayın; yalnızca bu `.env` dosyasında durur (git'e girmez).
 Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROVIDER=mock` ile çalışır, belge maddeleri
 "kontrol edilemedi" olarak komisyona düşer.
@@ -186,7 +189,8 @@ Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'de
 ```bash
 docker compose logs -f api                # API günlükleri
 git pull && docker compose up -d --build  # güncelleme (göçler açılışta otomatik uygulanır)
-docker compose exec api node dist/scripts/seed.js   # yeni başlangıç verisini ekler; mevcut kayıtlara dokunmaz
+docker compose exec api node dist/scripts/seed.js   # yeni başlangıç verisini ekler, örneklerin kaybolan dosyalarını onarır
+BASE_URL=http://157.173.119.163:8080 pnpm e2e        # (kendi bilgisayarınızdan) canlıya duman testi, veri yazmaz
 docker compose exec db pg_dump -U staj staj > yedek-$(date +%F).sql   # veritabanı yedeği
 ```
 

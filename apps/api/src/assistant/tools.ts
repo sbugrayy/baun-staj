@@ -7,23 +7,27 @@ import {
   type Holiday,
   type IsoDate,
   isValidStartDay,
+  logbookDeadline,
   rangesOverlap,
   STAJ_GUN_SAYISI,
   STATUS_LABELS,
   type ApplicationStatus,
+  sonTeslimGunu,
   soruyuCozumle,
+  TESLIM_EN_AZ_GUN,
   trDate,
   uzunTarih,
   weekday,
 } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
+import { effectiveDeadline, logbookDeadlineSetting } from '../logbook/evaluation.js';
 
 /**
  * Asistanın kullandığı hesaplar. Sonuçlar hem LLM'e bağlam olarak verilir hem de arayüzde
  * ayrı bir kart olarak gösterilir; böylece LLM yanlış anlatsa bile doğru rakam ekranda kalır.
  */
 export interface Hesap {
-  tur: 'bitis' | 'sure' | 'pencere' | 'tatil' | 'basvurularim' | 'bugun';
+  tur: 'bitis' | 'sure' | 'pencere' | 'tatil' | 'basvurularim' | 'defter' | 'bugun';
   baslik: string;
   satirlar: string[];
   uyarilar: string[];
@@ -44,6 +48,7 @@ interface CalEvent {
 }
 
 const SINAV_TURLERI = new Set(['ara_sinav', 'final', 'butunleme', 'tek_ders']);
+const AY_ADLARI = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
 export async function hesapla(
   sql: Sql,
@@ -76,8 +81,9 @@ export async function hesapla(
   const yazDonemi = events.find((e) => e.kind === 'staj_yaz_donemi');
   const yazBasvuru = events.find((e) => e.kind === 'staj_basvuru_yaz');
 
-  // 1) Başlangıç tarihi verildiyse bitiş tarihi
-  if (c.tarihler.length === 1) {
+  // 1) Başlangıç tarihi verildiyse bitiş tarihi (defter sorusundaki tarih stajın bitişidir, başlangıç değil)
+  const defterSorusu = c.niyetler.includes('defter') && !c.niyetler.includes('bitis');
+  if (c.tarihler.length === 1 && !defterSorusu) {
     const start = c.tarihler[0]!;
     const gun = c.gunSayisi ?? STAJ_GUN_SAYISI;
     const uyarilar: string[] = [];
@@ -116,8 +122,8 @@ export async function hesapla(
       );
       if (son < today) uyarilar.push('Bu başlangıç için dönem içi başvuru süresi geçmiş.');
     }
-    // Evrakın 15 gün önce tamamlanması (bölüm), yönergenin 10 gün alt sınırı
-    satirlar.push(`Evrak en geç ${not(addDays(start, -15))} tarihine kadar tamamlanmalı (başlangıçtan 15 gün önce).`);
+    // Ön kontrol madde 21 ile aynı kural: EK-1 başlangıçtan en az 20 gün önce yüklenmiş olmalı
+    satirlar.push(`EK-1/EK-1A en geç ${not(sonTeslimGunu(start))} tarihine kadar sisteme yüklenmeli (başlangıçtan ${TESLIM_EN_AZ_GUN} gün önce).`);
     hesaplar.push({ tur: 'bitis', baslik: `${gun} iş günü stajın bitişi`, satirlar, uyarilar });
   }
 
@@ -177,7 +183,31 @@ export async function hesapla(
     });
   }
 
-  // 5) Öğrencinin kendi başvuruları
+  // 5) Defter ve sicil fişi son teslimi: komisyonun ayarladığı gün (varsayılan 31 Ekim) ve öğrenci bazlı uzatma
+  if (c.niyetler.includes('defter')) {
+    const mmdd = await logbookDeadlineSetting(sql);
+    const [ay, gun] = mmdd.split('-').map(Number) as [number, number];
+    const gunAy = `${gun} ${AY_ADLARI[ay - 1]}`;
+    const satirlar = [
+      `Staj defteri, staj bitişinden sonraki ilk ${gunAy} gününe kadar sisteme yüklenir; bu tarihten sonra o dönem için defter kabul edilmez.`,
+      'Sicil fişini işyeri kapalı zarfla gönderir; zarfı yalnız staj komisyonu açıp sisteme yükler.',
+      'Mazereti olan öğrenciye staj komisyonu yalnız o staj için yeni bir son teslim tarihi verebilir.',
+    ];
+    if (c.tarihler.length === 1) {
+      const end = c.tarihler[0]!;
+      satirlar.push(`${not(end)} tarihinde biten stajın defteri için son gün: ${not(logbookDeadline(end, mmdd))}.`);
+    }
+    if (user.role === 'ogrenci') {
+      const mine = await sql<{ no: string | null; end: IsoDate; extendedTo: IsoDate | null }[]>`
+        SELECT form->>'internshipNo' AS no, end_date AS "end", logbook_deadline_extended_to AS "extendedTo"
+        FROM applications WHERE student_id = ${user.id} AND status = 'komisyon_onayladi' ORDER BY start_date`;
+      for (const a of mine)
+        satirlar.push(`Staj-${a.no ?? '?'} (bitiş ${not(a.end)}): defter son teslim ${not(effectiveDeadline(a.end, mmdd, a.extendedTo))}${a.extendedTo ? ' (komisyon uzattı)' : ''}.`);
+    }
+    hesaplar.push({ tur: 'defter', baslik: 'Defter ve sicil fişi teslimi', satirlar, uyarilar: [] });
+  }
+
+  // 6) Öğrencinin kendi başvuruları
   if (user.role === 'ogrenci' && (c.niyetler.includes('durum') || /basvurum|stajim/.test(soru.toLowerCase()))) {
     const apps = await sql<{ status: ApplicationStatus; type: string; start: IsoDate; end: IsoDate; no: string | null }[]>`
       SELECT status, internship_type AS type, start_date AS start, end_date AS "end", form->>'internshipNo' AS no

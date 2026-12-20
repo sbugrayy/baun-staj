@@ -1,0 +1,103 @@
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * Her rol için giriş yapıp rolün gördüğü sayfaları gezer: 5xx yanıt, konsol hatası ya da
+ * "Sayfa bulunamadı" çıkmamalı; rolün göremeyeceği sayfa da açılmamalı. Veri değiştirmez.
+ * Ayrıntılı (veri yazan) akış için: docs/calisma-akisi.md → Uçtan uca test.
+ */
+
+interface Role {
+  /** Giriş ekranındaki test kullanıcısının adı (düğme metni). */
+  login: RegExp;
+  pages: string[];
+  hidden: string[];
+}
+
+const ROLES: Record<string, Role> = {
+  ogrenci: {
+    login: /Zeynep Demir/,
+    pages: ['/basvurular', '/basvurular/yeni', '/evrak', '/asistan', '/bildirimler'],
+    hidden: ['/takvim', '/defterler', '/arsiv', '/gonderimler', '/asistan/bilgi-tabani'],
+  },
+  komisyon: {
+    login: /Dr\. Öğr\. Üyesi Komisyon Üyesi/,
+    pages: ['/basvurular', '/takvim', '/defterler', '/arsiv', '/gonderimler', '/evrak', '/asistan', '/asistan/bilgi-tabani', '/bildirimler'],
+    hidden: [],
+  },
+  danisman: {
+    login: /Danışman Hoca/,
+    pages: ['/basvurular', '/defterler', '/arsiv', '/evrak', '/asistan', '/bildirimler'],
+    hidden: ['/takvim', '/gonderimler', '/asistan/bilgi-tabani'],
+  },
+  staj_burosu: {
+    login: /Fakülte Staj Bürosu/,
+    pages: ['/basvurular', '/arsiv', '/gonderimler', '/evrak', '/asistan', '/bildirimler'],
+    hidden: ['/takvim', '/defterler', '/asistan/bilgi-tabani'],
+  },
+};
+
+function watch(page: Page) {
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(`konsol: ${m.text()}`);
+  });
+  page.on('response', (r) => {
+    if (r.status() >= 500) problems.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
+  return problems;
+}
+
+async function loginAs(page: Page, who: RegExp) {
+  await page.goto('/');
+  await page.getByRole('button', { name: who }).click();
+  await expect(page.getByRole('button', { name: 'Çıkış' })).toBeVisible();
+}
+
+for (const [role, r] of Object.entries(ROLES)) {
+  test(`${role}: sayfalar hatasız açılır`, async ({ page }) => {
+    const problems = watch(page);
+    await loginAs(page, r.login);
+    for (const p of r.pages) {
+      await page.goto(p);
+      await expect(page.locator('main h1').first(), p).toBeVisible();
+      await expect(page.locator('main'), p).not.toContainText('Sayfa bulunamadı');
+      await expect(page.locator('main'), p).not.toContainText('Beklenmeyen bir hata');
+    }
+    for (const p of r.hidden) {
+      await page.goto(p);
+      await expect(page.locator('main'), `${p} bu role kapalı olmalı`).toContainText('Sayfa bulunamadı');
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
+test('komisyon: onaylı başvuruların belgeleri indirilebilir', async ({ page }) => {
+  await loginAs(page, ROLES.komisyon!.login);
+  const pending = await page.evaluate(async () => (await fetch('/api/bureau/pending')).json());
+  const failed: string[] = [];
+  for (const a of pending.applications as { id: string; fullName: string; internshipType: string; hasEk1: boolean; hasEk3: boolean }[]) {
+    const kinds = [a.hasEk1 ? (a.internshipType === 'yaz' ? 'ek1' : 'ek1a') : null, a.hasEk3 ? 'ek3' : null].filter(Boolean);
+    for (const k of kinds) {
+      const status = await page.evaluate(async (u) => (await fetch(u)).status, `/api/applications/${a.id}/documents/${k}`);
+      if (status !== 200) failed.push(`${a.fullName} ${k}: ${status}`);
+    }
+  }
+  expect(failed, 'staj bürosuna gidecek belgelerin dosyası sunucuda olmalı').toEqual([]);
+});
+
+test('öğrenci: asistan defter son teslimini hesap kartıyla cevaplar', async ({ page }) => {
+  await loginAs(page, ROLES.ogrenci!.login);
+  const res = await page.evaluate(async () => {
+    const r = await fetch('/api/assistant/ask', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question: 'Staj defterimi en geç ne zaman teslim etmeliyim?' }),
+    });
+    return { status: r.status, body: await r.json() };
+  });
+  // Saatlik soru sınırına takılırsa testi geç (canlıda paylaşılan kullanıcı)
+  test.skip(res.status === 429, 'asistan saatlik soru sınırı doldu');
+  expect(res.status).toBe(200);
+  const hesaplar = (res.body.meta?.hesaplar ?? []) as { tur: string; satirlar: string[] }[];
+  expect(hesaplar.find((h) => h.tur === 'defter')?.satirlar.join(' ')).toMatch(/staj bitişinden sonraki ilk/);
+});

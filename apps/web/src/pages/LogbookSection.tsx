@@ -95,9 +95,12 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
           <ClosingPill state={c.state} />
         </div>
         {error && <p className="error">{error}</p>}
-        {!lb && c.state === 'devam_ediyor' && (
+        {!lb && (c.state === 'devam_ediyor' || c.state === 'baslamadi') && (
           <p className="muted">
-            Staj bitince ({trDate(c.uploadOpensOn)} ve sonrası) defterinizi tek PDF olarak buradan yükleyeceksiniz. Son teslim:{' '}
+            {role === 'ogrenci'
+              ? `Staj bitince (${trDate(c.uploadOpensOn)} ve sonrası) defterinizi tek PDF olarak buradan yükleyeceksiniz.`
+              : `Öğrenci defteri staj bitince (${trDate(c.uploadOpensOn)} ve sonrası) yükleyebilir.`}{' '}
+            Son teslim:{' '}
             <strong>{trDate(c.deadline)}</strong>.
           </p>
         )}
@@ -182,7 +185,7 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
         )}
       </div>
 
-      {role === 'komisyon' && (!lb || lb.status === 'duzeltme_istendi') && c.state !== 'devam_ediyor' && (
+      {role === 'komisyon' && (!lb || lb.status === 'duzeltme_istendi') && c.state !== 'devam_ediyor' && c.state !== 'baslamadi' && (
         <ExtensionCard c={c} busy={busy} onSave={(body) => act('extension', () => api.post(`${base}/logbook/extension`, body))} />
       )}
 
@@ -380,7 +383,7 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
   const [sealed, setSealed] = useState(true);
   const [open, setOpen] = useState(false);
 
-  if (c.state === 'devam_ediyor' && !ev) return null;
+  if ((c.state === 'devam_ediyor' || c.state === 'baslamadi') && !ev) return null;
 
   const submit = () => {
     if (!file) return;

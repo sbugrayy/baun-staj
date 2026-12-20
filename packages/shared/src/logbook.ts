@@ -51,6 +51,7 @@ export function logbookDeadline(endDate: IsoDate, mmdd: string = DEFAULT_LOGBOOK
 
 /** Onaylı bir stajın kapanış durumu (defter + sicil fişi). */
 export type ClosingState =
+  | 'baslamadi'
   | 'devam_ediyor'
   | 'defter_bekleniyor'
   | 'defter_suresi_gecti'
@@ -61,6 +62,7 @@ export type ClosingState =
   | 'defter_reddedildi';
 
 export const CLOSING_STATE_LABELS: Record<ClosingState, string> = {
+  baslamadi: 'Staj başlamadı',
   devam_ediyor: 'Staj sürüyor',
   defter_bekleniyor: 'Defter bekleniyor',
   defter_suresi_gecti: 'Defter teslim süresi geçti',
@@ -77,11 +79,14 @@ export function closingState(
   logbook: LogbookStatus | null,
   hasEvaluation: boolean,
   deadlineMmdd: string = DEFAULT_LOGBOOK_DEADLINE,
+  /** Verilirse başlamamış staj "sürüyor" yerine "başlamadı" görünür. */
+  startDate?: string,
 ): ClosingState {
   if (logbook === 'ret') return 'defter_reddedildi';
   if (logbook === 'kabul') return hasEvaluation ? 'tamamlandi' : 'sicil_bekleniyor';
   if (logbook === 'duzeltme_istendi') return 'duzeltme_istendi';
   if (logbook === 'komisyon_bekliyor') return 'inceleniyor';
+  if (startDate && startDate > today) return 'baslamadi';
   if (endDate > today) return 'devam_ediyor';
   return today > logbookDeadline(endDate, deadlineMmdd) ? 'defter_suresi_gecti' : 'defter_bekleniyor';
 }
