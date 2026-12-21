@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Sql } from '../src/db.js';
 import { FileTelegramClient, TelegramApiError, type TelegramClient, type TelegramUpdate } from '../src/telegram/client.js';
 import { deliverPending, formatNotification, handleUpdate } from '../src/telegram/service.js';
-import { ek3Xlsx, login, multipartBody, setup, TINY_PDF, validForm } from './helpers.js';
+import { ek3Xlsx, login, multipartBody, setup, TINY_PDF, validForm, submitAndWait } from './helpers.js';
 
 const STUDENT = 'ayse.yilmaz@ogr.balikesir.edu.tr';
 const COMMISSION = 'komisyon@balikesir.edu.tr';
@@ -91,7 +91,7 @@ describe('Telegram bildirimleri (bot)', () => {
   it('AI ret gerekçesi, ön kontrol geçişi ve komisyon kararı Telegram\'a gider', async () => {
     const cookie = await login(app, STUDENT);
     const bad = await createWithDocs(app, cookie, { ...validForm, internshipNo: 'II', startDate: '2026-07-08', endDate: '2026-08-03' });
-    expect((await app.inject({ method: 'POST', url: `/api/applications/${bad}/submit`, headers: { cookie } })).json().status).toBe('ai_geri_cevirdi');
+    expect((await submitAndWait(app, bad, cookie)).status).toBe('ai_geri_cevirdi');
 
     const [queued] = await sql`SELECT telegram_status FROM notifications WHERE link = ${'/basvurular/' + bad} ORDER BY created_at DESC LIMIT 1`;
     expect(queued!.telegram_status).toBe('bekliyor');
@@ -103,7 +103,7 @@ describe('Telegram bildirimleri (bot)', () => {
     expect(rej).toContain(`href="http://157.173.119.163:8080/basvurular/${bad}"`);
 
     const good = await createWithDocs(app, cookie);
-    await app.inject({ method: 'POST', url: `/api/applications/${good}/submit`, headers: { cookie } });
+    await submitAndWait(app, good, cookie);
     await deliverPending(sql, bot);
     expect(bot.last('111')).toContain('ön kontrolden geçti');
 

@@ -8,7 +8,7 @@ import {
   trDate,
 } from '@baun-staj/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, errorText } from '../api';
 import { StatusPill } from '../components/StatusPill';
 import { useSession } from '../session';
@@ -22,6 +22,8 @@ interface Detail {
   student: { fullName: string; studentNo: string; email: string };
   documents: { kind: DocumentKind; originalName: string; sizeBytes: number; uploadedAt: string }[];
   lastCheck: CheckReport | null;
+  checkRequestedAt: string | null;
+  checkError: string | null;
   events: { type: string; note: string | null; createdAt: string; actorName: string | null }[];
   editable: boolean;
   bureauDispatch: { id: string; status: string; sentAt: string | null } | null;
@@ -32,6 +34,8 @@ const EVENT_LABELS: Record<string, string> = {
   olusturuldu: 'Başvuru oluşturuldu',
   guncellendi: 'Bilgiler güncellendi',
   belge_yuklendi: 'Belge yüklendi',
+  on_kontrole_gonderildi: 'Ön kontrole gönderildi',
+  on_kontrol_hatasi: 'Ön kontrol tamamlanamadı',
   on_kontrol_gecti: 'Ön kontrolden geçti, komisyona iletildi',
   on_kontrol_geri_cevirdi: 'Ön kontrolde geri çevrildi',
   israr_edildi: 'Öğrenci gerekçe yazarak komisyona gönderdi',
@@ -61,6 +65,7 @@ function requiredDocs(f: ApplicationForm): DocumentKind[] {
 export function ApplicationDetail() {
   const { id } = useParams();
   const { user } = useSession();
+  const navigate = useNavigate();
   const staff = user?.role === 'komisyon' || user?.role === 'staj_burosu';
   const [a, setA] = useState<Detail | null>(null);
   const [error, setError] = useState('');
@@ -72,6 +77,28 @@ export function ApplicationDetail() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Ön değerlendirme sürerken sonucu kendiliğinden göster
+  const pending = a?.status === 'on_kontrolde';
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(load, 10_000);
+    return () => clearInterval(t);
+  }, [pending, load]);
+
+  const submit = async () => {
+    setError('');
+    setBusy('submit');
+    try {
+      await api.post(`/api/applications/${id}/submit`);
+      navigate('/basvurular', {
+        state: { flash: 'Başvurunuz ön değerlendirmeye alındı. Sonuç hazır olunca sistem içi bildirim ve Telegram mesajı alacaksınız; bu sayfadan ayrılabilirsiniz.' },
+      });
+    } catch (e) {
+      setError(errorText(e));
+      setBusy('');
+    }
+  };
 
   const act = async (label: string, fn: () => Promise<unknown>) => {
     setError('');
@@ -174,14 +201,36 @@ export function ApplicationDetail() {
             })}
           </ul>
           {isOwner && a.editable && (
-            <button className="btn primary wide" disabled={!!busy} onClick={() => act('submit', () => api.post(`/api/applications/${a.id}/submit`))}>
-              {busy === 'submit' ? 'Evraklar kontrol ediliyor…' : 'Ön kontrole gönder'}
+            <button className="btn primary wide" disabled={!!busy} onClick={submit}>
+              {busy === 'submit' ? 'Gönderiliyor…' : a.status === 'on_kontrol_hatasi' ? 'Yeniden ön kontrole gönder' : 'Ön kontrole gönder'}
             </button>
           )}
         </div>
       </div>
 
-      {a.lastCheck && <CheckResult report={a.lastCheck} owner={isOwner} />}
+      {a.status === 'on_kontrolde' && (
+        <div className="card info-card">
+          <h2>Ön değerlendirme yapılıyor</h2>
+          <p>
+            {isOwner ? 'Başvurunuz' : 'Başvuru'} AI ön kontrolünde
+            {a.checkRequestedAt && ` (${new Date(a.checkRequestedAt).toLocaleString('tr-TR')} tarihinde gönderildi)`}. Belgeler okunurken birkaç
+            dakika sürebilir.
+          </p>
+          {isOwner && (
+            <p className="muted">Sayfadan ayrılabilirsiniz. Sonuç hazır olunca sistem içi bildirim ve Telegram'ı bağladıysanız Telegram mesajı gelir.</p>
+          )}
+        </div>
+      )}
+
+      {a.status === 'on_kontrol_hatasi' && (
+        <div className="card warn-card">
+          <h2>Ön kontrol tamamlanamadı</h2>
+          <p>{a.checkError ?? 'Ön kontrol sırasında bir sorun oluştu.'}</p>
+          {isOwner && <p className="muted">Başvurunuz kaydedildi. Belgelerinizi kontrol edip yeniden ön kontrole gönderebilirsiniz.</p>}
+        </div>
+      )}
+
+      {a.lastCheck && a.status !== 'on_kontrolde' && <CheckResult report={a.lastCheck} owner={isOwner} />}
 
       {a.insistReason && (
         <div className="card warn-card">

@@ -53,6 +53,13 @@ const envSchema = z.object({
    * Canlıda (2026-12-20) gemma-4-31b ile defter özeti ve sicil fişi incelemesi 90 sn'yi aşıp hep düşüyordu.
    */
   LLM_DOCUMENT_TIMEOUT_MS: z.coerce.number().default(300_000),
+  /**
+   * Başvuru ön kontrolü arka planda iş olarak çalışır (öğrenci beklemez). Bir işin toplam süre sınırı:
+   * aşılırsa başvuru "Ön kontrol tamamlanamadı" olur ve öğrenci yeniden gönderebilir.
+   */
+  CHECK_JOB_TIMEOUT_MS: z.coerce.number().min(1000).default(1_800_000),
+  /** Aynı anda en çok kaç ön kontrol işi çalışır (Evren'e paralel istek sayısını sınırlar). */
+  CHECK_CONCURRENCY: z.coerce.number().int().min(1).default(2),
 
   /**
    * Sohbet asistanı (RAG). Gömme ve yeniden sıralama da LLM_BASE_URL'deki OpenAI uyumlu API'den

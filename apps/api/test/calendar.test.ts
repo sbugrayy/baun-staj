@@ -5,7 +5,7 @@ import { takvimBaglantilariniBul } from '../src/calendar/links.js';
 import type { Sql } from '../src/db.js';
 import type { ChatMessage, LlmProvider } from '../src/llm/types.js';
 import { MockProvider } from '../src/llm/mock.js';
-import { ek3Xlsx, login, multipartBody, setup, textPdf, TINY_PDF, validForm } from './helpers.js';
+import { ek3Xlsx, login, multipartBody, setup, textPdf, TINY_PDF, validForm, submitAndWait } from './helpers.js';
 
 const STUDENT = 'ayse.yilmaz@ogr.balikesir.edu.tr';
 const COMMISSION = 'komisyon@balikesir.edu.tr';
@@ -126,8 +126,8 @@ describe('akademik takvim yönetimi', () => {
         const m = multipartBody(name, buf, mime);
         await app.inject({ method: 'POST', url: `/api/applications/${id}/documents/${kind}`, headers: { cookie, ...m.headers }, payload: m.payload });
       }
-      const sub = await app.inject({ method: 'POST', url: `/api/applications/${id}/submit`, headers: { cookie } });
-      const findings = sub.json().report.findings as { itemId: string; status: string; message?: string }[];
+      const sub = await submitAndWait(app, id, cookie);
+      const findings = sub.report.findings as { itemId: string; status: string; message?: string }[];
       return Object.assign(findings.find((f) => f.itemId === 'E03')!, { m26: findings.find((f) => f.itemId === 'M26')! });
     };
 

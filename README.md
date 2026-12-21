@@ -14,6 +14,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Başvuru formu (Google Form alanları), KVKK açık rızası | ✅ |
 | Evrak yükleme: EK-1 / EK-1A, EK-2, EK-3 (xlsx), transkript | ✅ |
 | Ön kontrol: kural motoru + LLM ile belge inceleme, ısrar akışı | ✅ |
+| Ön kontrol arka planda: öğrenci beklemez, "Ön değerlendirme yapılıyor" durumu, bitince sistem içi + Telegram bildirimi | ✅ |
 | Komisyon: liste, onay / düzeltme / ret, sistem içi bildirim | ✅ |
 | İş günü hesabı (Pazar ve resmi tatiller sayılmaz, Cumartesi isteğe bağlı) | ✅ |
 | Evrak sayfası | ✅ (şablon listesi, bölüm sayfasına bağlantı) |
@@ -182,7 +183,7 @@ bota da iletilir. E-posta yalnızca staj bürosuna ve öğrenciye imzalı EK-1 e
 - **Bağlama:** Bildirimler → *Telegram'ı bağla* 15 dakika geçerli 8 haneli bir kod üretir. `t.me/<bot>?start=KOD`
   bağlantısına dokunmak ya da bota `/start KOD` yazmak hesabı bağlar. Kart birkaç saniyede bir yoklayıp kendiliğinden güncellenir.
 - **Bot komutları:** `/durum` (öğrenci: son başvurular; komisyon: bekleyen sayıları), `/ayril` (bağlantıyı kaldır).
-- **Gönderilen olaylar:** ön kontrolde geri çevrilme (engelleyici bulgular gerekçeleriyle), ön kontrolden geçip komisyona
+- **Gönderilen olaylar:** ön kontrolün tamamlanamaması (zaman aşımı/hata), ön kontrolde geri çevrilme (engelleyici bulgular gerekçeleriyle), ön kontrolden geçip komisyona
   gitme, komisyon onayı / düzeltme / ret (komisyon notuyla), staj bürosuna iletim, imzalı EK-1'in yüklenmesi; komisyona yeni / ısrar edilen başvuru,
   staj bürosuna yeni liste.
 - **İletim:** `notifications.telegram_status` bir kuyruk gibi çalışır (`bekliyor` → `gonderildi`). Geçici hatada

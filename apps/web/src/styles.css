@@ -76,6 +76,12 @@ button.link { background: none; border: none; color: var(--navy-2); padding: 0; 
 .pill-komisyon_bekliyor { background: #e7effa; color: var(--navy-2); }
 .pill-duzeltme_istendi, .pill-warn { background: var(--warn-bg); color: var(--warn); }
 .pill-komisyon_onayladi { background: var(--ok-bg); color: var(--ok); }
+.pill-on_kontrolde { background: #e7effa; color: var(--navy-2); }
+.pill-on_kontrolde::before { content: ''; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; vertical-align: -0.05rem; animation: spin 0.9s linear infinite; }
+.pill-on_kontrol_hatasi { background: var(--warn-bg); color: var(--warn); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.info-card { border-left: 4px solid var(--navy-2); }
+.flash { padding: 0.8rem 1rem; margin-bottom: 1rem; border-radius: var(--radius); background: #e7effa; color: var(--navy-2); }
 
 .form fieldset { border: none; padding: 0; margin: 0 0 1.5rem; }
 .form legend { font-weight: 700; margin-bottom: 0.6rem; }

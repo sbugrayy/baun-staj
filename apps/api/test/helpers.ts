@@ -155,3 +155,17 @@ export function textPdf(lines: string[]): Buffer {
   out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, 'latin1');
 }
+
+/**
+ * Başvuruyu ön kontrole gönderir ve arka plan işinin bitmesini bekler. Gönderim 202 döner; sonuç
+ * (durum + son ön kontrol raporu) başvuru ayrıntısından okunur.
+ */
+export async function submitAndWait(app: FastifyInstance, id: string, cookie: string) {
+  const sub = await app.inject({ method: 'POST', url: `/api/applications/${id}/submit`, headers: { cookie } });
+  if (sub.statusCode !== 202) throw new Error(`submit failed (${sub.statusCode}): ${sub.body}`);
+  await app.checks.idle();
+  const detail = await app.inject({ method: 'GET', url: `/api/applications/${id}`, headers: { cookie } });
+  const d = detail.json();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: d.status as string, report: d.lastCheck as any, checkError: d.checkError as string | null };
+}
