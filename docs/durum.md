@@ -7,8 +7,7 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #30 | Gerçekçi sahte belgeler (EK-1/1A, defter, sicil fişi; dijital + taranmış) ve komisyonun örnek şablon yüklemesi (göç `012_ornek_sablonlar`) | Elle adım yok; seed eski örnek dosyaları yeniler, Can ve Mehmet'in defteri bir kez yeniden incelenir |
-| #29 | Ön kontrol arka planda (göç `011_arka_plan_on_kontrol`): "Ön değerlendirme yapılıyor", bitince sistem içi + Telegram | Elle adım yok; isteğe bağlı `CHECK_JOB_TIMEOUT_MS`, `CHECK_CONCURRENCY` |
+| (bu PR) | Asistan sağ altta sohbet balonu: her sayfada, her rolde; sayfa değişince sohbet ve bekleyen cevap korunur; `/asistan` balonu açar. Stil dosyasındaki commit edilmiş çakışma işaretleri silindi | Elle adım yok. Canlıda balonu açıp bir soru sorup sayfa değiştirerek bak |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -59,4 +58,4 @@ bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
 E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
 #17 canlı uçtan uca test düzeltmeleri + Playwright duman testi · #18 kalıcı `STORAGE_DIR`, asistan zaman aşımı 180 sn ·
-#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`) · #26 Gmail SMTP kurulumu · #27, #28 agy orkestrası izinleri daraltıldı, çağrı başına komut yasağı.
+#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`) · #26 Gmail SMTP kurulumu · #27, #28 agy orkestrası izinleri daraltıldı, çağrı başına komut yasağı · #29 ön kontrol arka planda (göç `011_arka_plan_on_kontrol`) · #30 gerçekçi sahte belgeler ve örnek şablon yüklemesi (göç `012_ornek_sablonlar`).

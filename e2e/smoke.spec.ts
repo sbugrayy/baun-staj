@@ -16,22 +16,22 @@ interface Role {
 const ROLES: Record<string, Role> = {
   ogrenci: {
     login: /Zeynep Demir/,
-    pages: ['/basvurular', '/basvurular/yeni', '/evrak', '/asistan', '/bildirimler'],
+    pages: ['/basvurular', '/basvurular/yeni', '/evrak', '/bildirimler'],
     hidden: ['/takvim', '/defterler', '/arsiv', '/gonderimler', '/asistan/bilgi-tabani'],
   },
   komisyon: {
     login: /Dr\. Öğr\. Üyesi Komisyon Üyesi/,
-    pages: ['/basvurular', '/takvim', '/defterler', '/arsiv', '/gonderimler', '/evrak', '/asistan', '/asistan/bilgi-tabani', '/bildirimler'],
+    pages: ['/basvurular', '/takvim', '/defterler', '/arsiv', '/gonderimler', '/evrak', '/asistan/bilgi-tabani', '/bildirimler'],
     hidden: [],
   },
   danisman: {
     login: /Danışman Hoca/,
-    pages: ['/basvurular', '/defterler', '/arsiv', '/evrak', '/asistan', '/bildirimler'],
+    pages: ['/basvurular', '/defterler', '/arsiv', '/evrak', '/bildirimler'],
     hidden: ['/takvim', '/gonderimler', '/asistan/bilgi-tabani'],
   },
   staj_burosu: {
     login: /Fakülte Staj Bürosu/,
-    pages: ['/basvurular', '/arsiv', '/gonderimler', '/evrak', '/asistan', '/bildirimler'],
+    pages: ['/basvurular', '/arsiv', '/gonderimler', '/evrak', '/bildirimler'],
     hidden: ['/takvim', '/defterler', '/asistan/bilgi-tabani'],
   },
 };
@@ -39,7 +39,7 @@ const ROLES: Record<string, Role> = {
 function watch(page: Page) {
   const problems: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`konsol: ${m.text()}`);
+    if (m.type() === 'error') problems.push(`konsol: ${m.text()} ${m.location().url}`);
   });
   page.on('response', (r) => {
     if (r.status() >= 500) problems.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
@@ -63,6 +63,8 @@ for (const [role, r] of Object.entries(ROLES)) {
       await expect(page.locator('main'), p).not.toContainText('Sayfa bulunamadı');
       await expect(page.locator('main'), p).not.toContainText('Beklenmeyen bir hata');
     }
+    // Asistan ayrı sayfa değil, her sayfada sağ alttaki balon
+    await expect(page.getByRole('button', { name: 'Staj asistanını aç' })).toBeVisible();
     for (const p of r.hidden) {
       await page.goto(p);
       await expect(page.locator('main'), `${p} bu role kapalı olmalı`).toContainText('Sayfa bulunamadı');
@@ -100,4 +102,34 @@ test('öğrenci: asistan defter son teslimini hesap kartıyla cevaplar', async (
   expect(res.status).toBe(200);
   const hesaplar = (res.body.meta?.hesaplar ?? []) as { tur: string; satirlar: string[] }[];
   expect(hesaplar.find((h) => h.tur === 'defter')?.satirlar.join(' ')).toMatch(/staj bitişinden sonraki ilk/);
+});
+
+test('öğrenci: asistan balonu her sayfada açılır ve sayfa değişince sohbet kalır', async ({ page }) => {
+  const problems = watch(page);
+  await loginAs(page, ROLES.ogrenci!.login);
+  await page.goto('/basvurular');
+
+  const dialog = page.getByRole('dialog', { name: 'Staj asistanı' });
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Staj asistanını aç' }).click();
+  await expect(dialog).toBeVisible();
+
+  const textarea = dialog.locator('textarea');
+  const draft = 'Taslak soru metni';
+  await textarea.fill(draft);
+
+  await page.locator('header nav').getByRole('link', { name: 'Evrak' }).click();
+  await expect(page).toHaveURL(/\/evrak$/);
+  await expect(dialog).toBeVisible();
+  await expect(textarea).toHaveValue(draft);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.goto('/asistan');
+  await expect(page).toHaveURL(/\/basvurular$/);
+  await expect(dialog).toBeVisible();
+
+  expect(problems).toEqual([]);
 });

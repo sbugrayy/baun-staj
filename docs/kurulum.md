@@ -223,7 +223,7 @@ ASSISTANT_HOURLY_LIMIT=30                # kullanıcı başına saatlik soru sı
 ```
 
 Bilgi tabanı `config/bilgi-tabani/*.md` dosyalarıdır; açılışta indekslenir. Model değişince bütün parçalar yeniden
-gömülür. Komisyon **Asistan → Bilgi tabanı** ekranından yeniden indeksleyebilir, SSS ekleyebilir ve cevapsız
+gömülür. Komisyon sağ alttaki asistan balonundaki **Bilgi tabanı** düğmesinden yeniden indeksleyebilir, SSS ekleyebilir ve cevapsız
 soruları görebilir. Durum: `docker compose logs api | grep "Asistan bilgi tabanı"`.
 
 ## 6. Başlat
