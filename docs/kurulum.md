@@ -235,6 +235,11 @@ Bir kez yapılacak kurulum (sunucuya her zamanki kullanıcınızla SSH ile girip
 3. Özel anahtarı sunucudan silin (kopyası artık yalnız GitHub'da): `rm ~/.ssh/baun_staj_deploy`.
 4. **Actions → Deploy → Run workflow** ile bir kez deneyin; özet sayfasında yeni commit ve sağlık yanıtı görünür.
 
+İş "Load key ... error in libcrypto" ya da "VPS_SSH_KEY okunamadı" ile düşerse secret'a özel anahtar eksik ya da
+bozuk yapıştırılmıştır (açık anahtar, eksik satır, parola korumalı anahtar). Tek satıra düşen yapıştırma ve Windows
+satır sonları kendiliğinden düzeltilir. İş günlüğündeki "Anahtar parmak izi" sunucudaki
+`ssh-keygen -lf ~/.ssh/baun_staj_deploy.pub` çıktısıyla aynı olmalı; değilse anahtarı yeniden üretip secret'ı güncelleyin.
+
 Anahtarı iptal etmek için `~/.ssh/authorized_keys`'ten `github-deploy-baun-staj` satırını silin.
 Sunucudaki çalışma kopyasında elle değişiklik varsa `git merge --ff-only` durur ve iş kırmızı biter; `git status` ile
 bakıp temizleyin (`.env` git'te olmadığından etkilenmez).
