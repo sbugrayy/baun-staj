@@ -7,14 +7,14 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Deploy: bozuk yapıştırılan `VPS_SSH_KEY`'i onar/açıkla, anahtar parmak izini yazdır | İlk dağıtım (2026-12-21) "error in libcrypto" ile düştü: secret'taki özel anahtar okunamadı |
+| (bu PR) | Deploy: seed sonrası satırların atlanmasını düzelt (`exec` stdin'i yutuyordu), betik sonuna kadar çalışmadıysa kırmızı bitir | Elle adım yok |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
-- Otomatik dağıtım (PR #20) secret'lar eklenince devreye girer: `main`'e birleşen her PR, CI geçince VPS'e çekilir,
-  derlenir ve seed çalışır. O zamana kadar elle `git pull && docker compose up -d --build` + seed.
+- Otomatik dağıtım (PR #20, #21) çalışıyor: secret'lar eklendi (2026-12-21), ilk başarılı dağıtım `db4d951` (PR #21).
+  `main`'e birleşen her PR CI geçince VPS'e çekilir, derlenir, seed çalışır. Sonuç: Actions → Deploy.
 - VPS'te PR #18'e kadar her şey çekili, seed çalıştı (2026-12-21). PR #19 (kayıp dosyalı defter, seed onarımı)
-  birleşti, VPS'e henüz çekilmedi; otomatik dağıtımın ilk çalışması ya da elle çekim onu da getirir. Dosyalar artık kalıcı `storage` biriminde
+  canlıda: VPS ilk otomatik dağıtımdan önce zaten `e661091`'deydi, API imajı aynı kaldı, seed yeniden çalıştı. Dosyalar artık kalıcı `storage` biriminde
   (`STORAGE_DIR` compose'da sabit), `LLM_TIMEOUT_MS=180000`.
 - 2026-12-21 canlı doğrulama: defter AI özeti 2 dk'da tamamlandı, asistan 58 sn'de LLM yanıtı verdi, staj bürosu
   gönderimi (Zeynep, dosya modu) kaydedildi ve Excel indi; EK-1'i kayıp başvuru (Mehmet) 409 ile engellendi.
@@ -57,4 +57,4 @@ bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
 E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
 #17 canlı uçtan uca test düzeltmeleri + Playwright duman testi · #18 kalıcı `STORAGE_DIR`, asistan zaman aşımı 180 sn ·
-#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım.
+#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma.

@@ -88,9 +88,10 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
+          set -o pipefail
           ssh -i ~/.ssh/deploy_key -p "${VPS_PORT:-22}" \
             -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
-            "$VPS_USER@$VPS_HOST" "bash -s -- $SHA" <<'UZAK'
+            "$VPS_USER@$VPS_HOST" "bash -s -- $SHA" <<'UZAK' | tee /tmp/dagitim.log
           set -euo pipefail
           cd ~/baun-staj
           echo "Önceki sürüm: $(git rev-parse --short HEAD)"
@@ -113,10 +114,15 @@ jobs:
             sleep 5
           done
 
-          docker compose exec -T api node dist/scripts/seed.js
+          # </dev/null şart: bu betik ssh'ın stdin'inden okunuyor; exec stdin'i yutarsa kalan satırlar hiç çalışmaz
+          # ve iş yine de yeşil biter (2026-12-21 ilk dağıtımda öyle oldu).
+          docker compose exec -T api node dist/scripts/seed.js </dev/null
           docker compose ps
           curl -fsS "http://localhost:$port/api/health"; echo
+          echo "DAGITIM_TAMAM"
           UZAK
+          # Betik yarıda kesilirse (ör. stdin yutulursa) bash yine 0 döner; son satırı görmeden başarı sayma.
+          grep -q '^DAGITIM_TAMAM$' /tmp/dagitim.log || { echo "::error::Uzak betik sonuna kadar çalışmadı"; exit 1; }
 
       - name: Özet
         if: always()
