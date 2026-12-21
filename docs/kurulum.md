@@ -144,19 +144,24 @@ modunda çalışır; Excel/CSV indirme her durumda vardır.
    *Anahtar ekle → JSON* ile anahtarı indirin.
 3. Aktarılacak Google E-Tablosunu açın, *Paylaş* ile hizmet hesabının e-postasını (`...@...iam.gserviceaccount.com`)
    **Düzenleyici** olarak ekleyin.
-4. `.env`'e ekleyin (anahtarı sohbete ya da repoya koymayın):
+4. Anahtar Windows bilgisayarınızda iner; sunucuya kendi bilgisayarınızdan kopyalayın (PowerShell):
+   `scp $env:USERPROFILE\Downloads\<anahtar>.json <kullanıcı>@157.173.119.163:~/anahtar.json`
+   Sonra sunucuda `~/baun-staj/.env`'i düzenleyin (anahtarı sohbete ya da repoya koymayın). `.env`
+   `.env.example`'dan kopyalandıysa `GOOGLE_*` satırları boş olarak zaten vardır: yenisini eklemeyin, onları doldurun.
+   **İki değişken de gerekir** (`GOOGLE_SHEETS_ID` ve anahtar); biri boşsa uyarı vermeden deneme modunda kalır.
 
 ```bash
-base64 -w0 ~/indirilen-anahtar.json       # tek satırlık çıktıyı kopyalayın, sonra dosyayı silebilirsiniz
+cd ~/baun-staj
+sed -i "s|^GOOGLE_SERVICE_ACCOUNT_JSON=.*|GOOGLE_SERVICE_ACCOUNT_JSON=$(base64 -w0 ~/anahtar.json)|" .env
+sed -i "s|^GOOGLE_SHEETS_ID=.*|GOOGLE_SHEETS_ID=https://docs.google.com/spreadsheets/d/<tablo-kimliği>/edit|" .env
+rm ~/anahtar.json                          # anahtar dosyasını silin (PC'deki indirilenler klasöründekini de)
+grep -c -E '^(GOOGLE_SHEETS_ID|GOOGLE_SERVICE_ACCOUNT_JSON)=.' .env   # 2 yazmalı; azsa satır yoktur, nano .env ile ekleyin
 ```
 
-```bash
-GOOGLE_SHEETS_ID=https://docs.google.com/spreadsheets/d/<tablo-kimliği>/edit
-GOOGLE_SERVICE_ACCOUNT_JSON=<base64 çıktısı>
-```
-
-5. `docker compose up -d api`. Düğmeye basınca hata çıkarsa ileti nedenini söyler (ör. tablo paylaşılmamışsa
-   "Düzenleyici olarak paylaşın"). Deneme modunda yazılan dosyalar: `docker compose exec api ls /data/storage/sheets-outbox`.
+5. `docker compose up -d api` (`restart` yetmez: `.env`'yi yeniden okumaz). Anahtar bozuksa api açılışta
+   "Google servis hesabı anahtarı JSON olarak okunamadı" ile kapanır: `docker compose logs api`. Düğmeye basınca hata
+   çıkarsa ileti nedenini söyler (ör. tablo paylaşılmamışsa "Düzenleyici olarak paylaşın", yanlış kimlikte
+   "GOOGLE_SHEETS_ID doğru mu?"). Deneme modunda yazılan dosyalar: `docker compose exec api ls /data/storage/sheets-outbox`.
 
 ## 5e. Sohbet asistanı (ek ayar gerekmez)
 
