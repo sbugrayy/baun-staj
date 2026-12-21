@@ -199,4 +199,7 @@ bulunulan yılın takvimi okunur. Sunucu takvim sayfasına erişemezse aynı ekr
 elle girilebilir.
 
 Yüklenen belgeler `storage` adlı Docker biriminde, veritabanı `pgdata` biriminde durur; `docker compose down`
-bunları silmez (`down -v` siler).
+bunları silmez (`down -v` siler). `docker-compose.yml` API'ye her zaman `STORAGE_DIR=/data/storage` verir;
+`.env`'deki `STORAGE_DIR=./storage` yalnız yerel geliştirme içindir ve compose'da etkisizdir. (2026-12-21'e kadar
+`.env` değeri birimi eziyordu: dosyalar container içine yazılıp her `--build`'de siliniyordu.) Birimin dolu olduğunu
+görmek için: `docker compose exec api ls /data/storage`.
