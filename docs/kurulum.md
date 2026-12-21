@@ -85,7 +85,7 @@ Sonra adrese göre **birini** seçin:
    ```
 
 Belge okuyan AI çağrıları (EK-1 denetimi, defter özeti, sicil fişi) `LLM_DOCUMENT_TIMEOUT_MS` kadar (varsayılan 300000 =
-5 dk) bekler; `.env`'de yoksa varsayılan kullanılır. `LLM_TIMEOUT_MS` (90 sn) yalnız sohbet içindir.
+5 dk) bekler; `.env`'de yoksa varsayılan kullanılır. `LLM_TIMEOUT_MS` (180 sn) yalnız sohbet içindir. `.env`'de eski `LLM_TIMEOUT_MS=90000` satırı varsa 180000 yapın ya da silin.
 
 Anahtarı sohbete, koda ya da GitHub'a yapıştırmayın; yalnızca bu `.env` dosyasında durur (git'e girmez).
 Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROVIDER=mock` ile çalışır, belge maddeleri

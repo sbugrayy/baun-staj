@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Yüklenen dosyaların kalıcı birime yazılması (`STORAGE_DIR`) | VPS'e çekilip seed yeniden çalışmalı |
+| (bu PR) | Yüklenen dosyaların kalıcı birime yazılması (`STORAGE_DIR`), asistan zaman aşımı 90→180 sn | VPS'e çekilip seed yeniden çalışmalı |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -18,6 +18,8 @@ Son güncelleme: 2026-12-21.
   `git pull && docker compose up -d --build && docker compose exec api node dist/scripts/seed.js` (seed örnek
   dosyaları kalıcı birime yeniden yazar). Düzeltmeden önce yüklenen dosyalar kalıcı olarak kayıptır: 12-20 E2E
   kayıtlarının (Ayşe EK-1, Mehmet EK-1/EK-3, defter, sicil fişi) ve staj bürosu Excel'inin indirmesi 404 verir.
+- Asistan canlıda 90 sn'de "The operation was aborted due to timeout" ile düşüyordu (gemma-4-31b yavaş). Varsayılan
+  `LLM_TIMEOUT_MS` 180 sn oldu; VPS `.env`'inde `LLM_TIMEOUT_MS=90000` varsa 180000 yapılmalı.
 - Canlıdaki eski örnek kayıtlar seed değişikliğinden etkilenmez: Zeynep 19 gün, Elif haftada 2 gün ve sınav haftasıyla
   çakışan tarihlerle durur. Temiz örnek isteniyorsa o başvurular elle silinip seed yeniden çalıştırılır (Buğra'nın kararı).
 - 2026-12-20 canlı testinde oluşan kayıtlar ("E2E test" gerekçeli): Ayşe Yılmaz Staj-I (onaylı, staj bürosuna
