@@ -25,6 +25,7 @@ interface Detail {
   events: { type: string; note: string | null; createdAt: string; actorName: string | null }[];
   editable: boolean;
   bureauDispatch: { id: string; status: string; sentAt: string | null } | null;
+  signedEk1: { originalName: string; mimeType: string; sizeBytes: number; uploadedAt: string } | null;
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -46,6 +47,8 @@ const EVENT_LABELS: Record<string, string> = {
   defter_suresi_uzatildi: 'Komisyon defter süresini uzattı',
   defter_uzatmasi_kaldirildi: 'Defter süre uzatması kaldırıldı',
   sicil_fisi_silindi: 'Sicil fişi arşivden kaldırıldı',
+  imzali_ek1_yuklendi: 'Staj bürosu imzalı EK-1 formunu yükledi',
+  imzali_ek1_epostasi: 'Öğrenciye imzalı EK-1 e-postası',
 };
 
 function requiredDocs(f: ApplicationForm): DocumentKind[] {
@@ -243,6 +246,37 @@ export function ApplicationDetail() {
                 </>
               )}
             </p>
+          )}
+          {a.bureauDispatch?.sentAt && (
+            <div>
+              <h3>İmzalı EK-1 formu</h3>
+              {a.signedEk1 ? (
+                <>
+                  <a className="block" href={`/api/applications/${a.id}/signed-ek1`} target="_blank" rel="noreferrer">
+                    {a.signedEk1.originalName} ({Math.ceil(a.signedEk1.sizeBytes / 1024)} KB)
+                  </a>
+                  <small className="block muted">{new Date(a.signedEk1.uploadedAt).toLocaleString('tr-TR')} tarihinde yüklendi</small>
+                  {isOwner && <small className="block muted">Formu çıktı alıp işyerinize teslim edin.</small>}
+                </>
+              ) : (
+                <p className="muted">Staj bürosu imzalı EK-1 formunu henüz yüklemedi.</p>
+              )}
+              {staff && (
+                <label className="btn small">
+                  {a.signedEk1 ? 'İmzalı EK-1\'i değiştir' : 'İmzalı EK-1 yükle'}
+                  <input
+                    type="file"
+                    hidden
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) act('signed', () => api.upload(`/api/applications/${a.id}/signed-ek1`, f));
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -67,6 +67,9 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
 - **Kayıtlı dosyalar** (`lib/files.ts`): indirme uçları dosyayı `storedFileStream` ile açar; kaydı olup diskte olmayan
   dosya 500 yerine anlaşılır 404 verir, staj bürosu gönderimi kimin EK-1'i eksikse 409 ile söyler. `seed.js` örnek
   başvuruların kaybolan dosyalarını yeniden yazar.
+- **İmzalı EK-1** (göç `010_imzali_ek1`): `application_documents.kind = 'ek1_imzali'`; `DOCUMENT_KINDS`'a eklenmez,
+  öğrenci rotaları bu türü kabul etmez. Yükleme `mail/signed-ek1.ts` (`POST /api/applications/:id/signed-ek1`,
+  komisyon + staj bürosu), indirme `GET /api/applications/:id/signed-ek1`; başvuru yanıtında `signedEk1` alanı.
 
 ## Yerel geliştirme
 

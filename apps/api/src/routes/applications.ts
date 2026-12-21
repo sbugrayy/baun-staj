@@ -149,7 +149,10 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const [student] = await sql`SELECT full_name AS "fullName", student_no AS "studentNo", email FROM users WHERE id = ${row.studentId}`;
     const documents = await sql`
       SELECT kind, original_name AS "originalName", mime_type AS "mimeType", size_bytes AS "sizeBytes", uploaded_at AS "uploadedAt"
-      FROM application_documents WHERE application_id = ${id} ORDER BY kind`;
+      FROM application_documents WHERE application_id = ${id} AND kind <> 'ek1_imzali' ORDER BY kind`;
+    const [signedEk1] = await sql`
+      SELECT original_name AS "originalName", mime_type AS "mimeType", size_bytes AS "sizeBytes", uploaded_at AS "uploadedAt"
+      FROM application_documents WHERE application_id = ${id} AND kind = 'ek1_imzali'`;
     const [lastCheck] = await sql<{ report: CheckReport }[]>`
       SELECT report FROM check_runs WHERE application_id = ${id} ORDER BY created_at DESC LIMIT 1`;
     const events = await sql`
@@ -167,7 +170,23 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       events,
       editable: EDITABLE.includes(row.status),
       bureauDispatch: bureauDispatch ?? null,
+      signedEk1: signedEk1 ?? null,
     };
+  });
+
+  // Staj bürosunun imzaladığı EK-1/EK-1A: öğrenci yalnız kendi başvurusununkini indirir
+  app.get('/api/applications/:id/signed-ek1', async (req, reply) => {
+    const user = requireUser(req);
+    const { id } = idParam.parse(req.params);
+    await load(id, user);
+    const [doc] = await sql<{ storagePath: string; mimeType: string; originalName: string }[]>`
+      SELECT storage_path AS "storagePath", mime_type AS "mimeType", original_name AS "originalName"
+      FROM application_documents WHERE application_id = ${id} AND kind = 'ek1_imzali'`;
+    if (!doc) throw notFound('İmzalı EK-1');
+    const stream = await storedFileStream(doc.storagePath, 'İmzalı EK-1');
+    reply.header('content-type', doc.mimeType);
+    reply.header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(doc.originalName)}`);
+    return reply.send(stream);
   });
 
   app.put('/api/applications/:id', async (req) => {
