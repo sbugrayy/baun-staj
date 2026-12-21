@@ -25,7 +25,7 @@ async function makeTestDocx(): Promise<Buffer> {
     <w:tbl>
       <w:tr>
         <w:tc><w:p><w:r><w:t>T.C. Kimlik No</w:t></w:r></w:p></w:tc>
-        <w:tc><w:p><w:r><w:t>10000000146</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>29876543206</w:t></w:r></w:p></w:tc>
       </w:tr>
     </w:tbl>
     <w:p><w:r><w:t>Öğrenci No: 202199912345</w:t></w:r></w:p>
@@ -62,7 +62,7 @@ function multipartWithKind(kind: string, filename: string, content: Buffer, mime
 describe('scrubPii ve guardStructure birim testleri', () => {
   it('TCKN, telefon, e-posta, IBAN, öğrenci no ve tarihleri maskeler ve sayıyı doğru döndürür', () => {
     const raw = [
-      'T.C. Kimlik No: 10000000146',
+      'T.C. Kimlik No: 29876543206',
       'Telefon: 0 532 123 45 67 ve +90 542 987 65 43',
       'E-posta: ali.gercek@ogr.balikesir.edu.tr',
       'IBAN: TR33 0006 1005 1978 6457 8413 26',
@@ -78,7 +78,7 @@ describe('scrubPii ve guardStructure birim testleri', () => {
     expect(res.text).toContain('[NUMARA]');
     expect(res.text).toContain('[TARIH]');
 
-    expect(res.text).not.toContain('10000000146');
+    expect(res.text).not.toContain('29876543206');
     expect(res.text).not.toContain('532 123');
     expect(res.text).not.toContain('542 987');
     expect(res.text).not.toContain('ali.gercek@ogr.balikesir.edu.tr');
@@ -159,7 +159,7 @@ describe('örnek belge şablonu uçları (MockProvider)', () => {
     const respJson = JSON.stringify(body);
     expect(respJson).not.toContain('Ali Gerçekmiş');
     expect(respJson).not.toContain('Ali_Gercekmis');
-    expect(respJson).not.toContain('10000000146');
+    expect(respJson).not.toContain('29876543206');
     expect(respJson).not.toContain('202199912345');
     expect(respJson).not.toContain('Gerçek Holding');
 
@@ -173,7 +173,7 @@ describe('örnek belge şablonu uçları (MockProvider)', () => {
     const dbJson = JSON.stringify(dbRow);
     expect(dbJson).not.toContain('Ali Gerçekmiş');
     expect(dbJson).not.toContain('Ali_Gercekmis');
-    expect(dbJson).not.toContain('10000000146');
+    expect(dbJson).not.toContain('29876543206');
     expect(dbJson).not.toContain('202199912345');
 
     // STORAGE_DIR altında yalnız ornek-dijital.pdf (ve varsa ornek-taranmis.pdf) bulunur; ham DOCX yoktur
