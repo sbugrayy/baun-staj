@@ -63,4 +63,5 @@ Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API mal
 - VPS `157.173.119.163`: uygulama `:8080`'de (`~/baun-staj`, Docker Compose). **80 (nginx) ve 443 (başka proje)
   portlarına, oradaki container'lara ve yapılandırmalara dokunma.**
 - `main`'e doğrudan push yok; her iş kendi `claude/...` branch'inde, taslak PR ile.
+  `main`'e birleşen her commit CI geçince VPS'e otomatik dağıtılır (`.github/workflows/deploy.yml`).
 - Evren API anahtarı yalnız sunucudaki `.env`'de durur; sohbete, koda, issue'ya yazılmaz.

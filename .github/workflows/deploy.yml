@@ -1,0 +1,108 @@
+# VPS'e otomatik dağıtım: main'deki CI başarıyla bitince SSH ile sunucuda günceller.
+# Kurulum (secret'lar, deploy anahtarı): docs/kurulum.md → "7. Otomatik dağıtım".
+# Yalnız ~/baun-staj içindeki Compose projesine dokunur; 80 (nginx) ve 443 (başka proje) etkilenmez.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Elle yeniden dağıtım: Actions → Deploy → Run workflow
+  workflow_dispatch:
+
+# Üst üste iki birleştirme: sıradaki bekler, çalışan yarıda kesilmez.
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Yalnız main'e push sonrası başarılı CI (PR'ların CI'ı ve fork'lar dağıtım tetiklemez)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - name: Secret'ları denetle
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          eksik=""
+          for ad in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            [ -n "${!ad}" ] || eksik="$eksik $ad"
+          done
+          if [ -n "$eksik" ]; then
+            echo "::error::Eksik secret:$eksik (docs/kurulum.md → 7. Otomatik dağıtım)"
+            exit 1
+          fi
+
+      - name: SSH anahtarını hazırla
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$VPS_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::VPS_KNOWN_HOSTS yok; sunucu anahtarı ssh-keyscan ile alınıyor (ilk bağlantıya güven)."
+            ssh-keyscan -T 15 "$VPS_HOST" > ~/.ssh/known_hosts
+          fi
+
+      - name: Sunucuda güncelle, derle, seed çalıştır
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${VPS_PORT:-22}" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$VPS_USER@$VPS_HOST" "bash -s -- $SHA" <<'UZAK'
+          set -euo pipefail
+          cd ~/baun-staj
+          echo "Önceki sürüm: $(git rev-parse --short HEAD)"
+          git fetch --quiet origin main
+          git merge --ff-only "$1"
+          echo "Yeni sürüm: $(git rev-parse --short HEAD) $(git log -1 --format=%s)"
+
+          docker compose up -d --build
+
+          # Göçler açılışta uygulanır; seed'den önce API'nin ayağa kalkmasını bekle.
+          port=$(grep -E '^HTTP_PORT=' .env | tail -n1 | cut -d= -f2 | tr -d '\r"' || true)
+          port=${port:-80}
+          for i in $(seq 1 60); do
+            if curl -fsS "http://localhost:$port/api/health" >/dev/null 2>&1; then
+              echo "API hazır ($((i * 5)) sn)"; break
+            fi
+            if [ "$i" = 60 ]; then
+              echo "API 5 dk içinde hazır olmadı"; docker compose ps; docker compose logs --tail 80 api; exit 1
+            fi
+            sleep 5
+          done
+
+          docker compose exec -T api node dist/scripts/seed.js
+          docker compose ps
+          curl -fsS "http://localhost:$port/api/health"; echo
+          UZAK
+
+      - name: Özet
+        if: always()
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          echo "## VPS dağıtımı: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: \`${SHA:0:7}\`" >> "$GITHUB_STEP_SUMMARY"

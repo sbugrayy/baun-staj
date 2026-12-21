@@ -203,3 +203,38 @@ bunları silmez (`down -v` siler). `docker-compose.yml` API'ye her zaman `STORAG
 `.env`'deki `STORAGE_DIR=./storage` yalnız yerel geliştirme içindir ve compose'da etkisizdir. (2026-12-21'e kadar
 `.env` değeri birimi eziyordu: dosyalar container içine yazılıp her `--build`'de siliniyordu.) Birimin dolu olduğunu
 görmek için: `docker compose exec api ls /data/storage`.
+
+## 7. Otomatik dağıtım (GitHub Actions)
+
+`.github/workflows/deploy.yml`, `main`'e birleşen her PR'da CI (typecheck, test, build) **başarıyla bitince** sunucuya
+SSH ile bağlanır ve `~/baun-staj` içinde şunu çalıştırır: `git merge --ff-only <commit>` → `docker compose up -d --build`
+→ API sağlık kontrolü (`/api/health`, en çok 5 dk) → `docker compose exec -T api node dist/scripts/seed.js`.
+CI düşerse dağıtım olmaz. Yalnız bu klasördeki Compose projesine dokunur; 80/443'teki diğer servisler etkilenmez.
+Elle yeniden dağıtmak için: GitHub → **Actions → Deploy → Run workflow**.
+
+Bir kez yapılacak kurulum (sunucuya her zamanki kullanıcınızla SSH ile girip):
+
+1. Yalnız dağıtım için bir anahtar üretin ve yetkilendirin:
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C github-deploy-baun-staj -f ~/.ssh/baun_staj_deploy
+   cat ~/.ssh/baun_staj_deploy.pub >> ~/.ssh/authorized_keys
+   whoami                                  # VPS_USER
+   ssh-keyscan 157.173.119.163 2>/dev/null # VPS_KNOWN_HOSTS (tüm satırlar)
+   cat ~/.ssh/baun_staj_deploy             # VPS_SSH_KEY (BEGIN/END satırları dahil)
+   ```
+2. GitHub → repo **Settings → Secrets and variables → Actions → New repository secret** ile ekleyin:
+
+   | Secret | Değer |
+   | --- | --- |
+   | `VPS_HOST` | `157.173.119.163` |
+   | `VPS_USER` | `whoami` çıktısı (`docker` grubunda olmalı) |
+   | `VPS_SSH_KEY` | `cat ~/.ssh/baun_staj_deploy` çıktısının tamamı |
+   | `VPS_KNOWN_HOSTS` | `ssh-keyscan` çıktısı (isteğe bağlı; yoksa her seferinde taranır, uyarı verir) |
+   | `VPS_PORT` | yalnız SSH 22 değilse |
+
+3. Özel anahtarı sunucudan silin (kopyası artık yalnız GitHub'da): `rm ~/.ssh/baun_staj_deploy`.
+4. **Actions → Deploy → Run workflow** ile bir kez deneyin; özet sayfasında yeni commit ve sağlık yanıtı görünür.
+
+Anahtarı iptal etmek için `~/.ssh/authorized_keys`'ten `github-deploy-baun-staj` satırını silin.
+Sunucudaki çalışma kopyasında elle değişiklik varsa `git merge --ff-only` durur ve iş kırmızı biter; `git status` ile
+bakıp temizleyin (`.env` git'te olmadığından etkilenmez).

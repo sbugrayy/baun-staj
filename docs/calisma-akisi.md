@@ -44,7 +44,10 @@
   ve test sayıları), **VPS'te** (gereken adımlar: `git pull && docker compose up -d --build`, yeni `.env` değerleri).
 - CI (`.github/workflows/ci.yml`) typecheck, test, build ve graphify işlerini çalıştırır; grafik "graphify" artifact'i
   olarak indirilebilir (`graph.html` tarayıcıda açılır).
-- **Birleştirme ve VPS'e dağıtım Buğra'nın onayıyla olur.** Onayı tek seferde, kısa bir soruyla iste.
+- **Birleştirme Buğra'nın onayıyla olur** ve birleştirme dağıtım demektir: `main`'e giren commit CI geçince
+  `.github/workflows/deploy.yml` ile VPS'e otomatik çıkar (`git pull`, `docker compose up -d --build`, seed). Onayı tek
+  seferde, kısa bir soruyla iste. PR gövdesindeki **VPS'te** bölümüne yalnız otomatiğin yapamadığını yaz (yeni `.env`
+  değeri, elle silinecek kayıt). Dağıtım sonucu: Actions → Deploy.
 
 ## Proje hafızası
 
