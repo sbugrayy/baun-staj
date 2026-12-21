@@ -21,6 +21,10 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://staj:${POSTGRES_PASSWORD}@db:5432/staj
+      # .env'deki STORAGE_DIR=./storage (yerel geliştirme değeri) env_file ile gelip Dockerfile'daki
+      # /data/storage'ı eziyordu: yüklenen her dosya container içinde kalıyor, her --build'de siliniyordu.
+      # environment env_file'dan önce gelir; dosyalar her zaman kalıcı birime yazılır.
+      STORAGE_DIR: /data/storage
     volumes:
       - storage:/data/storage
     depends_on:

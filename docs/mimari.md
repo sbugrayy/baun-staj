@@ -35,9 +35,9 @@ LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
 - `evren.*` ve `*.balikesir.edu.tr` bulut konteynerden **engelli**; doğrulama gerekirse Buğra'nın bilgisayarındaki
   tarayıcıdan ya da VPS'ten yapılır. Bulutta testler `LLM_PROVIDER=mock` ile çalışır.
 - Sağlayıcı `LlmProvider` arayüzünün arkasında; başka OpenAI uyumlu servise geçmek için `LLM_BASE_URL` + model adları.
-- Zaman aşımı iki kademeli: sohbet `LLM_TIMEOUT_MS` (90 sn), belge okuyan çağrılar (EK-1 denetimi, defter özeti,
+- Zaman aşımı iki kademeli: sohbet `LLM_TIMEOUT_MS` (180 sn), belge okuyan çağrılar (EK-1 denetimi, defter özeti,
   sicil fişi, sayfa okuma) `LLM_DOCUMENT_TIMEOUT_MS` (300 sn). 2026-12-20 canlı testinde `gemma-4-31b` ile defter
-  özeti ve sicil fişi incelemesi 90 sn'de kesilip hep "AI özeti üretilemedi"ye düşüyordu; EK-1 ön kontrolü 2,5–3 dk sürdü.
+  özeti ve sicil fişi incelemesi 90 sn'de kesilip hep "AI özeti üretilemedi"ye düşüyordu; EK-1 ön kontrolü 2,5–3 dk sürdü. 2026-12-21: asistan da 90 sn'de kesiliyordu; sohbet sınırı 180 sn yapıldı.
 
 | Görev | Model |
 | --- | --- |

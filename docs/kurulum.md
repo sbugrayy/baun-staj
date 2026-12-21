@@ -85,7 +85,7 @@ Sonra adrese göre **birini** seçin:
    ```
 
 Belge okuyan AI çağrıları (EK-1 denetimi, defter özeti, sicil fişi) `LLM_DOCUMENT_TIMEOUT_MS` kadar (varsayılan 300000 =
-5 dk) bekler; `.env`'de yoksa varsayılan kullanılır. `LLM_TIMEOUT_MS` (90 sn) yalnız sohbet içindir.
+5 dk) bekler; `.env`'de yoksa varsayılan kullanılır. `LLM_TIMEOUT_MS` (180 sn) yalnız sohbet içindir. `.env`'de eski `LLM_TIMEOUT_MS=90000` satırı varsa 180000 yapın ya da silin.
 
 Anahtarı sohbete, koda ya da GitHub'a yapıştırmayın; yalnızca bu `.env` dosyasında durur (git'e girmez).
 Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROVIDER=mock` ile çalışır, belge maddeleri
@@ -199,4 +199,7 @@ bulunulan yılın takvimi okunur. Sunucu takvim sayfasına erişemezse aynı ekr
 elle girilebilir.
 
 Yüklenen belgeler `storage` adlı Docker biriminde, veritabanı `pgdata` biriminde durur; `docker compose down`
-bunları silmez (`down -v` siler).
+bunları silmez (`down -v` siler). `docker-compose.yml` API'ye her zaman `STORAGE_DIR=/data/storage` verir;
+`.env`'deki `STORAGE_DIR=./storage` yalnız yerel geliştirme içindir ve compose'da etkisizdir. (2026-12-21'e kadar
+`.env` değeri birimi eziyordu: dosyalar container içine yazılıp her `--build`'de siliniyordu.) Birimin dolu olduğunu
+görmek için: `docker compose exec api ls /data/storage`.

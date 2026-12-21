@@ -1,21 +1,25 @@
 # Durum
 
 Her PR bu belgeyi günceller: biten işi "Tamam"a taşı, yeni açık işi ve VPS'e gereken adımı ekle.
-Son güncelleme: 2026-12-20.
+Son güncelleme: 2026-12-21.
 
 ## Açık PR'lar
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | agy model tercihi (`docs/orkestra.md`) | VPS'e gerek yok |
+| (bu PR) | Yüklenen dosyaların kalıcı birime yazılması (`STORAGE_DIR`), asistan zaman aşımı 90→180 sn | VPS'e çekilip seed yeniden çalışmalı |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
-- VPS'te PR #15'e kadar her şey çekili (2026-12-20).
-- PR #17 birleşti; VPS'e çekildiği bilinmiyor. Çekmek için: `git pull && docker compose up -d --build && docker compose exec api node dist/scripts/seed.js`.
-  Seed, örnek başvuruların (Zeynep, Can, Elif) diskte olmayan EK-1/EK-3 dosyalarını yeniden yazar; canlıda bu dosyalar
-  yoktu, belge indirme ve staj bürosu gönderimi 500 veriyordu. Bitmiş staj örnekleri (Mehmet, Can 2026) canlıda hiç
-  yüklenmemişti; seed onları da ekler.
+- VPS'te PR #17'ye kadar her şey çekili, seed çalıştı (2026-12-20).
+- **Kalıcı depolama hatası (2026-12-21 canlı testinde bulundu):** `.env`'deki `STORAGE_DIR=./storage` env_file ile
+  Dockerfile'daki `/data/storage`'ı eziyordu; yüklenen her dosya container içine yazılıp her `--build`'de siliniyordu
+  (canlıda bu yüzden örnek dosyalar "yoktu"). Bu PR compose'da `STORAGE_DIR: /data/storage` sabitler. Çektikten sonra:
+  `git pull && docker compose up -d --build && docker compose exec api node dist/scripts/seed.js` (seed örnek
+  dosyaları kalıcı birime yeniden yazar). Düzeltmeden önce yüklenen dosyalar kalıcı olarak kayıptır: 12-20 E2E
+  kayıtlarının (Ayşe EK-1, Mehmet EK-1/EK-3, defter, sicil fişi) ve staj bürosu Excel'inin indirmesi 404 verir.
+- Asistan canlıda 90 sn'de "The operation was aborted due to timeout" ile düşüyordu (gemma-4-31b yavaş). Varsayılan
+  `LLM_TIMEOUT_MS` 180 sn oldu; VPS `.env`'inde `LLM_TIMEOUT_MS=90000` varsa 180000 yapılmalı.
 - Canlıdaki eski örnek kayıtlar seed değişikliğinden etkilenmez: Zeynep 19 gün, Elif haftada 2 gün ve sınav haftasıyla
   çakışan tarihlerle durur. Temiz örnek isteniyorsa o başvurular elle silinip seed yeniden çalıştırılır (Buğra'nın kararı).
 - 2026-12-20 canlı testinde oluşan kayıtlar ("E2E test" gerekçeli): Ayşe Yılmaz Staj-I (onaylı, staj bürosuna
