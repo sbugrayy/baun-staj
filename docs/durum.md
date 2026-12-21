@@ -27,7 +27,7 @@ Son güncelleme: 2026-12-21.
 - 2026-12-20 canlı testinde oluşan kayıtlar ("E2E test" gerekçeli): Ayşe Yılmaz Staj-I (onaylı, staj bürosuna
   iletildi, .eml), Mehmet Kaya Staj-II 06.07–03.08.2026 (defter kabul, sicil fişi yüklü, süre 15.01.2027'ye uzatıldı),
   bir deneme Sheets aktarımı (dosya modu). İstenirse silinebilir.
-- Eksik ortam değerleri: `TELEGRAM_BOT_TOKEN` ve `PUBLIC_URL` (Buğra @BotFather'dan alacak), Google servis hesabı
+- Eksik ortam değerleri: `TELEGRAM_BOT_TOKEN` ve `PUBLIC_URL` (Buğra @BotFather'dan alacak; adımlar `docs/kurulum.md` 5c), Google servis hesabı
   (`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`). Yokken ilgili modüller deneme modunda çalışır.
 - Evren anahtarı `.env`'de, şartlar onaylı, `LLM_PROVIDER=openai`. 2026-27 takvimi canlıda onaylandı.
 
