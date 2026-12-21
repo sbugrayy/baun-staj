@@ -60,6 +60,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(cookie, { secret: deps.cfg.SESSION_SECRET });
   await app.register(multipart, { limits: { fileSize: deps.cfg.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
 
+  // API yanıtları önbelleklenmez (durum her an değişebilir: ör. arka planda biten ön kontrol)
+  app.addHook('onSend', async (_req, reply, payload) => {
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
+    return payload;
+  });
+
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof ZodError) {
       return reply.code(400).send({ error: 'Geçersiz veri', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
