@@ -122,7 +122,11 @@ TELEGRAM_BOT_USERNAME=baun_staj_bot        # boşsa açılışta bottan öğreni
 PUBLIC_URL=http://157.173.119.163:8080     # mesajdaki "Sistemde aç" bağlantısı için
 ```
 
-3. `docker compose up -d api` çalıştırın. `docker compose logs api | grep -i telegram` çıktısında `"mode":"bot"` görünmeli.
+   `.env` `.env.example`'dan kopyalandıysa bu anahtarlar boş satır olarak zaten vardır: yenisini eklemeyin, o satırları
+   düzenleyin (`nano .env`); yoksa ekleyin. Kontrol: `grep -E '^(TELEGRAM_|PUBLIC_URL)' .env`. Anahtar `123456:ABC...` biçiminde değilse api açılışta hata verip kapanır.
+
+3. `docker compose up -d api` çalıştırın. `docker compose restart api` **yetmez**: `.env`'yi yeniden okumaz, konteyner
+   yeniden oluşturulmalıdır. `docker compose logs api | grep -i telegram` çıktısında `"mode":"bot"` görünmeli.
 4. Bildirimler sayfasında *Telegram'ı bağla* → *Telegram'da aç* → *Başlat*; ardından *Deneme mesajı gönder*.
 
 Sunucu bot mesajlarını long polling ile alır; dışarıya port açmak gerekmez. Aynı anahtarla iki sunucu çalıştırmayın
