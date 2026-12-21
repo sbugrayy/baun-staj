@@ -56,6 +56,25 @@ export interface ChatMessage {
   content: string;
 }
 
+export type SampleKind = 'ek1' | 'ek1a' | 'ek3' | 'defter' | 'sicil' | 'diger';
+
+export interface TemplateField {
+  label: string;
+  sample: string;
+}
+
+export interface TemplateStructure {
+  title: string;
+  headings: string[];
+  fields: TemplateField[];
+  paragraphs: string[];
+}
+
+export interface TemplateExtractInput {
+  kind: SampleKind;
+  text: string;
+}
+
 /**
  * LLM sağlayıcı soyutlaması. Evren, OpenAI ya da yerel bir model bu arayüzü
  * uygulayarak değiştirilebilir; uygulama kodu sağlayıcıyı bilmez.
@@ -75,5 +94,7 @@ export interface LlmProvider {
   transcribePages(images: DocumentImage[], firstPageNo: number): Promise<string>;
   /** İşyerinin doldurduğu sicil fişini okur; karar vermez. */
   reviewEvaluationForm(input: EvaluationReviewInput): Promise<EvaluationReviewResult>;
+  /** Kişisel bilgilerden arındırılmış örnek belge metninden yalnız yapı ve sahte değerleri çıkarır. */
+  extractTemplate(input: TemplateExtractInput): Promise<TemplateStructure>;
   chat(messages: ChatMessage[]): Promise<string>;
 }

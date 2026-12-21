@@ -107,9 +107,9 @@ const DEMOS: Demo[] = [
       iban: fakeIban('0012300001234567890101'),
     },
     employer: {
-      name: 'Hakan Yıldırım',
+      name: 'Hakan Aydemir',
       title: 'Yazılım Geliştirme Müdürü',
-      email: 'hakan.yildirim@kuzeyege-ornek.invalid',
+      email: 'hakan.aydemir@kuzeyege-ornek.invalid',
       phone: '0266 555 01 24',
     },
   },

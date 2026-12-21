@@ -7,6 +7,7 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
+| (bu PR) | Gerçekçi sahte belgeler (EK-1/1A, defter, sicil fişi; dijital + taranmış) ve komisyonun örnek şablon yüklemesi (göç `012_ornek_sablonlar`) | Elle adım yok; seed eski örnek dosyaları yeniler, Can ve Mehmet'in defteri bir kez yeniden incelenir |
 | #29 | Ön kontrol arka planda (göç `011_arka_plan_on_kontrol`): "Ön değerlendirme yapılıyor", bitince sistem içi + Telegram | Elle adım yok; isteğe bağlı `CHECK_JOB_TIMEOUT_MS`, `CHECK_CONCURRENCY` |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)

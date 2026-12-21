@@ -108,6 +108,14 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
   istisnası budur. E-posta gitmezse yükleme geçerli kalır, hata başvuru geçmişine yazılır.
 - Google Sheets aktarımında TC, doğum tarihi, telefon aktarılmaz.
 
+## Örnek belgeler
+
+- Seed ve testlerdeki tüm belgeler sahtedir; gerçek öğrenci belgeleri yalnız biçim şablonu olarak kullanılır, içeriği
+  hiçbir yere kopyalanmaz (Buğra, 2026-12-21).
+- Komisyon yeni örnek belge yükleyebilir; sistem kişisel bilgiyi ayıklayıp yalnız yapıyı ve sahte örneği saklar, yüklenen
+  ham dosya kalıcı saklanmaz ve yalnız komisyon görür (Buğra, 2026-12-21). Ayıklama için belge metni dil modeline gider
+  (önce kurallarla numara/telefon/e-posta/IBAN/tarih silinir); taranmış belgede görüntü okuma için sayfalar da gider.
+
 ## Hocadan / Buğra'dan beklenenler
 
 - Geçmiş yılların soru-cevapları (hocadan gelecek; asistan SSS'sine eklenecek).

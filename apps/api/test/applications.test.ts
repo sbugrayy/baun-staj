@@ -170,6 +170,9 @@ describe('LLM bulguları ve denetim kuralları', () => {
         findings: input.items.map((i) => ({ itemId: i.id, ...(modelVerdicts[i.id] ?? { status: 'gecti' as const }) })),
       };
     },
+    async extractTemplate() {
+      return { title: '', headings: [], fields: [], paragraphs: [] };
+    },
     async summarizeLogbook() {
       return { summary: '', topics: [], technologies: [], concerns: [] };
     },

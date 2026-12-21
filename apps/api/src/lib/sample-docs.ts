@@ -72,7 +72,7 @@ async function loadFontBytes(): Promise<{ regular: Buffer; bold: Buffer }> {
   return fontBytesCache;
 }
 
-async function createDoc(): Promise<{ pdf: PDFDocument; regular: PDFFont; bold: PDFFont }> {
+export async function createDoc(): Promise<{ pdf: PDFDocument; regular: PDFFont; bold: PDFFont }> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const bytes = await loadFontBytes();
@@ -107,7 +107,7 @@ function trDateDash(iso: string): string {
 }
 
 /** Metni genişliğe göre kelime kelime sarar; taşan tek kelimeleri karakter karakter böler. */
-function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+export function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (!clean) return [];
   const words = clean.split(' ');
@@ -154,7 +154,7 @@ function truncateWithEllipsis(text: string, font: PDFFont, size: number, maxWidt
 }
 
 /** İki yana yaslı (son satır sola yaslı) paragraf çizer; sonraki y konumunu döndürür. */
-function drawJustifiedParagraph(
+export function drawJustifiedParagraph(
   page: PDFPage,
   text: string,
   opts: {
@@ -262,7 +262,7 @@ function drawFieldValue(
 }
 
 /** Ortalanmış metin çizer; istenirse altı çizilir. */
-function drawCentered(
+export function drawCentered(
   page: PDFPage,
   text: string,
   cx: number,
@@ -286,7 +286,7 @@ function drawCentered(
 }
 
 /** Sayfanın en altında açık gri örnek veri uyarısını çizer. */
-function drawDisclaimer(page: PDFPage, regular: PDFFont, y = 16): void {
+export function drawDisclaimer(page: PDFPage, regular: PDFFont, y = 16): void {
   drawCentered(page, DISCLAIMER, PAGE_W / 2, y, regular, 7, { color: LIGHT_GRAY });
 }
 
@@ -413,7 +413,7 @@ function drawStamp(
 }
 
 /** Kenarlıklı dikdörtgen kutu çizer. */
-function drawBox(page: PDFPage, x: number, y: number, w: number, h: number, fill?: ReturnType<typeof rgb>): void {
+export function drawBox(page: PDFPage, x: number, y: number, w: number, h: number, fill?: ReturnType<typeof rgb>): void {
   page.drawRectangle({
     x,
     y,

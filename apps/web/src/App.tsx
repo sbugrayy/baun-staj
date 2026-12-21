@@ -14,6 +14,7 @@ import { Documents } from './pages/Documents';
 import { Login } from './pages/Login';
 import { Logbooks } from './pages/Logbooks';
 import { Notifications } from './pages/Notifications';
+import { SampleTemplates } from './pages/SampleTemplates';
 import { useSession } from './session';
 
 export function App() {
@@ -49,6 +50,7 @@ export function App() {
           {user.role !== 'ogrenci' && <NavLink to="/arsiv">Arşiv</NavLink>}
           {user.role === 'komisyon' && <NavLink to="/takvim">Takvim</NavLink>}
           {(user.role === 'komisyon' || user.role === 'staj_burosu') && <NavLink to="/gonderimler">Staj bürosu</NavLink>}
+          {user.role === 'komisyon' && <NavLink to="/ornek-belgeler">Örnek belgeler</NavLink>}
           <NavLink to="/evrak">Evrak</NavLink>
           <NavLink to="/asistan">Asistan</NavLink>
           <NavLink to="/bildirimler">
@@ -82,6 +84,7 @@ export function App() {
             </>
           )}
           <Route path="/evrak" element={<Documents />} />
+          {user.role === 'komisyon' && <Route path="/ornek-belgeler" element={<SampleTemplates />} />}
           <Route path="/asistan" element={<Assistant />} />
           {user.role === 'komisyon' && <Route path="/asistan/bilgi-tabani" element={<AssistantAdmin />} />}
           <Route path="/bildirimler" element={<Notifications onRead={() => setUnread(0)} />} />

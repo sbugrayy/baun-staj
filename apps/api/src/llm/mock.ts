@@ -1,4 +1,5 @@
 import { extractEntries, foldTr, type LogbookAiSummary } from '@baun-staj/shared';
+import { fakeTckn } from '../lib/demo-applications.js';
 import type {
   ChatMessage,
   DocumentImage,
@@ -8,7 +9,35 @@ import type {
   EvaluationReviewResult,
   LlmProvider,
   LogbookSummaryInput,
+  SampleKind,
+  TemplateExtractInput,
+  TemplateStructure,
 } from './types.js';
+
+const MOCK_KIND_TITLES: Record<SampleKind, string> = {
+  ek1: 'Zorunlu Staj Kabul Formu (EK-1)',
+  ek1a: 'Zorunlu Staj Kabul Formu (EK-1A)',
+  ek3: 'Staj ve İşsizlik Fonu Katkı Listesi (EK-3)',
+  defter: 'Staj Defteri Örneği',
+  sicil: 'Staj Sicil Fişi Örneği',
+  diger: 'Örnek Staj Belgesi',
+};
+
+/** Etikete göre sabit, uydurma Türkçe sahte örnek değer üretir (mock ve son savunma için ortak). */
+export function fakeSampleForLabel(label: string): string {
+  const k = foldTr(label);
+  if (/(^|[^a-z])(tc|t\.\s*c\.?|kimlik\s*no|tc\s*kimlik)/.test(k)) return fakeTckn('100000001');
+  if (/(ogrenci\s*(no|numara)|ogr\.?\s*no)/.test(k)) return '202199900001';
+  if (/(firma|isletme|isyeri|kurum|staj\s*yeri)/.test(k)) return 'Örnek Yazılım Ltd. Şti.';
+  if (/(bolum)/.test(k)) return 'Bilgisayar Mühendisliği';
+  if (/(e-?posta|mail)/.test(k)) return 'ornek@ornek.invalid';
+  if (/(adres)/.test(k)) return 'Örnek Mah. Deneme Cad. No: 1, Balıkesir';
+  if (/(telefon|tel\b|gsm)/.test(k)) return '0266 000 00 00';
+  if (/(ad\s*soyad|adi\s*soyadi|soyad|ogrenci\s*adi|yetkili|sorumlu|danisman)/.test(k)) return 'Deniz Örnek';
+  if (/(tarih|dogum|baslama|bitis)/.test(k)) return '01.07.2026';
+  if (/(^|[^a-z])adi?($|[^a-z])/.test(k)) return 'Deniz Örnek';
+  return 'Örnek değer';
+}
 
 /** Mock özetin tanıdığı teknolojiler (defter metninde geçiyorsa listelenir). */
 const TECH = [
@@ -90,6 +119,69 @@ export class MockProvider implements LlmProvider {
         hasStamp: t ? /ka[sş]e|m[uü]h[uü]r/i.test(t) : null,
       },
       concerns: [],
+    };
+  }
+
+  /** Etiket/başlık çıkarımı (mock): özgün metni paragraflara kopyalamaz, değerleri sabit sahte verilerle doldurur. */
+  async extractTemplate(input: TemplateExtractInput): Promise<TemplateStructure> {
+    const lines = input.text
+      .split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    const headings: string[] = [];
+    const seenHeadings = new Set<string>();
+    const fields: { label: string; sample: string }[] = [];
+    const seenLabels = new Set<string>();
+
+    const addField = (rawLabel: string) => {
+      if (fields.length >= 80) return;
+      const label = rawLabel.replace(/\s+/g, ' ').trim().slice(0, 400);
+      if (label.length < 2 || label.length > 80 || /^\[[A-Z_]+\]$/.test(label)) return;
+      const key = foldTr(label);
+      if (seenLabels.has(key)) return;
+      seenLabels.add(key);
+      fields.push({ label, sample: fakeSampleForLabel(label) });
+    };
+
+    for (const line of lines) {
+      const colonMatch = /^([^:|\n]{2,80}?)\s*:\s*(.+)$/.exec(line);
+      if (colonMatch && colonMatch[1] && !/^https?$/i.test(colonMatch[1].trim())) {
+        addField(colonMatch[1]);
+        continue;
+      }
+      if (line.includes(' | ')) {
+        const parts = line
+          .split(' | ')
+          .map((p) => p.trim())
+          .filter(Boolean);
+        if (parts.length >= 2 && parts[0]) {
+          addField(parts[0]);
+          if (parts.length === 4 && parts[2]) addField(parts[2]);
+          continue;
+        }
+      }
+      const withoutTags = line.replace(/\[[A-Z_]+\]/g, '').trim();
+      const letters = withoutTags.match(/\p{L}/gu) ?? [];
+      if (
+        letters.length >= 3 &&
+        line.length <= 160 &&
+        withoutTags === withoutTags.toLocaleUpperCase('tr-TR') &&
+        withoutTags !== withoutTags.toLocaleLowerCase('tr-TR')
+      ) {
+        const h = line.slice(0, 400);
+        const key = foldTr(h);
+        if (!seenHeadings.has(key) && headings.length < 40) {
+          seenHeadings.add(key);
+          headings.push(h);
+        }
+      }
+    }
+
+    return {
+      title: headings[0] ?? MOCK_KIND_TITLES[input.kind],
+      headings,
+      fields,
+      paragraphs: [],
     };
   }
 
