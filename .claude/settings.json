@@ -60,13 +60,16 @@
   },
   "permissions": {
     "allow": [
-      "Bash(opencode run:*)",
-      "Bash(opencode models:*)",
-      "Bash(opencode agent list:*)",
-      "Bash(opencode auth list:*)",
-      "Bash(opencode serve:*)",
-      "Bash(agy -p:*)",
-      "Bash(agy models:*)"
+      "Bash(opencode run --agent analyst *)",
+      "Bash(opencode models *)",
+      "Bash(opencode agent list *)",
+      "Bash(opencode auth list *)",
+      "Bash(agy -p \"Read .orchestra/tasks/*)",
+      "Bash(agy models *)"
+    ],
+    "deny": [
+      "Bash(agy * --dangerously-skip-permissions*)",
+      "Bash(agy * --mode auto*)"
     ]
   }
 }
