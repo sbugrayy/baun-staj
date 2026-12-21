@@ -24,7 +24,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Staj defteri PDF + AI özet ve tarih/gün denetimi, komisyonun kabul ettiği gün, sicil fişi arşivi, arşiv CSV | ✅ |
 | Sahte örnek belgeler (EK-1/1A, staj defteri, sicil fişi; dijital ve taranmış) ve komisyonun yüklediği belgeden kişisel bilgisi ayıklanmış örnek şablon üretimi | ✅ |
 | Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
-| RAG sohbet asistanı: yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
+| RAG sohbet asistanı (her sayfada sağ alttaki sohbet balonu; sayfa değişince sohbet kalır): yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
 | Okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
 

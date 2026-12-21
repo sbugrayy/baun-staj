@@ -6,7 +6,7 @@ import { ApplicationDetail } from './pages/ApplicationDetail';
 import { Archive } from './pages/Archive';
 import { ApplicationEdit } from './pages/ApplicationEdit';
 import { ApplicationList } from './pages/ApplicationList';
-import { Assistant } from './pages/Assistant';
+import { AssistantWidget } from './components/AssistantWidget';
 import { AssistantAdmin } from './pages/AssistantAdmin';
 import { Calendar } from './pages/Calendar';
 import { DispatchDetailPage, Dispatches } from './pages/Dispatches';
@@ -54,7 +54,6 @@ export function App() {
           {(user.role === 'komisyon' || user.role === 'staj_burosu') && <NavLink to="/gonderimler">Staj bürosu</NavLink>}
           {user.role === 'komisyon' && <NavLink to="/ornek-belgeler">Örnek belgeler</NavLink>}
           <NavLink to="/evrak">Evrak</NavLink>
-          <NavLink to="/asistan">Asistan</NavLink>
           <NavLink to="/bildirimler">
             Bildirimler{unread > 0 && <span className="badge">{unread}</span>}
           </NavLink>
@@ -87,12 +86,13 @@ export function App() {
           )}
           <Route path="/evrak" element={<Documents />} />
           {user.role === 'komisyon' && <Route path="/ornek-belgeler" element={<SampleTemplates />} />}
-          <Route path="/asistan" element={<Assistant />} />
+          <Route path="/asistan" element={<Navigate to="/basvurular" replace />} />
           {user.role === 'komisyon' && <Route path="/asistan/bilgi-tabani" element={<AssistantAdmin />} />}
           <Route path="/bildirimler" element={<Notifications onRead={() => setUnread(0)} />} />
           <Route path="*" element={<p>Sayfa bulunamadı.</p>} />
         </Routes>
       </main>
+      <AssistantWidget />
     </div>
   );
 }
