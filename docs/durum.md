@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Asistan sağ altta sohbet balonu: her sayfada, her rolde; sayfa değişince sohbet ve bekleyen cevap korunur; `/asistan` balonu açar. Stil dosyasındaki commit edilmiş çakışma işaretleri silindi | Elle adım yok. Canlıda balonu açıp bir soru sorup sayfa değiştirerek bak |
+| #31 | Asistan sağ altta sohbet balonu: her sayfada, her rolde; sayfa değişince sohbet ve bekleyen cevap korunur; `/asistan` balonu açar. Stil dosyasındaki commit edilmiş çakışma işaretleri silindi | Elle adım yok. Canlıda balonu açıp bir soru sorup sayfa değiştirerek bak |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
