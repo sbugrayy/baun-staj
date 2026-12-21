@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { ApplicationForm } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
 import { fileExists } from './files.js';
+import { type Ek1Data, ek1Pdf, scanPdf } from './sample-docs.js';
 import { rowFromForm, studentEk3Template } from '../mail/ek3.js';
 
 /**
@@ -51,15 +52,25 @@ export function simplePdf(lines: string[]): Buffer {
   return Buffer.from(out, 'latin1');
 }
 
-const ascii = (s: string) =>
-  s.replace(/[çÇğĞıİöÖşŞüÜ]/g, (c) => ({ ç: 'c', Ç: 'C', ğ: 'g', Ğ: 'G', ı: 'i', İ: 'I', ö: 'o', Ö: 'O', ş: 's', Ş: 'S', ü: 'u', Ü: 'U' })[c]!);
-
 interface Demo {
   email: string;
   /** Eski sürümde kullanılan başlangıç tarihleri: yeniden çalıştırınca aynı örnek ikinci kez eklenmesin. */
   legacyStartDates?: string[];
   form: ApplicationForm;
-  company: { address: string; staff: number; phone: string; vkn: string; taxOffice: string; bank: string; iban: string };
+  company: {
+    address: string;
+    staff: number;
+    phone: string;
+    email: string;
+    activity: string;
+    engineers: string;
+    vkn: string;
+    taxOffice: string;
+    bank: string;
+    iban: string;
+  };
+  employer: { name: string; title: string; email: string; phone: string };
+  previousDays?: string;
 }
 
 const DEMOS: Demo[] = [
@@ -87,10 +98,19 @@ const DEMOS: Demo[] = [
       address: 'Teknopark Balıkesir, Altıeylül / Balıkesir',
       staff: 37,
       phone: '0266 555 01 23',
+      email: 'ik@kuzeyege-ornek.invalid',
+      activity: 'Kurumsal Yazılım Geliştirme',
+      engineers: '12 (Bilgisayar Mühendisi)',
       vkn: '5730291846',
       taxOffice: 'Kurtdereli V.D.',
       bank: 'Örnek Katılım Bankası',
       iban: fakeIban('0012300001234567890101'),
+    },
+    employer: {
+      name: 'Hakan Aydemir',
+      title: 'Yazılım Geliştirme Müdürü',
+      email: 'hakan.aydemir@kuzeyege-ornek.invalid',
+      phone: '0266 555 01 24',
     },
   },
   {
@@ -117,11 +137,21 @@ const DEMOS: Demo[] = [
       address: 'Nilüfer OSB, 3. Cadde No: 14, Nilüfer / Bursa',
       staff: 112,
       phone: '0224 555 44 10',
+      email: 'staj@marmarabulut-ornek.invalid',
+      activity: 'Bulut Altyapı ve Sistem Entegrasyonu',
+      engineers: '28 (Bilgisayar ve Yazılım Mühendisi)',
       vkn: '6120458937',
       taxOffice: 'Nilüfer V.D.',
       bank: 'Örnek Ticaret Bankası',
       iban: fakeIban('0006400000987654321002'),
     },
+    employer: {
+      name: 'Deniz Aksoy',
+      title: 'Teknik Operasyon Direktörü',
+      email: 'deniz.aksoy@marmarabulut-ornek.invalid',
+      phone: '0224 555 44 11',
+    },
+    previousDays: 'Staj-I: 20 iş günü (Yaz)',
   },
   {
     email: 'elif.sahin@ogr.balikesir.edu.tr',
@@ -150,36 +180,36 @@ const DEMOS: Demo[] = [
       address: 'Paşaalanı Mah. Cumhuriyet Cad. No: 8, Karesi / Balıkesir',
       staff: 24,
       phone: '0266 555 77 81',
+      email: 'info@akillisehir-ornek.invalid',
+      activity: 'Akıllı Şehir ve IoT Yazılımları',
+      engineers: '8 (Bilgisayar Mühendisi)',
       vkn: '1460827359',
       taxOffice: 'Karesi V.D.',
       bank: 'Örnek Kalkınma Bankası',
       iban: fakeIban('0001000002468013579003'),
     },
+    employer: {
+      name: 'Selin Karaca',
+      title: 'Ar-Ge Birim Yöneticisi',
+      email: 'selin.karaca@akillisehir-ornek.invalid',
+      phone: '0266 555 77 82',
+    },
   },
 ];
 
-/** Bir örnek başvurunun EK-1/EK-1A PDF'i ve EK-3 xlsx'i. */
+/** Bir örnek başvurunun EK-1/EK-1A PDF'i (taranmış görünümde) ve EK-3 xlsx'i. */
 async function demoFiles(d: Demo, department: string) {
   const f = d.form;
   const ek1Kind = f.internshipType === 'yaz' ? 'ek1' : 'ek1a';
-  const ek1 = simplePdf([
-    f.internshipType === 'yaz' ? 'EK-1 ZORUNLU STAJ KABUL FORMU (YAZ)  KDYS.FR.0296  Rev. 00' : 'EK-1A ZORUNLU STAJ KABUL FORMU (DONEM ICI)  KDYS.FR.0297  Rev. 00',
-    'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-    '',
-    `Adi Soyadi: ${ascii(f.fullName)}`,
-    `T.C. Kimlik No: ${f.nationalId}`,
-    `Ogrenci No: ${f.studentNo}    Bolum: Bilgisayar Muhendisligi`,
-    `Dogum Tarihi: ${f.birthDate.split('-').reverse().join('-')}`,
-    `Staj: Staj-${f.internshipNo}   Baslama: ${f.startDate}   Bitis: ${f.endDate}   Gun: ${f.declaredDays}`,
-    `Cumartesi calisiliyor mu: ${f.saturdayIncluded ? 'E' : 'H'}    Ucret aliyor mu: ${f.isPaid ? 'E' : 'H'}`,
-    '',
-    `Isyeri: ${ascii(f.companyName)}`,
-    `Adres: ${ascii(d.company.address)}`,
-    `Calisan sayisi: ${d.company.staff}   Tel: ${d.company.phone}`,
-    '',
-    'Isyeri Yetkilisi: Imza / Kase  [imzali]',
-    'Bolum Staj Komisyonu: ONAYLANDI',
-  ]);
+  const ek1Data: Ek1Data = {
+    kind: ek1Kind,
+    form: f,
+    company: d.company,
+    employer: d.employer,
+    previousDays: d.previousDays,
+  };
+  const scanned = await scanPdf(await ek1Pdf(ek1Data, { handwritten: true }));
+  const ek1 = scanned ?? (await ek1Pdf(ek1Data));
   const row = rowFromForm(f, department);
   row[14] = d.company.address;
   row[15] = d.company.staff;
@@ -193,23 +223,29 @@ async function demoFiles(d: Demo, department: string) {
 }
 
 /**
- * Daha önce eklenmiş örnek başvurunun diskte bulunmayan belgelerini yeniden yazar. Canlıda örnek
- * başvuruların kaydı vardı ama dosyaları yoktu (indirme ve staj bürosu gönderimi 500 veriyordu).
+ * Daha önce eklenmiş örnek başvurunun diskte bulunmayan ya da eski sürüm EK-1 belgelerini
+ * yeniden yazar. Yalnız seed'in eklediği ("örnek veri" notlu) başvurulara dokunur.
  */
 async function repairDemoFiles(sql: Sql, storageDir: string, applicationId: string, d: Demo, department: string): Promise<number> {
+  const [demo] = await sql`SELECT 1 FROM application_events WHERE application_id = ${applicationId} AND type = 'olusturuldu' AND note = 'örnek veri'`;
+  if (!demo) return 0;
   const docs = await sql<{ kind: string; storagePath: string }[]>`
     SELECT kind, storage_path AS "storagePath" FROM application_documents WHERE application_id = ${applicationId}`;
-  const lost = [];
-  for (const doc of docs) if (!(await fileExists(doc.storagePath))) lost.push(doc);
-  if (!lost.length) return 0;
+  const toFix = [];
+  for (const doc of docs) {
+    const missing = !(await fileExists(doc.storagePath));
+    const outdatedEk1 = (doc.kind === 'ek1' || doc.kind === 'ek1a') && !doc.storagePath.endsWith('-v2.pdf');
+    if (missing || outdatedEk1) toFix.push(doc);
+  }
+  if (!toFix.length) return 0;
   const files = await demoFiles(d, department);
   const dir = path.resolve(storageDir, 'applications', applicationId);
   await mkdir(dir, { recursive: true });
   let fixed = 0;
-  for (const doc of lost) {
+  for (const doc of toFix) {
     const content = doc.kind === 'ek3' ? files.ek3 : doc.kind === files.ek1Kind ? files.ek1 : null;
     if (!content) continue;
-    const file = path.join(dir, doc.kind === 'ek3' ? 'ek3-demo.xlsx' : `${files.ek1Kind}-demo.pdf`);
+    const file = path.join(dir, doc.kind === 'ek3' ? 'ek3-demo.xlsx' : `${files.ek1Kind}-demo-v2.pdf`);
     await writeFile(file, content);
     await sql`UPDATE application_documents SET storage_path = ${file}, size_bytes = ${content.length}
               WHERE application_id = ${applicationId} AND kind = ${doc.kind}`;
@@ -245,7 +281,7 @@ export async function seedDemoApplications(sql: Sql, storageDir: string): Promis
     await mkdir(dir, { recursive: true });
 
     const { ek1Kind, ek1, ek3 } = await demoFiles(d, u.department);
-    const ek1Path = path.join(dir, `${ek1Kind}-demo.pdf`);
+    const ek1Path = path.join(dir, `${ek1Kind}-demo-v2.pdf`);
     await writeFile(ek1Path, ek1);
     const ek3Path = path.join(dir, 'ek3-demo.xlsx');
     await writeFile(ek3Path, ek3);

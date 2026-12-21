@@ -1,13 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { type ApplicationForm, gunAdi, listWorkdays, trDate } from '@baun-staj/shared';
+import { type ApplicationForm, listWorkdays } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
 import type { LlmProvider } from '../llm/types.js';
 import { reviewEvaluation } from '../logbook/evaluation.js';
 import { type ReviewDeps, reviewLogbook } from '../logbook/service.js';
 import { rowFromForm, studentEk3Template } from '../mail/ek3.js';
 import { fileExists } from './files.js';
-import { fakeTckn, simplePdf } from './demo-applications.js';
+import { fakeIban, fakeTckn } from './demo-applications.js';
+import { type Ek1Data, ek1Pdf, evaluationPdf, logbookPdf, scanPdf } from './sample-docs.js';
 
 /**
  * Sahte, BİTMİŞ stajlar: staj defteri ve sicil fişi ekranlarını denemek için.
@@ -47,54 +48,71 @@ export function multiPagePdf(pages: string[][]): Buffer {
 }
 
 const MEHMET_WORK = [
-  ['Isyerine oryantasyon: bilgi guvenligi ve KVKK egitimi aldim.', 'Gelistirme bilgisayarima Git, Docker ve VS Code kurdum; sirket VPN baglantisini yaptim.'],
-  ['Ekibin mikroservis mimarisini anlatan dokumani okudum.', 'Siparis servisinin kaynak kodunu inceledim; Spring Boot katmanlarini cikardim.'],
-  ['Ilk gorevim: urun listesi ucuna sayfalama parametresi ekledim.', 'Kidemli muhendisle kod incelemesi yaptik, isimlendirme uyarilarini duzelttim.'],
-  ['PostgreSQL uzerinde yavas calisan rapor sorgusunu EXPLAIN ile inceledim.', 'Bilesik indeks ekleyerek sorgu suresini 2.1 saniyeden 180 ms ye indirdim.'],
-  ['Birim test kapsamini artirmak icin JUnit ile 14 test yazdim.', 'Testlerde ortaya cikan tarih bicimi hatasini raporladim ve duzelttim.'],
-  ['Haftalik sprint degerlendirme toplantisina katildim.', 'Yaptigim isleri 5 dakikalik kisa bir demoyla ekibe sundum.'],
-  ['Docker compose dosyasina Redis onbellegini ekledim.', 'Urun detay ucunda onbellek kullanarak yaniti hizlandirdim; sureyi olctum.'],
-  ['Jenkins hattindaki basarisiz entegrasyon testini arastirdim.', 'Test veritabaninin hazirlanma sirasini degistirerek sorunu cozdum.'],
-  ['Musteri destek ekibinin bildirdigi fatura PDF hatasini yeniden urettim.', 'Turkce karakter yazi tipi sorununu bulup duzelttim.'],
-  ['React ile yonetim panelinde siparis filtre bilesenini yazdim.', 'Tasarim ekibinin Figma cizimine gore bosluk ve renkleri ayarladim.'],
-  ['Filtre bileseni icin Jest ve Testing Library ile testler yazdim.', 'Erisebilirlik icin klavye ile gezinmeyi ekledim.'],
-  ['REST API belgelerini Swagger uzerinde guncelledim.', 'Postman koleksiyonunu yeni uclar ile genislettim.'],
-  ['Log kayitlarini merkezi toplamak icin Grafana Loki kurulumunu izledim.', 'Siparis servisine yapilandirilmis log ekledim.'],
-  ['Guvenlik taramasinda cikan iki bagimlilik acigini guncelledim.', 'Guncelleme sonrasi tum testleri calistirip sonuclari raporladim.'],
-  ['Yuk testi icin k6 ile senaryo yazdim.', 'Saniyede 200 istek altinda servisin davranisini olcup rapora ekledim.'],
-  ['Kullanici rollerine gore yetkilendirme ara katmanini inceledim.', 'Eksik yetki kontrolu olan bir ucu bulup duzeltme istegi actim.'],
-  ['Mobil ekibin kullandigi bildirim servisine e-posta sablonu ekledim.', 'Sablonlari Turkce ve Ingilizce olarak hazirladim.'],
-  ['Staj projemin son eksiklerini tamamladim, kod incelemesinden gecirdim.', 'Proje belgelerini depo wiki sayfasina yazdim.'],
-  ['Servis gunluklerinden hata oranini gosteren bir pano hazirladim.', 'Panoyu ekip toplantisinda tanitip esik degerlerini birlikte belirledik.'],
-  ['Staj sorumluma ve ekibe staj boyunca yaptigim isleri sundum.', 'Geri bildirimleri not aldim; teslim islemlerini tamamladim.'],
+  ['İşyerine oryantasyon: bilgi güvenliği ve KVKK eğitimi aldım.', 'Geliştirme bilgisayarıma Git, Docker ve VS Code kurdum; şirket VPN bağlantısını yaptım.'],
+  ['Ekibin mikroservis mimarisini anlatan dokümanı okudum.', 'Sipariş servisinin kaynak kodunu inceledim; Spring Boot katmanlarını çıkardım.'],
+  ['İlk görevim: ürün listesi ucuna sayfalama parametresi ekledim.', 'Kıdemli mühendisle kod incelemesi yaptık, isimlendirme uyarılarını düzelttim.'],
+  ['PostgreSQL üzerinde yavaş çalışan rapor sorgusunu EXPLAIN ile inceledim.', 'Bileşik indeks ekleyerek sorgu süresini 2.1 saniyeden 180 ms düzeyine indirdim.'],
+  ['Birim test kapsamını artırmak için JUnit ile 14 test yazdım.', 'Testlerde ortaya çıkan tarih biçimi hatasını raporladım ve düzelttim.'],
+  ['Haftalık sprint değerlendirme toplantısına katıldım.', 'Yaptığım işleri 5 dakikalık kısa bir demoyla ekibe sundum.'],
+  ['Docker compose dosyasına Redis önbelleğini ekledim.', 'Ürün detay ucunda önbellek kullanarak yanıtı hızlandırdım; süreyi ölçtüm.'],
+  ['Jenkins hattındaki başarısız entegrasyon testini araştırdım.', 'Test veritabanının hazırlanma sırasını değiştirerek sorunu çözdüm.'],
+  ['Müşteri destek ekibinin bildirdiği fatura PDF hatasını yeniden ürettim.', 'Türkçe karakter yazı tipi sorununu bulup düzelttim.'],
+  ['React ile yönetim panelinde sipariş filtre bileşenini yazdım.', 'Tasarım ekibinin Figma çizimine göre boşluk ve renkleri ayarladım.'],
+  ['Filtre bileşeni için Jest ve Testing Library ile testler yazdım.', 'Erişilebilirlik için klavye ile gezinmeyi ekledim.'],
+  ['REST API belgelerini Swagger üzerinde güncelledim.', 'Postman koleksiyonunu yeni uçlar ile genişlettim.'],
+  ['Log kayıtlarını merkezi toplamak için Grafana Loki kurulumunu izledim.', 'Sipariş servisine yapılandırılmış log ekledim.'],
+  ['Güvenlik taramasında çıkan iki bağımlılık açığını güncelledim.', 'Güncelleme sonrası tüm testleri çalıştırıp sonuçları raporladım.'],
+  ['Yük testi için k6 ile senaryo yazdım.', 'Saniyede 200 istek altında servisin davranışını ölçüp rapora ekledim.'],
+  ['Kullanıcı rollerine göre yetkilendirme ara katmanını inceledim.', 'Eksik yetki kontrolü olan bir ucu bulup düzeltme isteği açtım.'],
+  ['Mobil ekibin kullandığı bildirim servisine e-posta şablonu ekledim.', 'Şablonları Türkçe ve İngilizce olarak hazırladım.'],
+  ['Staj projemin son eksiklerini tamamladım, kod incelemesinden geçirdim.', 'Proje belgelerini depo wiki sayfasına yazdım.'],
+  ['Servis günlüklerinden hata oranını gösteren bir pano hazırladım.', 'Panoyu ekip toplantısında tanıtıp eşik değerlerini birlikte belirledik.'],
+  ['Staj sorumluma ve ekibe staj boyunca yaptığım işleri sundum.', 'Geri bildirimleri not aldım; teslim işlemlerini tamamladım.'],
 ];
 
 const CAN_WORK = [
-  ['Oryantasyon ve is sagligi guvenligi egitimi aldim.', 'Sunucu odasini ve ag topolojisini tanidim.'],
-  ['Kurumun Active Directory yapisini inceledim.', 'Yeni personel icin kullanici hesaplari acma surecini izledim.'],
-  ['Kurumun veri yedekleme planini okudum.', 'Haftalik yedek gorevinin gunluklerini kontrol ettim.'],
-  ['Demokrasi ve Milli Birlik Gunu tatilinde de calistim; ag kablolarini etiketledim.', 'Arizali iki switch portunu raporladim.'],
-  ['Linux sunucularda disk doluluk uyarilarini inceledim.', 'Eski gunluk dosyalarini temizleyen betik yazdim.'],
-  ['Zabbix ile izleme panellerini inceledim.', 'CPU ve bellek esik degerlerini ekiple gozden gecirdim.'],
-  ['Sanal makine sablonlarini guncelledim.', 'Guncellemeler sonrasi hizmetlerin calistigini dogruladim.'],
-  ['Kullanicilarin bildirdigi yazici sorunlarini cozdum ve kayit sistemine girdim.', 'Ag yazicilarinin surucu dagitimini grup ilkesi ile yaptim.'],
-  ['Kullanicilarin bildirdigi yazici sorunlarini cozdum ve kayit sistemine girdim.', 'Ag yazicilarinin surucu dagitimini grup ilkesi ile yaptim.'],
-  ['Guvenlik duvari kural listesini inceledim.', 'Kullanilmayan kurallari isaretleyip ekibe liste sundum.'],
-  ['Wireshark ile ag trafigi yakalayip DNS gecikmesini inceledim.', 'Bulgularimi ag sorumlusuyla paylastim.'],
-  ['Bulut yedekleme hizmetinin maliyet raporunu hazirladim.', 'Saklama surelerine gore tasarruf onerisi yazdim.'],
-  ['Ansible ile kullanici paket kurulumunu otomatiklestiren oyun kitabi yazdim.', 'Test sunucusunda denedim.'],
-  ['VPN erisim sorunlarini cozmek icin istemci yapilandirmalarini inceledim.', 'Sik karsilasilan hatalar icin kisa bir rehber yazdim.'],
-  ['Felaket kurtarma tatbikatina gozlemci olarak katildim.', 'Tatbikat adimlarini ve surelerini kaydettim.'],
-  ['Envanter yazilimina yeni donanimlari girdim.', 'Garanti suresi biten cihazlarin listesini cikardim.'],
-  ['E-posta sunucusunda istenmeyen posta filtresinin ayarlarini inceledim.', 'Yanlis isaretlenen iletileri raporladim.'],
+  ['Oryantasyon ve iş sağlığı güvenliği eğitimi aldım.', 'Sunucu odasını ve ağ topolojisini tanıdım.'],
+  ['Kurumun Active Directory yapısını inceledim.', 'Yeni personel için kullanıcı hesapları açma sürecini izledim.'],
+  ['Kurumun veri yedekleme planını okudum.', 'Haftalık yedek görevinin günlüklerini kontrol ettim.'],
+  ['Demokrasi ve Millî Birlik Günü tatilinde de çalıştım; ağ kablolarını etiketledim.', 'Arızalı iki switch portunu raporladım.'],
+  ['Linux sunucularda disk doluluk uyarılarını inceledim.', 'Eski günlük dosyalarını temizleyen betik yazdım.'],
+  ['Zabbix ile izleme panellerini inceledim.', 'CPU ve bellek eşik değerlerini ekiple gözden geçirdim.'],
+  ['Sanal makine şablonlarını güncelledim.', 'Güncellemeler sonrası hizmetlerin çalıştığını doğruladım.'],
+  ['Kullanıcıların bildirdiği yazıcı sorunlarını çözdüm ve kayıt sistemine girdim.', 'Ağ yazıcılarının sürücü dağıtımını grup ilkesi ile yaptım.'],
+  ['Kullanıcıların bildirdiği yazıcı sorunlarını çözdüm ve kayıt sistemine girdim.', 'Ağ yazıcılarının sürücü dağıtımını grup ilkesi ile yaptım.'],
+  ['Güvenlik duvarı kural listesini inceledim.', 'Kullanılmayan kuralları işaretleyip ekibe liste sundum.'],
+  ['Wireshark ile ağ trafiği yakalayıp DNS gecikmesini inceledim.', 'Bulgularımı ağ sorumlusuyla paylaştım.'],
+  ['Bulut yedekleme hizmetinin maliyet raporunu hazırladım.', 'Saklama sürelerine göre tasarruf önerisi yazdım.'],
+  ['Ansible ile kullanıcı paket kurulumunu otomatikleştiren oyun kitabı yazdım.', 'Test sunucusunda denedim.'],
+  ['VPN erişim sorunlarını çözmek için istemci yapılandırmalarını inceledim.', 'Sık karşılaşılan hatalar için kısa bir rehber yazdım.'],
+  ['Felaket kurtarma tatbikatına gözlemci olarak katıldım.', 'Tatbikat adımlarını ve sürelerini kaydettim.'],
+  ['Envanter yazılımına yeni donanımları girdim.', 'Garanti süresi biten cihazların listesini çıkardım.'],
+  ['E-posta sunucusunda istenmeyen posta filtresinin ayarlarını inceledim.', 'Yanlış işaretlenen iletileri raporladım.'],
 ];
 
-interface ClosingDemo {
+export interface ClosingDemo {
   email: string;
   form: ApplicationForm;
+  company: {
+    address: string;
+    staff: number;
+    phone: string;
+    email: string;
+    activity: string;
+    engineers: string;
+    vkn: string;
+    taxOffice: string;
+    bank: string;
+    iban: string;
+  };
+  employer: { name: string; title: string; email: string; phone: string };
+  advisor: string;
   /** Defterde kayıt yazılacak tarihler ve içerikleri. */
   entries: (workdays: string[], holidays: string[]) => { date: string; lines: string[] }[];
   supervisor: string;
+  supervisorTitle: string;
+  topic: string;
+  sections: string;
   evaluation?: {
     receivedOn: string;
     via: 'kapali_zarf' | 'posta' | 'eposta' | 'elden';
@@ -106,7 +124,7 @@ interface ClosingDemo {
   };
 }
 
-const DEMOS: ClosingDemo[] = [
+export const CLOSING_DEMOS: ClosingDemo[] = [
   {
     email: 'mehmet.kaya@ogr.balikesir.edu.tr',
     form: {
@@ -127,8 +145,30 @@ const DEMOS: ClosingDemo[] = [
       isPublicInstitution: false,
       isAbroad: false,
     },
+    company: {
+      address: 'Teknopark Balıkesir, Çağış Yerleşkesi, Altıeylül / Balıkesir',
+      staff: 48,
+      phone: '0266 555 30 10',
+      email: 'ik@egedijital-ornek.invalid',
+      activity: 'Kurumsal Web ve Mikroservis Yazılım Geliştirme',
+      engineers: '14 (Bilgisayar Mühendisi)',
+      vkn: '4820193756',
+      taxOffice: 'Kurtdereli V.D.',
+      bank: 'Örnek Katılım Bankası',
+      iban: fakeIban('0012300001928374650104'),
+    },
+    employer: {
+      name: 'Seda Arslan',
+      title: 'Kıdemli Bilgisayar Mühendisi',
+      email: 'seda.arslan@egedijital-ornek.invalid',
+      phone: '0266 555 30 11',
+    },
+    advisor: 'Dr. Öğr. Üyesi Ahmet Demirtaş',
     entries: (days) => days.map((date, i) => ({ date, lines: MEHMET_WORK[i % MEHMET_WORK.length]! })),
-    supervisor: 'Bilgisayar Muhendisi Seda Arslan',
+    supervisor: 'Seda Arslan',
+    supervisorTitle: 'Kıdemli Bilgisayar Mühendisi',
+    topic: 'Kurumsal Web Uygulaması ve Mikroservis Geliştirme',
+    sections: 'Yazılım Geliştirme, Veritabanı ve Test Birimi',
     evaluation: { receivedOn: '2026-08-10', via: 'kapali_zarf', result: 'olumlu', attendedDays: 20, absentDays: 0, stamped: true },
   },
   {
@@ -151,12 +191,34 @@ const DEMOS: ClosingDemo[] = [
       isPublicInstitution: false,
       isAbroad: false,
     },
+    company: {
+      address: 'Atatürk Mah. İstasyon Cad. No: 42, Karesi / Balıkesir',
+      staff: 29,
+      phone: '0266 555 62 40',
+      email: 'bilgi@karesibilgi-ornek.invalid',
+      activity: 'Sistem Yönetimi ve Ağ Altyapı Hizmetleri',
+      engineers: '5 (Bilgisayar Mühendisi)',
+      vkn: '7390512846',
+      taxOffice: 'Karesi V.D.',
+      bank: 'Örnek Ticaret Bankası',
+      iban: fakeIban('0006400000564738291005'),
+    },
+    employer: {
+      name: 'Burak Çelik',
+      title: 'Bilgi İşlem Sistem Yöneticisi',
+      email: 'burak.celik@karesibilgi-ornek.invalid',
+      phone: '0266 555 62 41',
+    },
+    advisor: 'Dr. Öğr. Üyesi Merve Korkmaz',
     // Son 3 iş günü yazılmamış, 15 Temmuz (resmi tatil) için kayıt var, 8. ve 9. kayıtlar aynı.
     entries: (days, holidays) => {
       const dates = [...days.slice(0, 2), ...holidays.filter((h) => h === '2026-07-15'), ...days.slice(2, days.length - 3)];
       return dates.map((date, i) => ({ date, lines: CAN_WORK[i % CAN_WORK.length]! }));
     },
-    supervisor: 'Sistem Yoneticisi Burak Celik',
+    supervisor: 'Burak Çelik',
+    supervisorTitle: 'Bilgi İşlem Sistem Yöneticisi',
+    topic: 'Kurumsal Ağ Altyapısı ve Sistem Yönetimi',
+    sections: 'Sistem Yönetimi, Ağ Güvenliği ve Destek Birimi',
     // Öğrenci kapalı zarfı getirdi; fişte kaşe yok ve devam günü eksik: AI komisyonu uyarır.
     evaluation: { receivedOn: '2026-08-14', via: 'kapali_zarf', result: 'olumlu', attendedDays: 17, absentDays: 3, stamped: false },
   },
@@ -164,69 +226,68 @@ const DEMOS: ClosingDemo[] = [
 
 type Holiday = { date: string; name: string };
 
-/** Örnek bitmiş stajın dosyaları (EK-1, EK-3, defter, varsa sicil fişi); ilk eklemede ve onarımda aynı içerik. */
-async function closingFiles(d: (typeof DEMOS)[number], holidays: readonly Holiday[]) {
+/** Örnek bitmiş stajın dosyaları (EK-1 taranmış, EK-3, dijital defter, varsa dijital sicil fişi). */
+export async function closingFiles(d: ClosingDemo, holidays: readonly Holiday[]) {
   const f = d.form;
-  const ek1 = simplePdf([
-    'EK-1 ZORUNLU STAJ KABUL FORMU (YAZ)  KDYS.FR.0296  Rev. 00',
-    'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-    `Adi Soyadi: ${ascii(f.fullName)}   Ogrenci No: ${f.studentNo}`,
-    `Staj-${f.internshipNo}  Baslama: ${f.startDate}  Bitis: ${f.endDate}  Gun: ${f.declaredDays}`,
-    `Isyeri: ${ascii(f.companyName)}`,
-    'Isyeri Yetkilisi: Imza / Kase  [imzali]',
-  ]);
-  const ek3 = await studentEk3Template(rowFromForm(f, 'Bilgisayar Mühendisliği'));
+  const ek1Kind = f.internshipType === 'yaz' ? 'ek1' : 'ek1a';
+  const ek1Data: Ek1Data = {
+    kind: ek1Kind,
+    form: f,
+    company: d.company,
+    employer: d.employer,
+  };
+  const scannedEk1 = await scanPdf(await ek1Pdf(ek1Data, { handwritten: true }));
+  const ek1 = scannedEk1 ?? (await ek1Pdf(ek1Data));
+
+  const row = rowFromForm(f, 'Bilgisayar Mühendisliği');
+  row[14] = d.company.address;
+  row[15] = d.company.staff;
+  row[16] = d.company.phone;
+  row[17] = d.company.vkn;
+  row[18] = d.company.taxOffice;
+  row[19] = d.company.bank;
+  row[20] = d.company.iban;
+  const ek3 = await studentEk3Template(row);
+
   const workdays = listWorkdays(f.startDate, f.endDate, { saturday: f.saturdayIncluded, holidays: [...holidays] });
   const entries = d.entries(workdays, holidays.map((h) => h.date));
-  const pdf = multiPagePdf([
-    [
-      'BALIKESIR UNIVERSITESI MUHENDISLIK FAKULTESI',
-      'BILGISAYAR MUHENDISLIGI BOLUMU',
-      `STAJ DEFTERI - STAJ-${f.internshipNo}`,
-      '',
-      'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-      '',
-      `Ogrencinin Adi Soyadi: ${f.fullName}`,
-      `Ogrenci No: ${f.studentNo}`,
-      `Staj Yeri: ${f.companyName}`,
-      `Staj Tarihleri: ${trDate(f.startDate)} - ${trDate(f.endDate)} (${f.declaredDays} is gunu)`,
-      `Staj Sorumlusu: ${d.supervisor}`,
-    ],
-    ...entries.map((e) => [
-      `Tarih: ${trDate(e.date)} ${gunAdi(e.date)}`,
-      '',
-      'Yapilan Calisma:',
-      ...e.lines,
-      '',
-      `Staj Sorumlusu: ${d.supervisor}   Imza / Kase [imzali]`,
-    ]),
-  ]);
+  const pdf = await logbookPdf({
+    form: f,
+    supervisor: d.supervisor,
+    advisor: d.advisor,
+    entries,
+    company: d.company,
+  });
+
   let evaluation: Buffer | undefined;
   if (d.evaluation) {
     const e = d.evaluation;
-    evaluation = simplePdf([
-      'STAJ SICIL FISI (ISYERI DEGERLENDIRME FORMU)',
-      'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-      `Ogrenci: ${ascii(f.fullName)}`,
-      `Ogrenci No: ${f.studentNo}`,
-      `Isyeri: ${ascii(f.companyName)}`,
-      `Staj: ${trDate(f.startDate)} - ${trDate(f.endDate)}`,
-      `Devam ettigi gun: ${e.attendedDays}   Devamsizlik: ${e.absentDays}`,
-      'Ise ilgi: Pekiyi   Sorumluluk: Pekiyi   Ogrenme hizi: Iyi   Iletisim: Pekiyi',
-      `Genel degerlendirme: ${e.result === 'olumlu' ? 'BASARILI' : 'BASARISIZ'}`,
-      `Staj Sorumlusu: ${ascii(d.supervisor)}   Imza [imzali]${e.stamped ? '   Kase [kaseli]' : ''}`,
-    ]);
+    const grades: [string, string, string, string, string] =
+      e.result === 'olumlu' ? ['A', 'A', 'B', 'A', 'A'] : ['C', 'D', 'C', 'D', 'C'];
+    evaluation = await evaluationPdf({
+      form: f,
+      supervisor: d.supervisor,
+      supervisorTitle: d.supervisorTitle,
+      grades,
+      attendedDays: e.attendedDays,
+      absentDays: e.absentDays,
+      result: e.result,
+      stamped: e.stamped,
+      topic: d.topic,
+      sections: d.sections,
+      company: d.company,
+    });
   }
   return { ek1, ek3, logbook: pdf, evaluation };
 }
 
 /**
- * Daha önce eklenmiş örnek bitmiş stajın diskte kaybolan dosyalarını yeniden yazar. Canlıda dosyalar
- * container içine yazılıp her derlemede siliniyordu (STORAGE_DIR, 2026-12-21). Yalnız seed'in eklediği
- * ("örnek veri" notlu) başvurulara dokunur; aynı tarihli gerçek/test kaydı onarılmaz. Defter dosyası
- * kaybolmuşsa defter yeniden incelenir (dosyasız incelemenin boş raporu üzerine yazılır).
+ * Daha önce eklenmiş örnek bitmiş stajın diskte kaybolan ya da eski sürüm ('-v2' içermeyen)
+ * dosyalarını yeniden yazar. Yalnız seed'in eklediği ("örnek veri" notlu) başvurulara dokunur;
+ * aynı tarihli gerçek/test kaydı onarılmaz. Defter yenilendiyse defter yeniden incelenir;
+ * sicil fişi yenilendiyse yalnız dosya değiştirilir.
  */
-async function repairClosingFiles(deps: ReviewDeps, storageDir: string, id: string, d: (typeof DEMOS)[number], holidays: Holiday[]): Promise<number> {
+async function repairClosingFiles(deps: ReviewDeps, storageDir: string, id: string, d: ClosingDemo, holidays: Holiday[]): Promise<number> {
   const { sql } = deps;
   const [demo] = await sql`SELECT 1 FROM application_events WHERE application_id = ${id} AND type = 'olusturuldu' AND note = 'örnek veri'`;
   if (!demo) return 0;
@@ -234,39 +295,43 @@ async function repairClosingFiles(deps: ReviewDeps, storageDir: string, id: stri
     SELECT kind, storage_path AS "storagePath" FROM application_documents WHERE application_id = ${id}`;
   const [lb] = await sql<{ id: string; storagePath: string }[]>`SELECT id, storage_path AS "storagePath" FROM logbooks WHERE application_id = ${id}`;
   const [ev] = await sql<{ storagePath: string | null }[]>`SELECT storage_path AS "storagePath" FROM evaluation_forms WHERE application_id = ${id}`;
-  const lostDocs = [];
-  for (const doc of docs) if (!(await fileExists(doc.storagePath))) lostDocs.push(doc);
-  const lostLogbook = !!lb && !(await fileExists(lb.storagePath));
-  const lostEvaluation = !!ev?.storagePath && !!d.evaluation && !(await fileExists(ev.storagePath));
-  if (!lostDocs.length && !lostLogbook && !lostEvaluation) return 0;
+  const fixDocs = [];
+  for (const doc of docs) {
+    const missing = !(await fileExists(doc.storagePath));
+    const outdated = doc.kind === 'ek1' && !doc.storagePath.includes('-v2');
+    if (missing || outdated) fixDocs.push(doc);
+  }
+  const fixLogbook = !!lb && (!(await fileExists(lb.storagePath)) || !lb.storagePath.includes('-v2'));
+  const fixEvaluation = !!ev?.storagePath && !!d.evaluation && (!(await fileExists(ev.storagePath)) || !ev.storagePath.includes('-v2'));
+  if (!fixDocs.length && !fixLogbook && !fixEvaluation) return 0;
 
   const files = await closingFiles(d, holidays);
   let fixed = 0;
-  if (lostDocs.length) {
+  if (fixDocs.length) {
     const dir = path.resolve(storageDir, 'applications', id);
     await mkdir(dir, { recursive: true });
-    for (const doc of lostDocs) {
+    for (const doc of fixDocs) {
       const content = doc.kind === 'ek3' ? files.ek3 : doc.kind === 'ek1' ? files.ek1 : null;
       if (!content) continue;
-      const file = path.join(dir, doc.kind === 'ek3' ? 'ek3-demo.xlsx' : 'ek1-demo.pdf');
+      const file = path.join(dir, doc.kind === 'ek3' ? 'ek3-demo.xlsx' : 'ek1-demo-v2.pdf');
       await writeFile(file, content);
       await sql`UPDATE application_documents SET storage_path = ${file}, size_bytes = ${content.length}
                 WHERE application_id = ${id} AND kind = ${doc.kind}`;
       fixed++;
     }
   }
-  if (lostEvaluation && files.evaluation) {
+  if (fixEvaluation && files.evaluation) {
     const dir = path.resolve(storageDir, 'evaluation-forms', id);
     await mkdir(dir, { recursive: true });
-    const file = path.join(dir, 'sicil-demo.pdf');
+    const file = path.join(dir, 'sicil-v2-demo.pdf');
     await writeFile(file, files.evaluation);
     await sql`UPDATE evaluation_forms SET storage_path = ${file}, size_bytes = ${files.evaluation.length} WHERE application_id = ${id}`;
     fixed++;
   }
-  if (lostLogbook && lb) {
+  if (fixLogbook && lb) {
     const dir = path.resolve(storageDir, 'logbooks', id);
     await mkdir(dir, { recursive: true });
-    const file = path.join(dir, 'defter-v1-demo.pdf');
+    const file = path.join(dir, 'defter-v2-demo.pdf');
     await writeFile(file, files.logbook);
     await sql`UPDATE logbooks SET storage_path = ${file}, size_bytes = ${files.logbook.length} WHERE id = ${lb.id}`;
     await reviewLogbook(deps, lb.id);
@@ -284,7 +349,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
   let dispatchId: string | null = null;
   let rowNo = 0;
 
-  for (const d of DEMOS) {
+  for (const d of CLOSING_DEMOS) {
     const [u] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${d.email}`;
     if (!u) continue;
     const f = d.form;
@@ -304,7 +369,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
     await mkdir(dir, { recursive: true });
     const files = await closingFiles(d, holidays);
     const ek1 = files.ek1;
-    const ek1Path = path.join(dir, 'ek1-demo.pdf');
+    const ek1Path = path.join(dir, 'ek1-demo-v2.pdf');
     await writeFile(ek1Path, ek1);
     await sql`INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path)
               VALUES (${id}, 'ek1', ${`EK-1_${f.studentNo}.pdf`}, 'application/pdf', ${ek1.length}, ${ek1Path})`;
@@ -336,7 +401,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
     const pdf = files.logbook;
     const lbDir = path.resolve(storageDir, 'logbooks', id);
     await mkdir(lbDir, { recursive: true });
-    const lbPath = path.join(lbDir, 'defter-v1-demo.pdf');
+    const lbPath = path.join(lbDir, 'defter-v2-demo.pdf');
     await writeFile(lbPath, pdf);
     const uploadedAt = `${f.endDate}T15:00:00Z`;
     const [lb] = await sql<{ id: string }[]>`
@@ -350,7 +415,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
       const ev = files.evaluation!;
       const evDir = path.resolve(storageDir, 'evaluation-forms', id);
       await mkdir(evDir, { recursive: true });
-      const evPath = path.join(evDir, 'sicil-demo.pdf');
+      const evPath = path.join(evDir, 'sicil-v2-demo.pdf');
       await writeFile(evPath, ev);
       await sql`
         INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by, uploaded_at, envelope_sealed)

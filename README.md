@@ -22,6 +22,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Staj bürosuna toplu gönderim: tek EK-3 Excel listesi + onaylı EK-1/EK-1A ekleri (SMTP; yoksa .eml) | ✅ |
 | İmzalı EK-1'in öğrenciye dönmesi: staj bürosu/komisyon yükler, öğrenci başvuru sayfasından indirir, bildirim + e-posta eki | ✅ |
 | Staj defteri PDF + AI özet ve tarih/gün denetimi, komisyonun kabul ettiği gün, sicil fişi arşivi, arşiv CSV | ✅ |
+| Sahte örnek belgeler (EK-1/1A, staj defteri, sicil fişi; dijital ve taranmış) ve komisyonun yüklediği belgeden kişisel bilgisi ayıklanmış örnek şablon üretimi | ✅ |
 | Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
 | RAG sohbet asistanı: yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |

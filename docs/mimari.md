@@ -76,6 +76,18 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
 - **İmzalı EK-1** (göç `010_imzali_ek1`): `application_documents.kind = 'ek1_imzali'`; `DOCUMENT_KINDS`'a eklenmez,
   öğrenci rotaları bu türü kabul etmez. Yükleme `mail/signed-ek1.ts` (`POST /api/applications/:id/signed-ek1`,
   komisyon + staj bürosu), indirme `GET /api/applications/:id/signed-ek1`; başvuru yanıtında `signedEk1` alanı.
+- **Sahte örnek belgeler** (`lib/sample-docs.ts`): pdf-lib + Roboto (`apps/api/assets/fonts`, Apache 2.0) ile resmi
+  şablon düzeninde EK-1 (KDYS.FR.0296) / EK-1A (KDYS.FR.0297), kapaklı staj defteri (her iş günü bir sayfa, tarih
+  yalnız sayfanın ilk satırında; `extractEntries` buna dayanır) ve sicil fişi. `scanPdf` sayfaları `pdftoppm` ile gri
+  JPEG'e çevirip metin katmansız, hafif eğik, spiral ciltli PDF yapar (`pdftoppm` yoksa `null`). Seed EK-1'leri taranmış,
+  defter ve sicil fişini dijital üretir; dosya adında `-v2` olmayan eski seed dosyaları yenilenir.
+  `pnpm --filter @baun-staj/api ornek-belgeler <klasör>` elle/e2e yükleme için tüm seti yazar.
+- **Örnek belge şablonları** (göç `012_ornek_sablonlar`, `sample-templates/`, `/ornek-belgeler`, yalnız komisyon):
+  yüklenen PDF/DOCX/XLSX yalnız bellekte işlenir (PDF için geçici dosya, `finally`'de silinir); ham dosya ve özgün dosya
+  adı saklanmaz. Akış: metin çıkar (taranmış PDF'te `transcribePages`) → `scrubPii` (TC, telefon, e-posta, IBAN,
+  numara, tarih) → `llm.extractTemplate` yapıyı ve sahte değerleri döndürür → `guardStructure` özgün metinde birebir
+  geçen ya da doldurulmuş değerlerin büyük harfli sözcüklerini içeren değerleri sahteyle değiştirir → `render.ts` sahte
+  PDF (dijital + taranmış). Tabloda yalnız yapı (`structure` jsonb) ve sahte PDF yolları durur.
 
 ## Yerel geliştirme
 

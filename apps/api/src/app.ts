@@ -18,6 +18,7 @@ import { calendarRoutes } from './routes/calendar.js';
 import { logbookRoutes } from './routes/logbooks.js';
 import { metaRoutes } from './routes/meta.js';
 import { exportRoutes } from './routes/exports.js';
+import { sampleTemplateRoutes } from './routes/sample-templates.js';
 import { telegramRoutes } from './routes/telegram.js';
 import { createSheetsClient, type SheetsClient } from './sheets/client.js';
 import { createTelegramClient, type TelegramClient } from './telegram/client.js';
@@ -93,5 +94,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await logbookRoutes(app, deps);
   await assistantRoutes(app, deps);
   await exportRoutes(app, deps);
+  await sampleTemplateRoutes(app, deps);
   return app;
 }

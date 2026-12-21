@@ -1,5 +1,14 @@
 import { DOCUMENT_LABELS, trDate } from '@baun-staj/shared';
-import type { DocumentReviewInput, EvaluationReviewInput, LogbookSummaryInput } from './types.js';
+import type { DocumentReviewInput, EvaluationReviewInput, LogbookSummaryInput, SampleKind, TemplateExtractInput } from './types.js';
+
+const SAMPLE_KIND_DESC: Record<SampleKind, string> = {
+  ek1: 'EK-1 (Yaz stajı kabul formu)',
+  ek1a: 'EK-1A (Dönem içi staj kabul formu)',
+  ek3: 'EK-3 listesi',
+  defter: 'Staj defteri',
+  sicil: 'Staj sicil fişi',
+  diger: 'Diğer staj belgesi',
+};
 
 export function documentReviewSystemPrompt(): string {
   return [
@@ -104,6 +113,28 @@ export function evaluationUserPrompt(input: EvaluationReviewInput): string {
   return [
     `Onaylı başvuru (karşılaştırma için): ${c.fullName} (${c.studentNo}), ${c.companyName}, ${trDate(c.startDate)} – ${trDate(c.endDate)}, ${c.declaredDays} iş günü.`,
     input.text.trim() ? `Fişin metin katmanı:\n${input.text.slice(0, 20_000)}` : 'Fişin metin katmanı yok; ekteki görüntüleri oku.',
+  ].join('\n\n');
+}
+
+export function templateExtractSystemPrompt(): string {
+  return [
+    'Verilen metin bir Türk üniversitesinin staj belgesidir; kişisel verilerin bir kısmı [TC_KIMLIK], [TELEFON], [E_POSTA], [IBAN], [NUMARA], [TARIH] şeklinde maskelenmiş olabilir.',
+    'Görevin bu belgenin YALNIZCA resmi yapısını çıkarmak ve doldurulmuş tüm kişisel/özgün bilgileri gerçekçi ama tamamen uydurma Türkçe sahte değerlerle değiştirmektir.',
+    'Çıkarılacak parçalar:',
+    '- "title": belgenin ana başlığı (resmi başlık, kişisel bilgi içermez).',
+    '- "headings": bölüm ve alt başlıklar dizisi.',
+    '- "fields": form alan etiketleri ("label") ve her alan için uydurma, gerçekçi Türkçe sahte örnek değer ("sample").',
+    '- "paragraphs": kurumun hazır (matbu) resmi metinleri. Öğrencinin kendi yazdığı defter metnini, günlük çalışmasını veya kişisel anlatımını ASLA kopyalama; bunun yerine aynı türde kısa, uydurma bir sahte örnek paragraf yaz.',
+    'Ad soyad, imza, firma/işletme adı, adres, kişi adları, telefon, e-posta, IBAN, tarih, numara ve her türlü özgün bilgiyi uydurma Türkçe sahte değerlerle değiştir; gerçek kişi veya firma adı kullanma.',
+    'Yanıtın YALNIZCA şu biçimde geçerli bir JSON olsun (açıklama ekleme):',
+    '{"title": "Belge Başlığı", "headings": ["BÖLÜM BAŞLIĞI"], "fields": [{"label": "Alan Etiketi", "sample": "Sahte örnek değer"}], "paragraphs": ["Kısa resmi veya sahte örnek paragraf."]}',
+  ].join('\n');
+}
+
+export function templateExtractUserPrompt(input: TemplateExtractInput): string {
+  return [
+    `Belge türü: ${SAMPLE_KIND_DESC[input.kind]}`,
+    `Ön temizlikten geçmiş belge metni:\n${input.text.slice(0, 40_000)}`,
   ].join('\n\n');
 }
 

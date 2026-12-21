@@ -23,8 +23,9 @@ Bu repoda "sistemi test et", "canlıyı dene", "uçtan uca test" denince kullan.
 
 ## 2. Tam akış (veri yazar; canlıda Buğra onaylamadan yapma)
 
-Sahte belge üretimi: `apps/api` içinde tsx ile `simplePdf` (`src/lib/demo-applications.ts`), `multiPagePdf`
-(`src/lib/demo-closings.ts`), `studentEk3Template` + `rowFromForm` (`src/mail/ek3.ts`). TCKN için `fakeTckn`.
+Sahte belge üretimi: `pnpm --filter @baun-staj/api ornek-belgeler <klasör>` gerçekçi seti yazar (EK-1/EK-1A dijital ve
+taranmış, EK-3 xlsx, staj defteri ve sicil fişi dijital ve taranmış; taranmış sürüm için `pdftoppm` gerekir).
+Kendi kayıtların için `src/lib/sample-docs.ts` (`ek1Pdf`, `logbookPdf`, `evaluationPdf`, `scanPdf`); TCKN için `fakeTckn`.
 Tüm kişi ve numaralar sahte olmalı.
 
 1. **Öğrenci başvurusu:** yeni başvuru → "Gün sayısına göre hesapla" (15 Temmuz düşmeli, 20 iş günü) → EK-1 PDF +

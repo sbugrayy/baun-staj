@@ -8,6 +8,8 @@ import {
   extractJson,
   logbookSystemPrompt,
   logbookUserPrompt,
+  templateExtractSystemPrompt,
+  templateExtractUserPrompt,
   transcribeSystemPrompt,
 } from './prompts.js';
 import type {
@@ -19,6 +21,8 @@ import type {
   EvaluationReviewResult,
   LlmProvider,
   LogbookSummaryInput,
+  TemplateExtractInput,
+  TemplateStructure,
 } from './types.js';
 
 const reviewSchema = z.object({
@@ -74,6 +78,38 @@ const evaluationSchema = z.object({
     hasStamp: boolOrNull,
   }),
   concerns: strList(6),
+});
+
+const clampText = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 400) : '');
+
+const clampedStrList = (max: number) =>
+  z
+    .unknown()
+    .transform((raw) => (Array.isArray(raw) ? raw : []))
+    .transform((arr) => arr.map(clampText).filter((s) => s.length > 0).slice(0, max));
+
+const templateFieldList = z
+  .unknown()
+  .transform((raw) => (Array.isArray(raw) ? raw : []))
+  .transform((arr) =>
+    arr
+      .map((item) => {
+        if (!item || typeof item !== 'object') return null;
+        const rec = item as Record<string, unknown>;
+        const label = clampText(rec.label);
+        if (!label) return null;
+        const sample = clampText(rec.sample) || 'Örnek değer';
+        return { label, sample };
+      })
+      .filter((x): x is { label: string; sample: string } => x !== null)
+      .slice(0, 80),
+  );
+
+const templateStructureSchema = z.object({
+  title: z.unknown().transform((v) => clampText(v) || 'Örnek Staj Belgesi'),
+  headings: clampedStrList(40),
+  fields: templateFieldList,
+  paragraphs: clampedStrList(30),
 });
 
 const imageParts = (images: DocumentImage[]) =>
@@ -191,6 +227,18 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       true,
     );
     return evaluationSchema.parse(extractJson(text)) as EvaluationReviewResult;
+  }
+
+  async extractTemplate(input: TemplateExtractInput): Promise<TemplateStructure> {
+    const text = await this.complete(
+      this.textModel,
+      [
+        { role: 'system', content: templateExtractSystemPrompt() },
+        { role: 'user', content: templateExtractUserPrompt(input) },
+      ],
+      true,
+    );
+    return templateStructureSchema.parse(extractJson(text));
   }
 
   async chat(messages: ChatMessage[]): Promise<string> {
