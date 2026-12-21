@@ -66,5 +66,13 @@ kurulumu isteğe bağlı).
 - agy her şeyi reddediyorsa `~/.gemini/antigravity-cli/settings.json` BOM'lu olabilir. Bu dosyayı Windows
   PowerShell 5.1'de `Set-Content`/`Out-File` ile yazma. Kontrol: agent-orchestra skill'indeki
   `scripts/fix-bom.mjs --check`.
-- Genel kontrol: `node <skill>/scripts/doctor.mjs --project .`. Şef talimatları bilerek CLAUDE.md yerine bu
-  dosyada durduğu için "CLAUDE.md orchestra section" satırı `[FAIL]` gösterir; bu beklenen durumdur.
+- Genel kontrol: `node <skill>/scripts/doctor.mjs --project .`. Skill bu dosyayı CLAUDE.md'deki bağlantıdan bulur
+  ("Conductor instructions: docs/orkestra.md"). Bu dosya işaretsiz (Türkçe çeviri) olduğu için `apply-templates`
+  onu ve CLAUDE.md'yi değiştirmez; yeniden çalıştırmak güvenlidir.
+- Claude Code izinleri (`.claude/settings.json`) dardır: onaysız yalnız `agy -p "Read .orchestra/tasks/...` ve
+  `opencode run --agent analyst ...` çalışır; agy'de `--dangerously-skip-permissions` ve `--mode auto` yasaktır.
+  Komutu bu biçimde başlat, yoksa onay sorulur.
+- agy'nin kendi ayarında komut ve `.env` yasağı: `node <skill>/scripts/agy-guard.mjs --project .` ayar dosyasına
+  `command(*)` ve `read_file(<proje>/.env)` deny kurallarını yazar (dosya globaldir, Buğra'nın onayıyla çalıştırılır;
+  durum için `docs/durum.md`). agy bir komutu ya da `.env` okumasını reddederse sebep budur: brifi o adım
+  gerekmeyecek şekilde değiştir, komutları şef çalıştırır.

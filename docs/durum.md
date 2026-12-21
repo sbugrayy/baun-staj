@@ -7,7 +7,8 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | İmzalı EK-1'in öğrenciye dönmesi: staj bürosu/komisyon yükler, öğrenci indirir, bildirim + e-posta eki (göç `010_imzali_ek1`) | Elle adım yok; SMTP yoksa öğrenci e-postası da `.eml` olarak kaydedilir |
+| #26 | Kurulum: Gmail ile gerçek e-posta gönderimi | Ayrı iş |
+| (bu PR) | agy orkestrası izinleri daraltıldı (agent-orchestra PR #3 ile) | Elle adım yok; agy-guard Buğra'nın onayını bekliyor |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -39,7 +40,10 @@ Son güncelleme: 2026-12-21.
 
 - agy orkestrası (`AGENTS.md`, `docs/orkestra.md`, `.opencode/agent/analyst.md`) kuruldu; agy 1.6.1 Buğra'nın PC'sinde
   girişli, `gemini-4-neon-high` ile duman testi geçti (41 sn, ~40k token). Analist modeli seçilmedi (NVIDIA NIM isteğe
-  bağlı). `doctor.mjs` CLAUDE.md bölümünü arar; talimatlar bilerek `docs/orkestra.md`'de, o satırın FAIL olması beklenir.
+  bağlı). 2026-12-21: `.claude/settings.json` izinleri daraltıldı (agent-orchestra PR #3); skill artık
+  `docs/orkestra.md`'yi CLAUDE.md bağlantısından tanır, `doctor.mjs` FAIL vermez. Bekleyen: Buğra'nın PC'sinde
+  `agy-guard.mjs` (agy ayarına komut ve `.env` yasağı; global dosya, onay gerekir) ve deny kurallarının agy 1.6.1'de
+  denenmesi.
 - `docs/kurulum.md`'deki commit edilmiş birleştirme çakışması giderildi (5d Sheets, 5e Sohbet asistanı).
 
 - Evren `/embeddings` ve `/rerank` uçlarının biçimi canlıda doğrulanmalı (hata olursa asistan metin aramasına düşer).
@@ -56,4 +60,4 @@ bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
 E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
 #17 canlı uçtan uca test düzeltmeleri + Playwright duman testi · #18 kalıcı `STORAGE_DIR`, asistan zaman aşımı 180 sn ·
-#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları.
+#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`).
