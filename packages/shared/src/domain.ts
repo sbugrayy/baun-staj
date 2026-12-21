@@ -13,6 +13,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const APPLICATION_STATUSES = [
   'taslak',
+  'on_kontrolde',
+  'on_kontrol_hatasi',
   'ai_geri_cevirdi',
   'komisyon_bekliyor',
   'duzeltme_istendi',
@@ -23,6 +25,8 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   taslak: 'Taslak',
+  on_kontrolde: 'Ön değerlendirme yapılıyor',
+  on_kontrol_hatasi: 'Ön kontrol tamamlanamadı',
   ai_geri_cevirdi: 'Ön kontrolde geri çevrildi',
   komisyon_bekliyor: 'Komisyon onayı bekliyor',
   duzeltme_istendi: 'Komisyon düzeltme istedi',

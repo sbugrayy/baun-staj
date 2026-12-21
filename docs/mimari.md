@@ -52,6 +52,12 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
 - **Takvim** (`apps/api/src/calendar/`, `packages/shared/src/academic-calendar.ts`): PDF `pdftotext` ile metne,
   LLM ile JSON'a; şema + tutarlılık kontrolünden geçmezse kaydedilmez. Aynı PDF iki kez işlenmez.
 - **Ön kontrol**: kural motoru (`checklist/rules.ts`) + belge başına tek LLM isteği (sayfa görüntüsü + form bilgisi).
+  Arka plan işi olarak çalışır (`checklist/queue.ts`, `CheckQueue`, göç `011_arka_plan_on_kontrol`): iş kaydı
+  `applications` satırının kendisidir (`status = 'on_kontrolde'`, `check_requested_at/started_at/attempts/error`),
+  pg-boss gerekmedi. `POST /submit` 202 döner ve `app.checks.kick()` çağırır; işçi satırı `FOR UPDATE SKIP LOCKED` ile
+  alır, `CHECK_CONCURRENCY` (2) kadar paralel çalışır. Sonuç yalnız `check_started_at` değişmemişse yazılır (zaman
+  aşımına uğrayan işin geç sonucu yok sayılır). `server.ts` açılışta `app.checks.start()` ile yarım kalanları alır.
+  Testlerde `submitAndWait()` (gönder + `app.checks.idle()`).
 - **Telegram**: `notify()` kaydı `telegram_status` kuyruğuna koyar, `TelegramWorker` iletir; long polling, webhook yok.
   Token yoksa `STORAGE_DIR/telegram-outbox.jsonl` + arayüzde "benzet".
 - **E-posta**: `SMTP_HOST` yoksa `.eml` `STORAGE_DIR/outbox`'a yazılır.

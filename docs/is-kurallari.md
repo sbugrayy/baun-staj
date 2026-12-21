@@ -50,6 +50,13 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 
 ## Başvuru ön kontrolü
 
+- **Arka planda çalışır** (Buğra, 2026-12-21: "öğrenci ön kontrol ekranında çok bekliyor"). "Ön kontrole gönder"
+  başvuruyu `on_kontrolde` ("Ön değerlendirme yapılıyor") yapar ve öğrenciyi hemen Başvurularım'a yönlendirir; sayfadan
+  ayrılıp dönünce durum aynı görünür, bu sırada belge ve bilgi değiştirilemez. Bitince öğrenciye sistem içi + Telegram
+  bildirimi gider (geçti → komisyona da; geri çevrildi → engelleyici bulgularla). Tek bir belgenin LLM hatası işi
+  düşürmez, madde "kontrol edilemedi" olur. İş toplamda `CHECK_JOB_TIMEOUT_MS`'i (30 dk) aşar ya da beklenmeyen bir
+  hata olursa başvuru `on_kontrol_hatasi` ("Ön kontrol tamamlanamadı") olur, öğrenci bildirim alır ve yeniden
+  gönderebilir. Sunucu iş sürerken yeniden başlarsa iş yeniden alınır (en çok 3 deneme).
 - Şablon kodları: EK-1 KDYS.FR.0296, EK-1A KDYS.FR.0297, EK-2 KDYS.FR.0298 (ilk yayın 19.03.2025, rev 00).
 - **Hocanın EK-1 Denetim Kuralları** (KDYS.FR.0296, sürüm 1, 17.10.2026): maddeler 0–22, 25, 26 (23 iptal, 24 → 0).
   Yöntem: `kural` / `model` / `model_pdf`. Kontrol listesinde `M00`–`M26` olarak, belgedeki numaralarla.

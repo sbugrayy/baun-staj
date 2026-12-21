@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { registerAuth } from './auth.js';
 import type { Checklist } from './checklist/load.js';
+import { CheckQueue } from './checklist/queue.js';
 import type { Config } from './config.js';
 import type { Sql } from './db.js';
 import { HttpError } from './lib/http.js';
@@ -20,6 +21,13 @@ import { exportRoutes } from './routes/exports.js';
 import { telegramRoutes } from './routes/telegram.js';
 import { createSheetsClient, type SheetsClient } from './sheets/client.js';
 import { createTelegramClient, type TelegramClient } from './telegram/client.js';
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Başvuru ön kontrolü kuyruğu (arka plan işleri). */
+    checks: CheckQueue;
+  }
+}
 
 export interface AppDeps {
   cfg: Config;
@@ -60,6 +68,20 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (status && status < 500) return reply.code(status).send({ error: (err as Error).message });
     req.log.error(err);
     return reply.code(500).send({ error: 'Beklenmeyen bir hata oluştu' });
+  });
+
+  const checks = new CheckQueue({
+    sql: deps.sql,
+    llm: deps.llm,
+    checklist: deps.checklist,
+    now: deps.now,
+    timeoutMs: deps.cfg.CHECK_JOB_TIMEOUT_MS,
+    concurrency: deps.cfg.CHECK_CONCURRENCY,
+    log: app.log,
+  });
+  app.decorate('checks', checks);
+  app.addHook('onClose', async () => {
+    await checks.stop();
   });
 
   await registerAuth(app, deps.sql, deps.cfg);

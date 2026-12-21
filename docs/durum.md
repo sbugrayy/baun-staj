@@ -7,8 +7,7 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #26 | Kurulum: Gmail uygulama şifresiyle gerçek e-posta gönderimi (`docs/kurulum.md` 5b) | Yalnız belge; VPS'te `.env`'e `SMTP_*`, `MAIL_FROM`, `STAJ_BUROSU_EMAIL` elle yazılır |
-| (bu PR) | agy çağrısına çağrı başına komut yasağı (`--settings`) | Elle adım yok |
+| #29 | Ön kontrol arka planda (göç `011_arka_plan_on_kontrol`): "Ön değerlendirme yapılıyor", bitince sistem içi + Telegram | Elle adım yok; isteğe bağlı `CHECK_JOB_TIMEOUT_MS`, `CHECK_CONCURRENCY` |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -34,7 +33,7 @@ Son güncelleme: 2026-12-21.
 
 ## Bekleyen işler
 
-- AI ön kontrolü canlıda 2,5–3 dk sürüyor ve istek o kadar açık kalıyor; uzarsa arka plan işine (pg-boss) taşınmalı.
+- Ön kontrol arka plan işi canlıda denenmeli: gönder → Başvurularım'da "Ön değerlendirme yapılıyor" → 2–3 dk sonra Telegram bildirimi.
 - Asistan Cumartesi sorusunda yönerge metnini ("komisyon onayına bağlı") öne çıkarabiliyor; SSS netleştirildi,
   canlıda "Yeniden indeksle" sonrası tekrar bakılmalı.
 
@@ -59,4 +58,4 @@ bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
 E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
 #17 canlı uçtan uca test düzeltmeleri + Playwright duman testi · #18 kalıcı `STORAGE_DIR`, asistan zaman aşımı 180 sn ·
-#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`) · #27 agy orkestrası izinleri daraltıldı.
+#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`) · #26 Gmail SMTP kurulumu · #27, #28 agy orkestrası izinleri daraltıldı, çağrı başına komut yasağı.

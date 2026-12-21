@@ -31,6 +31,8 @@ process.on('SIGTERM', close);
 
 await app.listen({ port: cfg.PORT, host: cfg.HOST });
 telegramWorker.start();
+// Yarım kalan ön kontrol işlerini al (sunucu iş sürerken yeniden başlamış olabilir) ve kuyruğu yokla
+app.checks.start();
 
 // Sohbet asistanının bilgi tabanını arka planda eşitle (gömme uzun sürebilir; açılışı bekletmez)
 app.assistant

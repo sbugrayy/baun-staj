@@ -1,6 +1,6 @@
 import { type ApplicationForm, type ApplicationStatus, STATUS_LABELS, trDate } from '@baun-staj/shared';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { api, errorText } from '../api';
 import { ExportBar } from '../components/ExportBar';
 import { StatusPill } from '../components/StatusPill';
@@ -15,6 +15,7 @@ interface Row {
   studentNo?: string;
   insisted?: boolean;
   lastVerdict?: string | null;
+  checkRequestedAt?: string | null;
 }
 
 export function ApplicationList() {
@@ -23,14 +24,29 @@ export function ApplicationList() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [status, setStatus] = useState(staff ? 'komisyon_bekliyor' : '');
   const [error, setError] = useState('');
+  const location = useLocation();
+  const flash = (location.state as { flash?: string } | null)?.flash;
 
+  const load = useCallback(
+    () =>
+      api
+        .get<Row[]>(`/api/applications${status ? `?status=${status}` : ''}`)
+        .then(setRows)
+        .catch((e) => setError(errorText(e))),
+    [status],
+  );
   useEffect(() => {
     setRows(null);
-    api
-      .get<Row[]>(`/api/applications${status ? `?status=${status}` : ''}`)
-      .then(setRows)
-      .catch((e) => setError(errorText(e)));
-  }, [status]);
+    load();
+  }, [load]);
+
+  // Ön değerlendirmesi süren başvuru varsa sonuç gelene kadar listeyi yenile
+  const pending = rows?.some((r) => r.status === 'on_kontrolde') ?? false;
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(load, 10_000);
+    return () => clearInterval(t);
+  }, [pending, load]);
 
   return (
     <section>
@@ -55,6 +71,7 @@ export function ApplicationList() {
         )}
       </div>
       {staff && <ExportBar status={status} canPush={user!.role === 'komisyon'} />}
+      {flash && <div className="flash">{flash}</div>}
       {error && <p className="error">{error}</p>}
       {!rows && !error && <p className="muted">Yükleniyor…</p>}
       {rows?.length === 0 && <div className="empty">{staff ? 'Bu durumda başvuru yok.' : 'Henüz başvurunuz yok. “Yeni başvuru” ile başlayın.'}</div>}
@@ -91,6 +108,7 @@ export function ApplicationList() {
                 <td>
                   <StatusPill status={r.status} />
                   {r.insisted && <span className="pill pill-warn">Israr</span>}
+                  {r.status === 'on_kontrolde' && !staff && <small className="muted block">Sonuç bildirimle gelecek</small>}
                 </td>
               </tr>
             ))}

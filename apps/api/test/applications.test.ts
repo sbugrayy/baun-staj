@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../src/db.js';
 import type { DocumentReviewInput, LlmProvider } from '../src/llm/types.js';
-import { DIGITAL_PDF, ek3Xlsx, login, multipartBody, pdfWithImages, setup, TINY_PDF, validForm } from './helpers.js';
+import { DIGITAL_PDF, ek3Xlsx, login, multipartBody, pdfWithImages, setup, TINY_PDF, validForm, submitAndWait } from './helpers.js';
 
 const STUDENT = 'ayse.yilmaz@ogr.balikesir.edu.tr';
 const OTHER_STUDENT = 'mehmet.kaya@ogr.balikesir.edu.tr';
@@ -45,9 +45,8 @@ describe('başvuru akışı (mock LLM)', () => {
   it('kurallara uyan başvuru komisyona gider; komisyon onaylar', async () => {
     const cookie = await login(app, STUDENT);
     const id = await createWithDocs(app, cookie);
-    const sub = await app.inject({ method: 'POST', url: `/api/applications/${id}/submit`, headers: { cookie } });
-    expect(sub.statusCode, sub.body).toBe(200);
-    const body = sub.json();
+    const sub = await submitAndWait(app, id, cookie);
+    const body = sub;
     const errors = body.report.findings.filter((f: { status: string; severity: string }) => f.status === 'hata' && f.severity === 'engelleyici');
     expect(errors).toEqual([]);
     expect(body.status).toBe('komisyon_bekliyor');
@@ -66,8 +65,8 @@ describe('başvuru akışı (mock LLM)', () => {
     const cookie = await login(app, STUDENT);
     // Çarşamba başlangıç, bütünleme bitişinden (14.07) önce ve 15 Temmuz'u kapsıyor: 18 iş günü
     const id = await createWithDocs(app, cookie, { ...validForm, internshipNo: 'II', startDate: '2026-07-08', endDate: '2026-08-03' });
-    const sub = await app.inject({ method: 'POST', url: `/api/applications/${id}/submit`, headers: { cookie } });
-    const body = sub.json();
+    const sub = await submitAndWait(app, id, cookie);
+    const body = sub;
     expect(body.status).toBe('ai_geri_cevirdi');
     const ids = body.report.findings.filter((f: { status: string }) => f.status === 'hata').map((f: { itemId: string }) => f.itemId);
     expect(ids).toContain('M26');
@@ -95,8 +94,8 @@ describe('başvuru akışı (mock LLM)', () => {
     const cookie = await login(app, STUDENT);
     const res = await app.inject({ method: 'POST', url: '/api/applications', headers: { cookie }, payload: { form: { ...validForm, isPaid: true }, kvkkConsent: true } });
     const id = res.json().id;
-    const sub = await app.inject({ method: 'POST', url: `/api/applications/${id}/submit`, headers: { cookie } });
-    const g01 = sub.json().report.findings.find((f: { itemId: string }) => f.itemId === 'E01');
+    const sub = await submitAndWait(app, id, cookie);
+    const g01 = sub.report.findings.find((f: { itemId: string }) => f.itemId === 'E01');
     expect(g01.status).toBe('hata');
     expect(g01.message).toContain('EK-2');
   });
@@ -201,8 +200,8 @@ describe('LLM bulguları ve denetim kuralları', () => {
       const m = multipartBody(name, buf, mime);
       await app.inject({ method: 'POST', url: `/api/applications/${id}/documents/${kind}`, headers: { cookie, ...m.headers }, payload: m.payload });
     }
-    const sub = await app.inject({ method: 'POST', url: `/api/applications/${id}/submit`, headers: { cookie } });
-    const body = sub.json();
+    const sub = await submitAndWait(app, id, cookie);
+    const body = sub;
     const f = (itemId: string) => body.report.findings.find((x: { itemId: string }) => x.itemId === itemId);
     return { body, f };
   }

@@ -7,52 +7,18 @@ import {
   type ApplicationStatus,
   type CheckReport,
   DOCUMENT_KINDS,
-  type DocumentKind,
   STATUS_LABELS,
-  toIso,
 } from '@baun-staj/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser, type SessionUser } from '../auth.js';
-import { runCheck } from '../checklist/engine.js';
-import type { CalendarEvent } from '../checklist/rules.js';
 import type { AppDeps } from '../app.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { storedFileStream } from '../lib/files.js';
 import { notify, notifyRole } from '../lib/notify.js';
-import { inspectPdf, type PdfInspection } from '../lib/pdf-inspect.js';
-import type { Sql } from '../db.js';
-import type { CheckDocument } from '../checklist/rules.js';
 
-/** Bir resim bu kadar farklı başvuruda varsa şablonun parçası (logo vb.) sayılır, tekrar sayılmaz. */
-const TEMPLATE_IMAGE_MIN_APPS = 5;
-
-/**
- * PDF'i inceler, ayrı eklenmiş resimlerin özetlerini kaydeder ve başka başvurularda
- * birebir tekrar edenleri bulur (madde 19, 20, 22: "aynı görüntü başka belgelerde tekrar etmez").
- */
-export async function inspectAndRecord(sql: Sql, applicationId: string, doc: CheckDocument): Promise<PdfInspection | null> {
-  const p = await inspectPdf(doc.path);
-  if (!p) return null;
-  await sql`DELETE FROM document_image_hashes WHERE application_id = ${applicationId} AND kind = ${doc.kind}`;
-  const imgs = p.overlayImages.filter((i) => i.sha256);
-  for (const i of imgs) {
-    await sql`
-      INSERT INTO document_image_hashes (application_id, kind, page, sha256, width, height)
-      VALUES (${applicationId}, ${doc.kind}, ${i.page}, ${i.sha256}, ${i.width}, ${i.height}) ON CONFLICT DO NOTHING`;
-  }
-  const hashes = [...new Set(imgs.map((i) => i.sha256))];
-  const rows = hashes.length
-    ? await sql<{ sha256: string; n: number }[]>`
-        SELECT sha256, count(DISTINCT application_id)::int AS n FROM document_image_hashes
-        WHERE sha256 IN ${sql(hashes)} AND application_id <> ${applicationId} GROUP BY sha256`
-    : [];
-  const duplicates = rows
-    .filter((r) => r.n > 0 && r.n < TEMPLATE_IMAGE_MIN_APPS)
-    .map((r) => ({ sha256: r.sha256, otherApplications: r.n }));
-  return { ...p, duplicates };
-}
+export { inspectAndRecord, rejectionSummary } from '../checklist/queue.js';
 
 interface ApplicationRow {
   id: string;
@@ -60,24 +26,11 @@ interface ApplicationRow {
   status: ApplicationStatus;
   form: ApplicationForm;
   insistReason: string | null;
+  checkRequestedAt: string | null;
+  checkError: string | null;
   submittedAt: string | null;
   createdAt: string;
   updatedAt: string;
-}
-
-/** AI ret bildirimi: engelleyici hataları gerekçeleriyle sıralar (Telegram'da da okunur kalsın diye kısa). */
-export function rejectionSummary(report: CheckReport, max = 5): string {
-  const errors = report.findings.filter((f) => f.status === 'hata');
-  const blocking = errors.filter((f) => f.severity === 'engelleyici');
-  const shown = [...blocking, ...errors.filter((f) => f.severity !== 'engelleyici')].slice(0, max);
-  const lines = shown.map((f) => `• ${f.title}${f.message ? `: ${f.message}` : ''}`);
-  if (errors.length > shown.length) lines.push(`… ve ${errors.length - shown.length} madde daha`);
-  return [
-    `Ön kontrol ${blocking.length} engelleyici sorun buldu:`,
-    ...lines,
-    '',
-    'Düzeltip yeniden gönderebilir ya da bulgulara katılmıyorsanız gerekçe yazarak komisyona iletebilirsiniz.',
-  ].join('\n');
 }
 
 function decisionText(decision: 'onayla' | 'reddet' | 'duzeltme', note?: string): string {
@@ -90,7 +43,7 @@ function decisionText(decision: 'onayla' | 'reddet' | 'duzeltme', note?: string)
   return note ? `${base}\n\nKomisyon notu: ${note}` : base;
 }
 
-const EDITABLE: ApplicationStatus[] = ['taslak', 'ai_geri_cevirdi', 'duzeltme_istendi'];
+const EDITABLE: ApplicationStatus[] = ['taslak', 'on_kontrol_hatasi', 'ai_geri_cevirdi', 'duzeltme_istendi'];
 
 const createSchema = z.object({ form: applicationFormSchema, kvkkConsent: z.literal(true, { errorMap: () => ({ message: 'KVKK açık rızası gerekli' }) }) });
 const kindParam = z.object({ id: z.string().uuid(), kind: z.enum(DOCUMENT_KINDS) });
@@ -102,6 +55,7 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
   async function load(id: string, user: SessionUser): Promise<ApplicationRow> {
     const [row] = await sql<ApplicationRow[]>`
       SELECT id, student_id AS "studentId", status, form, insist_reason AS "insistReason",
+             check_requested_at AS "checkRequestedAt", check_error AS "checkError",
              submitted_at AS "submittedAt", created_at AS "createdAt", updated_at AS "updatedAt"
       FROM applications WHERE id = ${id}`;
     if (!row) throw notFound('Başvuru');
@@ -118,7 +72,8 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const { status } = z.object({ status: z.string().optional() }).parse(req.query);
     if (user.role === 'ogrenci') {
       return sql`
-        SELECT id, status, form, submitted_at AS "submittedAt", updated_at AS "updatedAt"
+        SELECT id, status, form, submitted_at AS "submittedAt", updated_at AS "updatedAt",
+               check_requested_at AS "checkRequestedAt", check_error AS "checkError"
         FROM applications WHERE student_id = ${user.id} ORDER BY created_at DESC`;
     }
     return sql`
@@ -263,56 +218,23 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     return { ok: true };
   });
 
-  // Gönder: AI ön kontrolü çalıştırır
-  app.post('/api/applications/:id/submit', async (req) => {
+  // Gönder: başvuruyu ön kontrol kuyruğuna koyar. AI kontrolü arka planda çalışır (Evren'de dakikalar sürebilir);
+  // öğrenci beklemez, sonuç sistem içi ve Telegram bildirimiyle gelir.
+  app.post('/api/applications/:id/submit', async (req, reply) => {
     const user = requireUser(req, 'ogrenci');
     const { id } = idParam.parse(req.params);
     const row = await load(id, user);
+    if (row.status === 'on_kontrolde') throw new HttpError(409, 'Başvurunuz zaten ön değerlendirmede');
     if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Başvuru zaten gönderildi');
-
-    const documents = await sql<{ kind: DocumentKind; mimeType: string; path: string; uploadedAt: string }[]>`
-      SELECT kind, mime_type AS "mimeType", storage_path AS path,
-             to_char(uploaded_at AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD"T"HH24:MI:SS') AS "uploadedAt"
-      FROM application_documents WHERE application_id = ${id}`;
-    const holidays = await sql<{ date: string; name: string }[]>`SELECT date, name FROM holidays ORDER BY date`;
-    const calendar = await sql<CalendarEvent[]>`
-      SELECT academic_year AS "academicYear", kind, title, start_date AS start, end_date AS "end" FROM academic_calendar_events WHERE approved`;
-    const approved = await sql<{ no: string }[]>`
-      SELECT form->>'internshipNo' AS no FROM applications
-      WHERE student_id = ${user.id} AND status = 'komisyon_onayladi' AND id <> ${id}`;
-
-    const report = await runCheck({
-      checklist: deps.checklist,
-      provider: deps.llm,
-      ctx: {
-        form: applicationFormSchema.parse(row.form),
-        user: { fullName: user.fullName, studentNo: user.studentNo, department: user.department },
-        documents: [...documents],
-        holidays: [...holidays],
-        calendar: [...calendar],
-        approvedInternshipNos: approved.map((a) => a.no),
-        today: toIso(deps.now()),
-      },
-      inspect: (doc) => inspectAndRecord(sql, id, doc),
-      log: (msg, err) => req.log.warn({ err }, msg),
-    });
-
-    const status: ApplicationStatus = report.verdict === 'gecti' ? 'komisyon_bekliyor' : 'ai_geri_cevirdi';
-    await sql.begin(async (tx) => {
-      await tx`INSERT INTO check_runs (application_id, verdict, report, model) VALUES (${id}, ${report.verdict}, ${tx.json(report as never)}, ${report.model ?? null})`;
-      await tx`
-        UPDATE applications SET status = ${status}, insist_reason = NULL, updated_at = now(),
-          submitted_at = CASE WHEN ${status} = 'komisyon_bekliyor' THEN now() ELSE submitted_at END
-        WHERE id = ${id}`;
-    });
-    await event(id, user.id, report.verdict === 'gecti' ? 'on_kontrol_gecti' : 'on_kontrol_geri_cevirdi');
-    if (status === 'komisyon_bekliyor') {
-      await notify(sql, user.id, 'Başvurunuz ön kontrolden geçti', 'Başvurunuz komisyon onayına gönderildi. Karar verilince bildirim alacaksınız.', `/basvurular/${id}`);
-      await notifyRole(sql, 'komisyon', 'Yeni staj başvurusu', `${user.fullName} başvurusu ön kontrolden geçti.`, `/basvurular/${id}`);
-    } else {
-      await notify(sql, user.id, 'Başvurunuz ön kontrolde geri çevrildi', rejectionSummary(report), `/basvurular/${id}`);
-    }
-    return { status, report };
+    const [queued] = await sql`
+      UPDATE applications SET status = 'on_kontrolde', check_requested_at = now(), check_started_at = NULL,
+        check_attempts = 0, check_error = NULL, updated_at = now()
+      WHERE id = ${id} AND status IN ${sql(EDITABLE)} RETURNING id`;
+    if (!queued) throw new HttpError(409, 'Başvuru zaten gönderildi');
+    await event(id, user.id, 'on_kontrole_gonderildi');
+    app.checks.kick();
+    reply.code(202);
+    return { status: 'on_kontrolde' as ApplicationStatus };
   });
 
   // Israr: AI geri çevirmesine rağmen gerekçeyle komisyona gönder
