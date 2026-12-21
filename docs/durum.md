@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #26 | Kurulum: Gmail ile gerçek e-posta gönderimi | Ayrı iş |
+| #26 | Kurulum: Gmail uygulama şifresiyle gerçek e-posta gönderimi (`docs/kurulum.md` 5b) | Yalnız belge; VPS'te `.env`'e `SMTP_*`, `MAIL_FROM`, `STAJ_BUROSU_EMAIL` elle yazılır |
 | (bu PR) | agy orkestrası izinleri daraltıldı (agent-orchestra PR #3 ile) | Elle adım yok; agy-guard Buğra'nın onayını bekliyor |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
@@ -29,7 +29,7 @@ Son güncelleme: 2026-12-21.
   iletildi, .eml), Mehmet Kaya Staj-II 06.07–03.08.2026 (defter kabul, sicil fişi yüklü, süre 15.01.2027'ye uzatıldı),
   bir deneme Sheets aktarımı (dosya modu). İstenirse silinebilir.
 - Eksik ortam değerleri: `TELEGRAM_BOT_TOKEN` ve `PUBLIC_URL` (Buğra @BotFather'dan alacak; adımlar `docs/kurulum.md` 5c), Google servis hesabı
-  (`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`). Yokken ilgili modüller deneme modunda çalışır.
+  (`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`), Gmail SMTP (`SMTP_*`, `MAIL_FROM`, `STAJ_BUROSU_EMAIL`; adımlar 5b). Yokken ilgili modüller deneme modunda çalışır.
 - Evren anahtarı `.env`'de, şartlar onaylı, `LLM_PROVIDER=openai`. 2026-27 takvimi canlıda onaylandı.
 
 ## Bekleyen işler

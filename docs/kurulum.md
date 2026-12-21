@@ -111,6 +111,51 @@ STAJ_BUROSU_EMAIL=gercek-staj-burosu@ornek.edu.tr
 
 Deneme sırasında `STAJ_BUROSU_EMAIL`'i kendi adresinize ayarlayın; aksi halde örnek adres kullanılır.
 
+### Gmail ile gönderim
+
+1. Mümkünse yalnız bu sistem için ayrı bir Gmail hesabı kullanın: uygulama şifresi o hesabın tüm posta kutusuna
+   erişim verir.
+2. *Google hesabı → Güvenlik → 2 Adımlı Doğrulama* ayarını açın (kapalıyken uygulama şifresi üretilemez).
+3. [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) adresinden yeni bir uygulama şifresi
+   oluşturun (ad olarak ör. `baun-staj` verin). Ekranda boşluklu gösterilen 16 harfi **boşluksuz** kopyalayın; sohbete,
+   koda ya da GitHub'a yapıştırmayın.
+4. Sunucuda `cd ~/baun-staj && nano .env` ile `.env` dosyasını açın. Dosya `.env.example`'dan kopyalandıysa `SMTP_*`,
+   `MAIL_FROM` ve `STAJ_BUROSU_EMAIL` satırları zaten vardır: yenisini eklemeyin, o satırları doldurun. Gmail gönderen
+   adresini giriş yapılan hesapla değiştirdiğinden `MAIL_FROM` içinde aynı Gmail adresi yazmalıdır:
+
+```bash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587                                  # 465 için SMTP_SECURE=true
+SMTP_SECURE=false                              # 587'de STARTTLS
+SMTP_USER=adres@gmail.com
+SMTP_PASS=<16-harf>                            # boşluksuz uygulama şifresi
+MAIL_FROM="BAÜ Bilgisayar Müh. Staj Komisyonu <adres@gmail.com>"
+STAJ_BUROSU_EMAIL=kendi-adresiniz@ornek.com    # deneme için kendi adresiniz
+```
+
+   Kaydedip çıktıktan sonra şifreyi gizleyerek satırları kontrol edin:
+
+```bash
+grep -E '^(SMTP_|MAIL_FROM|STAJ_BUROSU)' .env | sed 's/^SMTP_PASS=.*/SMTP_PASS=***/'
+```
+
+5. `docker compose up -d api` çalıştırın. `docker compose restart api` **yetmez**: `.env`'yi yeniden okumaz, konteyner
+   yeniden oluşturulmalıdır.
+6. Arayüzü açmadan SMTP bağlantısını doğrulayın:
+
+```bash
+docker compose exec api node -e "require('nodemailer').createTransport({host:process.env.SMTP_HOST,port:+process.env.SMTP_PORT,secure:process.env.SMTP_SECURE==='true',auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}}).verify().then(()=>console.log('SMTP tamam'),e=>console.error(e.message))"
+```
+
+   Çıktıda `SMTP tamam` görünmelidir. `535` hatası gelirse uygulama şifresi yanlıştır (boşluk kalmış olabilir) ya da
+   2 Adımlı Doğrulama kapalıdır.
+7. Arayüzdeki **Staj bürosu** ekranından gönderim yapın; gelen kutusunu ve spam klasörünü kontrol edin. Çalıştığını
+   gördükten sonra `.env`'deki `STAJ_BUROSU_EMAIL` satırını gerçek staj bürosu adresine çevirin ve yeniden
+   `docker compose up -d api` çalıştırın.
+
+Ücretsiz Gmail hesapları günde yaklaşık 500 e-postaya izin verir; Google hesabı şifresi değiştiğinde mevcut uygulama
+şifreleri iptal olur ve yeniden üretilip `.env`'e yazılması gerekir.
+
 ## 5c. Telegram botu (isteğe bağlı)
 
 1. Telegram'da **@BotFather**'a `/newbot` yazın, ad ve `_bot` ile biten bir kullanıcı adı verin (ör. `baun_staj_bot`).
