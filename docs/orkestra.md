@@ -34,7 +34,7 @@ Mimari, plan, inceleme ve testler şefte kalır. agy'nin uyduğu kurallar [AGENT
 3. agy'yi proje kökünden, uzun zaman aşımıyla (10 dakikaya kadar) çalıştır:
 
    ```bash
-   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits --output-format json
+   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits --output-format json --settings '{"permissions":{"deny":["command(*)"]}}'
    ```
 
    `<model-id>` yerine `agy models` listesinden bir kimlik yaz. Model seçimi (Buğra, 2026-12-20): varsayılan Claude
@@ -72,7 +72,8 @@ kurulumu isteğe bağlı).
 - Claude Code izinleri (`.claude/settings.json`) dardır: onaysız yalnız `agy -p "Read .orchestra/tasks/...` ve
   `opencode run --agent analyst ...` çalışır; agy'de `--dangerously-skip-permissions` ve `--mode auto` yasaktır.
   Komutu bu biçimde başlat, yoksa onay sorulur.
-- agy'nin kendi ayarında komut ve `.env` yasağı: `node <skill>/scripts/agy-guard.mjs --project .` ayar dosyasına
-  `command(*)` ve `read_file(<proje>/.env)` deny kurallarını yazar (dosya globaldir, Buğra'nın onayıyla çalıştırılır;
-  durum için `docs/durum.md`). agy bir komutu ya da `.env` okumasını reddederse sebep budur: brifi o adım
-  gerekmeyecek şekilde değiştir, komutları şef çalıştırır.
+- Komut yasağı çağrı başınadır: `--settings '{"permissions":{"deny":["command(*)"]}}'` yalnız o çalıştırmada geçerli,
+  diske yazılmaz. Buğra (2026-12-21): agy diğer projelerde komut çalıştırabilsin, agy'nin işini şef denetler; bu yüzden
+  global ayarda `command(*)` yok. `.env` yasağı globaldir: `agy-guard.mjs` Buğra'nın PC'sindeki ayara
+  `read_file(C:\Users\bugra\Documents\GitHub\baun-staj\.env)` yazdı (2026-12-21, denendi, çalışıyor). agy bir komutu ya
+  da `.env` okumasını reddederse sebep budur: brifi o adım gerekmeyecek şekilde değiştir, komutları şef çalıştırır.
