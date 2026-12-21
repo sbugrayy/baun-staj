@@ -7,19 +7,18 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Yüklenen dosyaların kalıcı birime yazılması (`STORAGE_DIR`), asistan zaman aşımı 90→180 sn | VPS'e çekilip seed yeniden çalışmalı |
+| (bu PR) | Dosyası kaybolan defter/sicil fişinde yeniden incelemeyi engelle; seed bitmiş staj dosyalarını da onarır | VPS'e çekilip seed yeniden çalışmalı (Can'ın defteri yeniden incelenir, ~2 dk) |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
-- VPS'te PR #17'ye kadar her şey çekili, seed çalıştı (2026-12-20).
-- **Kalıcı depolama hatası (2026-12-21 canlı testinde bulundu):** `.env`'deki `STORAGE_DIR=./storage` env_file ile
-  Dockerfile'daki `/data/storage`'ı eziyordu; yüklenen her dosya container içine yazılıp her `--build`'de siliniyordu
-  (canlıda bu yüzden örnek dosyalar "yoktu"). Bu PR compose'da `STORAGE_DIR: /data/storage` sabitler. Çektikten sonra:
-  `git pull && docker compose up -d --build && docker compose exec api node dist/scripts/seed.js` (seed örnek
-  dosyaları kalıcı birime yeniden yazar). Düzeltmeden önce yüklenen dosyalar kalıcı olarak kayıptır: 12-20 E2E
-  kayıtlarının (Ayşe EK-1, Mehmet EK-1/EK-3, defter, sicil fişi) ve staj bürosu Excel'inin indirmesi 404 verir.
-- Asistan canlıda 90 sn'de "The operation was aborted due to timeout" ile düşüyordu (gemma-4-31b yavaş). Varsayılan
-  `LLM_TIMEOUT_MS` 180 sn oldu; VPS `.env`'inde `LLM_TIMEOUT_MS=90000` varsa 180000 yapılmalı.
+- VPS'te PR #18'e kadar her şey çekili, seed çalıştı (2026-12-21). Dosyalar artık kalıcı `storage` biriminde
+  (`STORAGE_DIR` compose'da sabit), `LLM_TIMEOUT_MS=180000`.
+- 2026-12-21 canlı doğrulama: defter AI özeti 2 dk'da tamamlandı, asistan 58 sn'de LLM yanıtı verdi, staj bürosu
+  gönderimi (Zeynep, dosya modu) kaydedildi ve Excel indi; EK-1'i kayıp başvuru (Mehmet) 409 ile engellendi.
+- PR #18'den önce yüklenen dosyalar kalıcı olarak kayıptır: 12-20 E2E kayıtları (Ayşe EK-1, Mehmet EK-1/EK-3, defter,
+  sicil fişi) ve 12-20 staj bürosu Excel'i 404 verir. Örnek bitmiş stajların (Can 2026) dosyalarını bu PR'daki seed
+  onarır; Can'ın defter raporu 12-21 testinde dosyasız incelenip boş rapora dönmüştü, seed onu yeniden inceler.
+- Zeynep'in örnek başvurusu 12-21 testinde staj bürosuna gönderildi (bekleyenler listesinden çıktı).
 - Canlıdaki eski örnek kayıtlar seed değişikliğinden etkilenmez: Zeynep 19 gün, Elif haftada 2 gün ve sınav haftasıyla
   çakışan tarihlerle durur. Temiz örnek isteniyorsa o başvurular elle silinip seed yeniden çalıştırılır (Buğra'nın kararı).
 - 2026-12-20 canlı testinde oluşan kayıtlar ("E2E test" gerekçeli): Ayşe Yılmaz Staj-I (onaylı, staj bürosuna

@@ -23,7 +23,7 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type SessionUser } from '../auth.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
-import { storedFileStream } from '../lib/files.js';
+import { fileExists, LOST_FILE, storedFileStream } from '../lib/files.js';
 import { notify, notifyRole } from '../lib/notify.js';
 import { effectiveDeadline, enabledOptionalRules, logbookDeadlineSetting, reviewEvaluation } from '../logbook/evaluation.js';
 import { reportHeadline, reviewLogbook } from '../logbook/service.js';
@@ -266,6 +266,8 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     await loadApp(id, user);
     const lb = await loadLogbook(id);
     if (!lb) throw notFound('Staj defteri');
+    // Dosyası kaybolmuş defteri incelemek boş bir raporu öncekinin üzerine yazar (canlı, 2026-12-21).
+    if (!(await fileExists(lb.storagePath))) throw new HttpError(404, LOST_FILE('Staj defteri'));
     return { report: await reviewLogbook(reviewDeps, lb.id) };
   });
 
@@ -384,8 +386,9 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const user = requireUser(req, 'komisyon');
     const { id } = idParam.parse(req.params);
     await loadApp(id, user);
-    const [ev] = await sql`SELECT 1 FROM evaluation_forms WHERE application_id = ${id}`;
+    const [ev] = await sql<{ storagePath: string | null }[]>`SELECT storage_path AS "storagePath" FROM evaluation_forms WHERE application_id = ${id}`;
     if (!ev) throw notFound('Sicil fişi');
+    if (ev.storagePath && !(await fileExists(ev.storagePath))) throw new HttpError(404, LOST_FILE('Sicil fişi'));
     return { aiReport: await reviewEvaluation(reviewDeps, id) };
   });
 
