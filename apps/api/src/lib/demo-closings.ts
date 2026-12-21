@@ -4,8 +4,9 @@ import { type ApplicationForm, gunAdi, listWorkdays, trDate } from '@baun-staj/s
 import type { Sql } from '../db.js';
 import type { LlmProvider } from '../llm/types.js';
 import { reviewEvaluation } from '../logbook/evaluation.js';
-import { reviewLogbook } from '../logbook/service.js';
+import { type ReviewDeps, reviewLogbook } from '../logbook/service.js';
 import { rowFromForm, studentEk3Template } from '../mail/ek3.js';
+import { fileExists } from './files.js';
 import { fakeTckn, simplePdf } from './demo-applications.js';
 
 /**
@@ -161,6 +162,119 @@ const DEMOS: ClosingDemo[] = [
   },
 ];
 
+type Holiday = { date: string; name: string };
+
+/** Örnek bitmiş stajın dosyaları (EK-1, EK-3, defter, varsa sicil fişi); ilk eklemede ve onarımda aynı içerik. */
+async function closingFiles(d: (typeof DEMOS)[number], holidays: readonly Holiday[]) {
+  const f = d.form;
+  const ek1 = simplePdf([
+    'EK-1 ZORUNLU STAJ KABUL FORMU (YAZ)  KDYS.FR.0296  Rev. 00',
+    'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
+    `Adi Soyadi: ${ascii(f.fullName)}   Ogrenci No: ${f.studentNo}`,
+    `Staj-${f.internshipNo}  Baslama: ${f.startDate}  Bitis: ${f.endDate}  Gun: ${f.declaredDays}`,
+    `Isyeri: ${ascii(f.companyName)}`,
+    'Isyeri Yetkilisi: Imza / Kase  [imzali]',
+  ]);
+  const ek3 = await studentEk3Template(rowFromForm(f, 'Bilgisayar Mühendisliği'));
+  const workdays = listWorkdays(f.startDate, f.endDate, { saturday: f.saturdayIncluded, holidays: [...holidays] });
+  const entries = d.entries(workdays, holidays.map((h) => h.date));
+  const pdf = multiPagePdf([
+    [
+      'BALIKESIR UNIVERSITESI MUHENDISLIK FAKULTESI',
+      'BILGISAYAR MUHENDISLIGI BOLUMU',
+      `STAJ DEFTERI - STAJ-${f.internshipNo}`,
+      '',
+      'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
+      '',
+      `Ogrencinin Adi Soyadi: ${f.fullName}`,
+      `Ogrenci No: ${f.studentNo}`,
+      `Staj Yeri: ${f.companyName}`,
+      `Staj Tarihleri: ${trDate(f.startDate)} - ${trDate(f.endDate)} (${f.declaredDays} is gunu)`,
+      `Staj Sorumlusu: ${d.supervisor}`,
+    ],
+    ...entries.map((e) => [
+      `Tarih: ${trDate(e.date)} ${gunAdi(e.date)}`,
+      '',
+      'Yapilan Calisma:',
+      ...e.lines,
+      '',
+      `Staj Sorumlusu: ${d.supervisor}   Imza / Kase [imzali]`,
+    ]),
+  ]);
+  let evaluation: Buffer | undefined;
+  if (d.evaluation) {
+    const e = d.evaluation;
+    evaluation = simplePdf([
+      'STAJ SICIL FISI (ISYERI DEGERLENDIRME FORMU)',
+      'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
+      `Ogrenci: ${ascii(f.fullName)}`,
+      `Ogrenci No: ${f.studentNo}`,
+      `Isyeri: ${ascii(f.companyName)}`,
+      `Staj: ${trDate(f.startDate)} - ${trDate(f.endDate)}`,
+      `Devam ettigi gun: ${e.attendedDays}   Devamsizlik: ${e.absentDays}`,
+      'Ise ilgi: Pekiyi   Sorumluluk: Pekiyi   Ogrenme hizi: Iyi   Iletisim: Pekiyi',
+      `Genel degerlendirme: ${e.result === 'olumlu' ? 'BASARILI' : 'BASARISIZ'}`,
+      `Staj Sorumlusu: ${ascii(d.supervisor)}   Imza [imzali]${e.stamped ? '   Kase [kaseli]' : ''}`,
+    ]);
+  }
+  return { ek1, ek3, logbook: pdf, evaluation };
+}
+
+/**
+ * Daha önce eklenmiş örnek bitmiş stajın diskte kaybolan dosyalarını yeniden yazar. Canlıda dosyalar
+ * container içine yazılıp her derlemede siliniyordu (STORAGE_DIR, 2026-12-21). Yalnız seed'in eklediği
+ * ("örnek veri" notlu) başvurulara dokunur; aynı tarihli gerçek/test kaydı onarılmaz. Defter dosyası
+ * kaybolmuşsa defter yeniden incelenir (dosyasız incelemenin boş raporu üzerine yazılır).
+ */
+async function repairClosingFiles(deps: ReviewDeps, storageDir: string, id: string, d: (typeof DEMOS)[number], holidays: Holiday[]): Promise<number> {
+  const { sql } = deps;
+  const [demo] = await sql`SELECT 1 FROM application_events WHERE application_id = ${id} AND type = 'olusturuldu' AND note = 'örnek veri'`;
+  if (!demo) return 0;
+  const docs = await sql<{ kind: string; storagePath: string }[]>`
+    SELECT kind, storage_path AS "storagePath" FROM application_documents WHERE application_id = ${id}`;
+  const [lb] = await sql<{ id: string; storagePath: string }[]>`SELECT id, storage_path AS "storagePath" FROM logbooks WHERE application_id = ${id}`;
+  const [ev] = await sql<{ storagePath: string | null }[]>`SELECT storage_path AS "storagePath" FROM evaluation_forms WHERE application_id = ${id}`;
+  const lostDocs = [];
+  for (const doc of docs) if (!(await fileExists(doc.storagePath))) lostDocs.push(doc);
+  const lostLogbook = !!lb && !(await fileExists(lb.storagePath));
+  const lostEvaluation = !!ev?.storagePath && !!d.evaluation && !(await fileExists(ev.storagePath));
+  if (!lostDocs.length && !lostLogbook && !lostEvaluation) return 0;
+
+  const files = await closingFiles(d, holidays);
+  let fixed = 0;
+  if (lostDocs.length) {
+    const dir = path.resolve(storageDir, 'applications', id);
+    await mkdir(dir, { recursive: true });
+    for (const doc of lostDocs) {
+      const content = doc.kind === 'ek3' ? files.ek3 : doc.kind === 'ek1' ? files.ek1 : null;
+      if (!content) continue;
+      const file = path.join(dir, doc.kind === 'ek3' ? 'ek3-demo.xlsx' : 'ek1-demo.pdf');
+      await writeFile(file, content);
+      await sql`UPDATE application_documents SET storage_path = ${file}, size_bytes = ${content.length}
+                WHERE application_id = ${id} AND kind = ${doc.kind}`;
+      fixed++;
+    }
+  }
+  if (lostEvaluation && files.evaluation) {
+    const dir = path.resolve(storageDir, 'evaluation-forms', id);
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'sicil-demo.pdf');
+    await writeFile(file, files.evaluation);
+    await sql`UPDATE evaluation_forms SET storage_path = ${file}, size_bytes = ${files.evaluation.length} WHERE application_id = ${id}`;
+    fixed++;
+  }
+  if (lostLogbook && lb) {
+    const dir = path.resolve(storageDir, 'logbooks', id);
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'defter-v1-demo.pdf');
+    await writeFile(file, files.logbook);
+    await sql`UPDATE logbooks SET storage_path = ${file}, size_bytes = ${files.logbook.length} WHERE id = ${lb.id}`;
+    await reviewLogbook(deps, lb.id);
+    fixed++;
+  }
+  return fixed;
+}
+
 /** Örnek bitmiş stajları (onaylı başvuru + staj bürosu kaydı + defter + gerekirse sicil fişi) ekler. Varsa atlar. */
 export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmProvider, now = () => new Date()): Promise<number> {
   const [komisyon] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'komisyon' ORDER BY email LIMIT 1`;
@@ -174,8 +288,11 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
     const [u] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${d.email}`;
     if (!u) continue;
     const f = d.form;
-    const [exists] = await sql`SELECT 1 FROM applications WHERE student_id = ${u.id} AND start_date = ${f.startDate}`;
-    if (exists) continue;
+    const [exists] = await sql<{ id: string }[]>`SELECT id FROM applications WHERE student_id = ${u.id} AND start_date = ${f.startDate}`;
+    if (exists) {
+      await repairClosingFiles({ sql, llm, now, log: (m, err) => console.warn(m, err) }, storageDir, exists.id, d, [...holidays]);
+      continue;
+    }
 
     const [a] = await sql<{ id: string }[]>`
       INSERT INTO applications (student_id, status, form, internship_type, start_date, end_date, kvkk_consent_at, submitted_at, created_at)
@@ -185,19 +302,13 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
     const id = a!.id;
     const dir = path.resolve(storageDir, 'applications', id);
     await mkdir(dir, { recursive: true });
-    const ek1 = simplePdf([
-      'EK-1 ZORUNLU STAJ KABUL FORMU (YAZ)  KDYS.FR.0296  Rev. 00',
-      'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-      `Adi Soyadi: ${ascii(f.fullName)}   Ogrenci No: ${f.studentNo}`,
-      `Staj-${f.internshipNo}  Baslama: ${f.startDate}  Bitis: ${f.endDate}  Gun: ${f.declaredDays}`,
-      `Isyeri: ${ascii(f.companyName)}`,
-      'Isyeri Yetkilisi: Imza / Kase  [imzali]',
-    ]);
+    const files = await closingFiles(d, holidays);
+    const ek1 = files.ek1;
     const ek1Path = path.join(dir, 'ek1-demo.pdf');
     await writeFile(ek1Path, ek1);
     await sql`INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path)
               VALUES (${id}, 'ek1', ${`EK-1_${f.studentNo}.pdf`}, 'application/pdf', ${ek1.length}, ${ek1Path})`;
-    const ek3 = await studentEk3Template(rowFromForm(f, 'Bilgisayar Mühendisliği'));
+    const ek3 = files.ek3;
     const ek3Path = path.join(dir, 'ek3-demo.xlsx');
     await writeFile(ek3Path, ek3);
     await sql`INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path)
@@ -222,31 +333,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
               VALUES (${dispatchId}, ${id}, ${++rowNo}, 'form', 'ek1')`;
 
     // Staj defteri: kapak + her gün bir sayfa
-    const workdays = listWorkdays(f.startDate, f.endDate, { saturday: f.saturdayIncluded, holidays: [...holidays] });
-    const entries = d.entries(workdays, holidays.map((h) => h.date));
-    const pdf = multiPagePdf([
-      [
-        'BALIKESIR UNIVERSITESI MUHENDISLIK FAKULTESI',
-        'BILGISAYAR MUHENDISLIGI BOLUMU',
-        `STAJ DEFTERI - STAJ-${f.internshipNo}`,
-        '',
-        'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-        '',
-        `Ogrencinin Adi Soyadi: ${f.fullName}`,
-        `Ogrenci No: ${f.studentNo}`,
-        `Staj Yeri: ${f.companyName}`,
-        `Staj Tarihleri: ${trDate(f.startDate)} - ${trDate(f.endDate)} (${f.declaredDays} is gunu)`,
-        `Staj Sorumlusu: ${d.supervisor}`,
-      ],
-      ...entries.map((e) => [
-        `Tarih: ${trDate(e.date)} ${gunAdi(e.date)}`,
-        '',
-        'Yapilan Calisma:',
-        ...e.lines,
-        '',
-        `Staj Sorumlusu: ${d.supervisor}   Imza / Kase [imzali]`,
-      ]),
-    ]);
+    const pdf = files.logbook;
     const lbDir = path.resolve(storageDir, 'logbooks', id);
     await mkdir(lbDir, { recursive: true });
     const lbPath = path.join(lbDir, 'defter-v1-demo.pdf');
@@ -260,18 +347,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
 
     if (d.evaluation) {
       const e = d.evaluation;
-      const ev = simplePdf([
-        'STAJ SICIL FISI (ISYERI DEGERLENDIRME FORMU)',
-        'SAHTE ORNEK VERI - GERCEK KISI VE KURUMLA ILGISI YOKTUR',
-        `Ogrenci: ${ascii(f.fullName)}`,
-        `Ogrenci No: ${f.studentNo}`,
-        `Isyeri: ${ascii(f.companyName)}`,
-        `Staj: ${trDate(f.startDate)} - ${trDate(f.endDate)}`,
-        `Devam ettigi gun: ${e.attendedDays}   Devamsizlik: ${e.absentDays}`,
-        'Ise ilgi: Pekiyi   Sorumluluk: Pekiyi   Ogrenme hizi: Iyi   Iletisim: Pekiyi',
-        `Genel degerlendirme: ${e.result === 'olumlu' ? 'BASARILI' : 'BASARISIZ'}`,
-        `Staj Sorumlusu: ${ascii(d.supervisor)}   Imza [imzali]${e.stamped ? '   Kase [kaseli]' : ''}`,
-      ]);
+      const ev = files.evaluation!;
       const evDir = path.resolve(storageDir, 'evaluation-forms', id);
       await mkdir(evDir, { recursive: true });
       const evPath = path.join(evDir, 'sicil-demo.pdf');

@@ -1,3 +1,4 @@
+import { rename } from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../src/db.js';
@@ -148,6 +149,19 @@ describe('staj defteri ve sicil fişi', () => {
     expect(st.statusCode).toBe(403);
     const r2 = (await app.inject({ method: 'POST', url: `/api/applications/${id}/logbook/review`, headers: { cookie: komisyon } })).json();
     expect(r2.report.ai).not.toBeNull();
+  });
+
+  it('defter dosyası diskte yoksa yeniden inceleme 404 verir, önceki rapor korunur', async () => {
+    const [lb] = await sql<{ storagePath: string }[]>`SELECT storage_path AS "storagePath" FROM logbooks WHERE application_id = ${id}`;
+    const backup = `${lb!.storagePath}.yedek`;
+    await rename(lb!.storagePath, backup);
+    const before = await sql`SELECT count(*)::int AS n FROM logbook_reviews`;
+    const res = await app.inject({ method: 'POST', url: `/api/applications/${id}/logbook/review`, headers: { cookie: komisyon } });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error).toContain('bulunamadı');
+    const after = await sql`SELECT count(*)::int AS n FROM logbook_reviews`;
+    expect(after[0]!.n).toBe(before[0]!.n);
+    await rename(backup, lb!.storagePath);
   });
 
   it('komisyon eksik günü gerekçeyle sayar; karar öğrenciye bildirilir ve defter kilitlenir', async () => {
