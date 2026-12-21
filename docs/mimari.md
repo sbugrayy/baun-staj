@@ -13,7 +13,7 @@ pnpm monorepo, TypeScript, Node 22.
 | `apps/web` | React 19 + Vite + React Router; sayfalar `src/pages/` |
 | `packages/shared` | Ortak tipler ve saf fonksiyonlar: iş günü, tatiller, akademik takvim kuralı, defter denetimi, doğrulayıcılar, evrak listesi |
 | `config/kontrol-listesi.yaml` | Ön kontrol maddeleri, koddan bağımsız |
-| `infra/`, `docker-compose*.yml`, `Dockerfile` | Caddy + Docker Compose dağıtımı |
+| `infra/`, `docker-compose*.yml`, `Dockerfile` | Caddy + Docker Compose dağıtımı. Caddy `/assets/*`'i kalıcı, `index.html` ve `version.json`'u `no-cache` sunar; web her sayfa geçişinde ve sekmeye dönüşte `version.json`'a bakıp yeni derlemede kendini yeniler (`apps/web/src/version.ts`). API yanıtları `no-store`. |
 
 İlke: kesin hesap (tarih, iş günü, biçim, eşleşme) `packages/shared`'de saf fonksiyon olarak yazılır ve test edilir;
 LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.

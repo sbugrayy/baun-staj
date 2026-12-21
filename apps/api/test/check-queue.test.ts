@@ -66,7 +66,9 @@ describe('ön kontrol arka planda çalışır', () => {
     expect(sub.json().status).toBe('on_kontrolde');
 
     // Sayfadan ayrılıp dönünce de durum korunur
-    const list = (await app.inject({ method: 'GET', url: '/api/applications', headers: { cookie } })).json();
+    const listRes = await app.inject({ method: 'GET', url: '/api/applications', headers: { cookie } });
+    expect(listRes.headers['cache-control']).toBe('no-store'); // tarayıcı eski durumu göstermesin
+    const list = listRes.json();
     expect(list.find((a: { id: string }) => a.id === id)).toMatchObject({ status: 'on_kontrolde' });
     const detail = (await app.inject({ method: 'GET', url: `/api/applications/${id}`, headers: { cookie } })).json();
     expect(detail).toMatchObject({ status: 'on_kontrolde', editable: false, lastCheck: null });

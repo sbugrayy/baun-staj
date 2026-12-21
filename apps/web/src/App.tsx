@@ -16,11 +16,13 @@ import { Logbooks } from './pages/Logbooks';
 import { Notifications } from './pages/Notifications';
 import { SampleTemplates } from './pages/SampleTemplates';
 import { useSession } from './session';
+import { useReloadOnNewVersion } from './version';
 
 export function App() {
   const { user, loading, logout } = useSession();
   const navigate = useNavigate();
   const [unread, setUnread] = useState(0);
+  useReloadOnNewVersion();
 
   useEffect(() => {
     if (!user) return;
