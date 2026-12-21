@@ -53,8 +53,27 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          anahtar=$(printf '%s' "$VPS_SSH_KEY" | tr -d '\r')
+          case "$anahtar" in
+            ssh-ed25519\ *|ssh-rsa\ *|ecdsa-*)
+              echo "::error::VPS_SSH_KEY'e açık anahtar (.pub) yapıştırılmış; özel anahtarı (cat ~/.ssh/baun_staj_deploy) yapıştırın."
+              exit 1 ;;
+          esac
+          # Tek satıra düşmüş yapıştırma: BEGIN/END arasındaki boşlukları yeniden satır sonuna çevir
+          if [ "$(printf '%s\n' "$anahtar" | wc -l)" -le 1 ]; then
+            bas=$(printf '%s' "$anahtar" | grep -o -- '-----BEGIN [A-Z ]*-----' || true)
+            son=$(printf '%s' "$anahtar" | grep -o -- '-----END [A-Z ]*-----' || true)
+            govde=${anahtar#*"$bas"}; govde=${govde%"$son"*}
+            anahtar=$(printf '%s\n%s\n%s' "$bas" "$(printf '%s' "$govde" | tr -s ' ' '\n' | sed '/^$/d')" "$son")
+          fi
+          printf '%s\n' "$anahtar" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > ~/.ssh/deploy_key.pub 2>/tmp/keyerr; then
+            echo "::error::VPS_SSH_KEY okunamadı ($(head -c 200 /tmp/keyerr)). Beklenen: '-----BEGIN OPENSSH PRIVATE KEY-----' ile başlayıp '-----END OPENSSH PRIVATE KEY-----' ile biten satırların tamamı, parolasız."
+            echo "Anahtar satır sayısı: $(wc -l < ~/.ssh/deploy_key), ilk satır: $(head -n1 ~/.ssh/deploy_key | cut -c1-40)"
+            exit 1
+          fi
+          echo "Anahtar parmak izi: $(ssh-keygen -lf ~/.ssh/deploy_key.pub)"
           if [ -n "$VPS_KNOWN_HOSTS" ]; then
             printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           else
