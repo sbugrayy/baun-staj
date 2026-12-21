@@ -120,6 +120,7 @@ function AssistantMessage({ m, onFeedback }: { m: Msg; onFeedback: (v: -1 | 0 | 
   const [open, setOpen] = useState<number | null>(null);
   const hesaplar = (m.meta.hesaplar ?? []).filter((h) => h.tur !== 'bugun');
   const sources = m.meta.sources ?? [];
+  const activeSource = open !== null ? sources[open - 1] : undefined;
   const cite = (n: number) => setOpen((o) => (o === n ? null : n));
   return (
     <div className="bubble bot">
@@ -148,14 +149,14 @@ function AssistantMessage({ m, onFeedback }: { m: Msg; onFeedback: (v: -1 | 0 | 
           ))}
         </div>
       )}
-      {open !== null && sources[open - 1] && (
+      {activeSource && (
         <blockquote className="excerpt">
           <strong>
-            {sources[open - 1]!.title} — {sources[open - 1]!.heading}
+            {activeSource.title} — {activeSource.heading}
           </strong>
-          <span>{sources[open - 1]!.excerpt}…</span>
-          {sources[open - 1]!.url && (
-            <a href={sources[open - 1]!.url!} target="_blank" rel="noreferrer">
+          <span>{activeSource.excerpt}…</span>
+          {activeSource.url && (
+            <a href={activeSource.url} target="_blank" rel="noreferrer">
               Asıl kaynağı aç
             </a>
           )}
@@ -180,17 +181,47 @@ function AssistantMessage({ m, onFeedback }: { m: Msg; onFeedback: (v: -1 | 0 | 
   );
 }
 
-export function Assistant() {
+export interface AssistantChatProps {
+  onClose: () => void;
+  onBusyChange?: (busy: boolean) => void;
+  onAnswer?: () => void;
+}
+
+export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChatProps) {
   const { user } = useSession();
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const onAnswerRef = useRef(onAnswer);
+
+  useEffect(() => {
+    onAnswerRef.current = onAnswer;
+  }, [onAnswer]);
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(() => {
+    if (!busy) {
+      setElapsed(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setElapsed(0);
+    const id = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
 
   useEffect(() => {
     api.get<Msg[]>('/api/assistant/messages').then(setMsgs).catch((e) => setErr(errorText(e)));
   }, []);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [msgs, busy]);
@@ -206,6 +237,7 @@ export function Assistant() {
     try {
       const answer = await api.post<Msg>('/api/assistant/ask', { question });
       setMsgs((m) => [...(m ?? []), answer]);
+      onAnswerRef.current?.();
     } catch (e) {
       setErr(errorText(e));
       setMsgs((m) => (m ?? []).filter((x) => x.id !== temp.id));
@@ -216,46 +248,56 @@ export function Assistant() {
   };
 
   const feedback = async (id: string, value: -1 | 0 | 1) => {
-    await api.post(`/api/assistant/messages/${id}/feedback`, { value });
-    setMsgs((m) => (m ?? []).map((x) => (x.id === id ? { ...x, feedback: value === 0 ? null : value } : x)));
+    try {
+      await api.post(`/api/assistant/messages/${id}/feedback`, { value });
+      setMsgs((m) => (m ?? []).map((x) => (x.id === id ? { ...x, feedback: value === 0 ? null : value } : x)));
+    } catch (e) {
+      setErr(errorText(e));
+    }
   };
 
   const clear = async () => {
-    await api.post('/api/assistant/clear');
-    setMsgs([]);
+    try {
+      await api.post('/api/assistant/clear');
+      setMsgs([]);
+    } catch (e) {
+      setErr(errorText(e));
+    }
   };
 
   return (
-    <section className="assistant">
-      <div className="page-head">
-        <div>
-          <h1>Staj asistanı</h1>
-          <p className="muted">
-            Staj yönergesi, bölüm kuralları, evrak ve SSS'ye dayanarak cevap verir. Tarihleri resmi tatil tablosu ve komisyonun onayladığı
-            akademik takvimle hesaplar. Cevaplar resmi karar değildir; kesin karar staj komisyonunundur.
-          </p>
-        </div>
-        <div className="actions">
+    <section className="assistant-chat">
+      <div className="assistant-head">
+        <h2>Staj asistanı</h2>
+        <div className="assistant-head-actions">
           {user?.role === 'komisyon' && (
-            <Link className="btn" to="/asistan/bilgi-tabani">
+            <Link className="btn small" to="/asistan/bilgi-tabani">
               Bilgi tabanı
             </Link>
           )}
           {!!msgs?.length && (
-            <button className="btn" onClick={clear}>
+            <button type="button" className="btn small" disabled={busy} onClick={() => void clear()}>
               Sohbeti temizle
             </button>
           )}
+          <button type="button" className="assistant-close" onClick={onClose} aria-label="Kapat" title="Kapat">
+            ×
+          </button>
         </div>
       </div>
 
-      <div className="chat card">
+      <div className="chat">
+        {msgs === null && !err && <p className="muted">Yükleniyor…</p>}
         {msgs?.length === 0 && (
           <div className="chat-empty">
+            <p className="chat-disclaimer">
+              Staj yönergesi, bölüm kuralları, evrak ve SSS'ye dayanarak cevap verir. Tarihleri resmi tatil tablosu ve komisyonun onayladığı
+              akademik takvimle hesaplar. Cevaplar resmi karar değildir; kesin karar staj komisyonunundur.
+            </p>
             <p>Örnek sorular:</p>
             <div className="examples">
               {EXAMPLES.map((e) => (
-                <button key={e} type="button" className="btn small" onClick={() => send(e)}>
+                <button key={e} type="button" className="btn small" onClick={() => void send(e)}>
                   {e}
                 </button>
               ))}
@@ -268,41 +310,58 @@ export function Assistant() {
               {m.content}
             </div>
           ) : (
-            <AssistantMessage key={m.id} m={m} onFeedback={(v) => feedback(m.id, v)} />
+            <AssistantMessage key={m.id} m={m} onFeedback={(v) => void feedback(m.id, v)} />
           ),
         )}
-        {busy && <div className="bubble bot typing">Cevap hazırlanıyor…</div>}
+        {busy && (
+          <div className="bubble bot typing" role="status" aria-live="polite">
+            <div className="typing-row">
+              <span className="typing-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span>Cevap hazırlanıyor… {elapsed} sn</span>
+            </div>
+            {elapsed >= 15 && (
+              <small className="typing-hint muted">Kaynaklar taranıyor, cevap bir dakika kadar sürebilir.</small>
+            )}
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
-      {err && <p className="error">{err}</p>}
-      <form
-        className="ask"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(q);
-        }}
-      >
-        <textarea
-          value={q}
-          maxLength={1000}
-          rows={2}
-          placeholder="Sorunuzu yazın. Ör. 5 Temmuz'da başlarsam Cumartesi dahil ne zaman biter?"
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void send(q);
-            }
+      <div className="assistant-foot">
+        {err && <p className="error">{err}</p>}
+        <form
+          className="ask"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(q);
           }}
-        />
-        <button className="btn primary" disabled={busy || !q.trim()}>
-          Sor
-        </button>
-      </form>
-      <p className="small-print muted">
-        Cevapsız kalan ya da "işe yaramadı" işaretlenen sorular, bilgi tabanını geliştirmek için isimsiz olarak staj komisyonuna görünür.
-      </p>
+        >
+          <textarea
+            value={q}
+            maxLength={1000}
+            rows={2}
+            disabled={busy}
+            placeholder="Sorunuzu yazın. Ör. 5 Temmuz'da başlarsam Cumartesi dahil ne zaman biter?"
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void send(q);
+              }
+            }}
+          />
+          <button type="submit" className="btn primary" disabled={busy || !q.trim()}>
+            Sor
+          </button>
+        </form>
+        <p className="small-print muted">
+          Cevapsız kalan ya da "işe yaramadı" işaretlenen sorular, bilgi tabanını geliştirmek için isimsiz olarak staj komisyonuna görünür.
+        </p>
+      </div>
     </section>
   );
 }
