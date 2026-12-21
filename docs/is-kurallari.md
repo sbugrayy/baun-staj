@@ -94,7 +94,11 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 
 - Her bildirim sistem içinde kaydedilir; kullanıcı Telegram'ı bağladıysa bota da gider (`/start KOD`, 15 dk).
 - E-posta yalnız staj bürosuna: komisyon `/gonderimler`'den butonla tek mail = toplu EK-3 xlsx + onaylı EK-1/1A.
-  Açık iş: imzalı EK-1'in öğrenciye dönmesi.
+- **İmzalı EK-1'in dönüşü** (2026-12-21, Buğra'nın isteği): staj bürosu ya da komisyon, başvuru staj bürosuna
+  iletildikten sonra (gönderim `gonderildi`/`kaydedildi`) imzalı EK-1/1A'yı başvuru sayfasından yükler (PDF/PNG/JPEG;
+  yeniden yükleme eskisinin yerine geçer). Öğrenci yükleyemez, yalnız kendi başvurusundakini indirir. Öğrenciye sistem
+  içi + Telegram bildirimi ve dosya ekli tek e-posta (hesabındaki adrese) gider; staj bürosu dışında e-postanın tek
+  istisnası budur. E-posta gitmezse yükleme geçerli kalır, hata başvuru geçmişine yazılır.
 - Google Sheets aktarımında TC, doğum tarihi, telefon aktarılmaz.
 
 ## Hocadan / Buğra'dan beklenenler

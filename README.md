@@ -19,7 +19,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Evrak sayfası | ✅ (şablon listesi, bölüm sayfasına bağlantı) |
 | Akademik takvimin oidb.balikesir.edu.tr'den çekilmesi ve başvuru penceresinin türetilmesi | ✅ (komisyon butonla çeker) |
 | Staj bürosuna toplu gönderim: tek EK-3 Excel listesi + onaylı EK-1/EK-1A ekleri (SMTP; yoksa .eml) | ✅ |
-| İmzalı EK-1'in öğrenciye dönmesi | ⏳ |
+| İmzalı EK-1'in öğrenciye dönmesi: staj bürosu/komisyon yükler, öğrenci başvuru sayfasından indirir, bildirim + e-posta eki | ✅ |
 | Staj defteri PDF + AI özet ve tarih/gün denetimi, komisyonun kabul ettiği gün, sicil fişi arşivi, arşiv CSV | ✅ |
 | Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
 | RAG sohbet asistanı: yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
@@ -177,13 +177,13 @@ Buğra'nın göndereceği gerçek defter/form örnekleri gelince sahte belgeler 
 ## Telegram bildirimleri
 
 Her bildirim önce sistem içinde (Bildirimler sayfası) kaydedilir; kullanıcı Telegram'ını bağladıysa aynı kayıt
-bota da iletilir. E-posta yalnızca staj bürosuna gider.
+bota da iletilir. E-posta yalnızca staj bürosuna ve öğrenciye imzalı EK-1 eki için gider.
 
 - **Bağlama:** Bildirimler → *Telegram'ı bağla* 15 dakika geçerli 8 haneli bir kod üretir. `t.me/<bot>?start=KOD`
   bağlantısına dokunmak ya da bota `/start KOD` yazmak hesabı bağlar. Kart birkaç saniyede bir yoklayıp kendiliğinden güncellenir.
 - **Bot komutları:** `/durum` (öğrenci: son başvurular; komisyon: bekleyen sayıları), `/ayril` (bağlantıyı kaldır).
 - **Gönderilen olaylar:** ön kontrolde geri çevrilme (engelleyici bulgular gerekçeleriyle), ön kontrolden geçip komisyona
-  gitme, komisyon onayı / düzeltme / ret (komisyon notuyla), staj bürosuna iletim; komisyona yeni / ısrar edilen başvuru,
+  gitme, komisyon onayı / düzeltme / ret (komisyon notuyla), staj bürosuna iletim, imzalı EK-1'in yüklenmesi; komisyona yeni / ısrar edilen başvuru,
   staj bürosuna yeni liste.
 - **İletim:** `notifications.telegram_status` bir kuyruk gibi çalışır (`bekliyor` → `gonderildi`). Geçici hatada
   30 sn, 1, 2, 4 dk arayla 5 kez denenir; kullanıcı botu engellediyse bağlantı kaldırılır. Bot mesajları webhook yerine
@@ -229,7 +229,7 @@ Seed, 2025-2026 (onaylı) ve 2026-2027 (onay bekliyor) takvimlerini PDF'lerden �
 | Öğrenci | Başvuru oluşturma, evrak yükleme, ön kontrol, ısrar, bildirimler |
 | Staj Komisyonu (yönetici) | Tüm başvurular, onay / düzeltme / ret, staj bürosuna toplu gönderim, ayarlar |
 | Danışman | Başvuruları görüntüleme (not girişi sonraki adımda) |
-| Staj Bürosu | Başvuruları ve gelen toplu gönderimleri görüntüleme, EK-3 listesini indirme |
+| Staj Bürosu | Başvuruları ve gelen toplu gönderimleri görüntüleme, EK-3 listesini indirme, imzalı EK-1 yükleme |
 
 ## Geliştirme notları
 

@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-21.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Deploy: seed sonrası satırların atlanmasını düzelt (`exec` stdin'i yutuyordu), betik sonuna kadar çalışmadıysa kırmızı bitir | Elle adım yok |
+| (bu PR) | İmzalı EK-1'in öğrenciye dönmesi: staj bürosu/komisyon yükler, öğrenci indirir, bildirim + e-posta eki (göç `010_imzali_ek1`) | Elle adım yok; SMTP yoksa öğrenci e-postası da `.eml` olarak kaydedilir |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -44,7 +44,6 @@ Son güncelleme: 2026-12-21.
 
 - Evren `/embeddings` ve `/rerank` uçlarının biçimi canlıda doğrulanmalı (hata olursa asistan metin aramasına düşer).
 
-- İmzalı EK-1'in öğrenciye dönmesi.
 - Okul hesabıyla giriş (Microsoft Entra ID / OIDC); şimdilik mock.
 - Gerçek defter/form/Excel örnekleri gelince sahte belgeleri onlardan çoğaltmak.
 - Hocadan gelecek geçmiş soru-cevapları asistana eklemek.
@@ -57,4 +56,4 @@ bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
 E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
 #17 canlı uçtan uca test düzeltmeleri + Playwright duman testi · #18 kalıcı `STORAGE_DIR`, asistan zaman aşımı 180 sn ·
-#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma.
+#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları.

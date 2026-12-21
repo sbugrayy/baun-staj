@@ -16,7 +16,8 @@ Buğra rahatsız edilmek istemiyor: yalnız kararı onun olan soruları sor, ger
   yılını (Eylül'de başlar) okur; geçmiş yıllar onay beklemez. Türetilen pencere komisyon onaylamadan kullanılmaz.
 - **Defter** son teslimi staj bitişinden sonraki ilk 31 Ekim'dir; sonrasında o dönem ilk yükleme reddedilir.
 - **Sicil fişi** kapalı zarfla gelir; yalnız komisyon yükler, AI okur ve sorun varsa komisyona bildirir. Öğrenci fişi görmez.
-- **E-posta** yalnız staj bürosuna gider (toplu EK-3 + onaylı EK-1/1A). Diğer bildirimler sistem içi + Telegram.
+- **E-posta** yalnız staj bürosuna (toplu EK-3 + onaylı EK-1/1A) ve öğrenciye imzalı EK-1/1A eki için gider.
+  Diğer bildirimler sistem içi + Telegram.
 - **Veri:** tüm örnek kişiler ve numaralar sahtedir; gerçek kişisel veri, anahtar ya da `.env` repoya girmez.
   TC/doğum tarihi/telefon dışa aktarılmaz.
 

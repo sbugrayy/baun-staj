@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { requireUser } from '../auth.js';
-import { notFound } from '../lib/http.js';
+import { HttpError, notFound } from '../lib/http.js';
 import { storedFileStream } from '../lib/files.js';
 import {
   type BureauDeps,
@@ -16,6 +16,7 @@ import {
   retryDispatch,
 } from '../mail/bureau.js';
 import { createMailer } from '../mail/mailer.js';
+import { uploadSignedEk1 } from '../mail/signed-ek1.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 const idsSchema = z.object({ applicationIds: z.array(z.string().uuid()).min(1).max(200).optional() });
@@ -91,6 +92,18 @@ export async function bureauRoutes(app: FastifyInstance, deps: AppDeps): Promise
     const user = requireUser(req, 'komisyon');
     const { id } = idParam.parse(req.params);
     return retryDispatch(bd, id, user.id);
+  });
+
+  // Staj bürosunun/komisyonun imzalı EK-1'i yüklemesi (öğrenciye bildirim + e-posta)
+  app.post('/api/applications/:id/signed-ek1', async (req, reply) => {
+    const user = requireUser(req, 'komisyon', 'staj_burosu');
+    const { id } = idParam.parse(req.params);
+    const file = await req.file();
+    if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
+    const buf = await file.toBuffer();
+    const result = await uploadSignedEk1(bd, { applicationId: id, actorId: user.id, buf, filename: file.filename });
+    reply.code(201);
+    return result;
   });
 
   app.get('/api/bureau/dispatches/:id/:file', async (req, reply) => {
