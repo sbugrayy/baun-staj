@@ -33,17 +33,37 @@ export async function enabledOptionalRules(sql: Sql): Promise<Set<OptionalRule>>
   return new Set(list.filter((x): x is OptionalRule => typeof x === 'string' && x in OPTIONAL_RULES));
 }
 
+/** Sicil fişini inceler ve raporu kaydeder (seed için; sunucuda aynı iş ReviewQueue ile arka planda yürür). */
+export async function reviewEvaluation(deps: ReviewDeps, applicationId: string): Promise<EvaluationReport> {
+  const report = await buildEvaluationReport(deps, applicationId);
+  await deps.sql`UPDATE evaluation_forms SET ai_report = ${deps.sql.json(report as never)}, ai_reviewed_at = now() WHERE application_id = ${applicationId}`;
+  return report;
+}
+
+/** Raporda sorun varsa komisyona bildirir. */
+export async function notifyEvaluationIssues(sql: Sql, applicationId: string, student: string, report: EvaluationReport): Promise<void> {
+  const issues = [...report.warnings.filter((w) => w.severity === 'uyari').map((w) => `${w.title}: ${w.message}`), ...report.concerns];
+  if (!issues.length) return;
+  await notifyRole(
+    sql,
+    'komisyon',
+    'Sicil fişinde dikkat edilecek nokta',
+    [`${student} sicil fişini AI inceledi:`, ...issues.slice(0, 6).map((i) => `• ${i}`)].join('\n'),
+    `/basvurular/${applicationId}`,
+  );
+}
+
 /**
- * Sicil fişini AI ile okur ve başvuruyla karşılaştırır. Sorun bulursa komisyona bildirim gider.
- * AI hata verirse rapor yine kaydedilir; komisyon "Yeniden incele" diyebilir.
+ * Sicil fişini AI ile okur ve başvuruyla karşılaştırır.
+ * AI hata verirse rapor yine döner; komisyon "Yeniden incele" diyebilir.
  */
-export async function reviewEvaluation(deps: ReviewDeps, applicationId: string, opts: { notify?: boolean } = {}): Promise<EvaluationReport> {
+export async function buildEvaluationReport(deps: ReviewDeps, applicationId: string): Promise<EvaluationReport> {
   const { sql, llm } = deps;
   const [row] = await sql<{ path: string; mime: string; form: ApplicationForm; fullName: string; studentNo: string; sealed: boolean | null; logbookDays: number | null }[]>`
     SELECT e.storage_path AS path, e.mime_type AS mime, a.form, u.full_name AS "fullName", u.student_no AS "studentNo",
            e.envelope_sealed AS sealed,
            (SELECT (r.report->'analysis'->>'validEntryDays')::int FROM logbooks l JOIN logbook_reviews r ON r.logbook_id = l.id
-             WHERE l.application_id = a.id AND (r.report->'analysis'->>'textChars')::int >= 50 ORDER BY r.created_at DESC LIMIT 1) AS "logbookDays"
+             WHERE l.application_id = a.id AND r.version = l.version AND (r.report->'analysis'->>'textChars')::int >= 50 ORDER BY r.created_at DESC LIMIT 1) AS "logbookDays"
     FROM evaluation_forms e JOIN applications a ON a.id = e.application_id JOIN users u ON u.id = a.student_id
     WHERE e.application_id = ${applicationId}`;
   if (!row) throw new Error('Sicil fişi bulunamadı');
@@ -85,17 +105,5 @@ export async function reviewEvaluation(deps: ReviewDeps, applicationId: string, 
     report.aiError = 'AI sicil fişini şu an okuyamadı. Fişi elle inceleyin ya da “Yeniden incele” deyin.';
   }
 
-  await sql`UPDATE evaluation_forms SET ai_report = ${sql.json(report as never)}, ai_reviewed_at = now() WHERE application_id = ${applicationId}`;
-
-  const issues = [...report.warnings.filter((w) => w.severity === 'uyari').map((w) => `${w.title}: ${w.message}`), ...report.concerns];
-  if (opts.notify !== false && issues.length) {
-    await notifyRole(
-      sql,
-      'komisyon',
-      'Sicil fişinde dikkat edilecek nokta',
-      [`${ctx.fullName} (${ctx.studentNo}) sicil fişini AI inceledi:`, ...issues.slice(0, 6).map((i) => `• ${i}`)].join('\n'),
-      `/basvurular/${applicationId}`,
-    );
-  }
   return report;
 }

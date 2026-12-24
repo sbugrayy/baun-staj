@@ -181,6 +181,10 @@ export async function createDispatch(deps: BureauDeps, userId: string, ids?: str
   const body = mailBody(apps, built.summary, department);
 
   const dispatchId = await sql.begin(async (tx) => {
+    // Liste hazırlanırken öğrenci geri çekmiş ya da komisyon silmiş olabilir
+    const still = await tx`
+      SELECT id FROM applications WHERE id IN ${tx(built.items.map((i) => i.applicationId))} AND status = 'komisyon_onayladi' ORDER BY id FOR UPDATE`;
+    if (still.length !== built.items.length) throw new HttpError(409, 'Seçilen başvurulardan biri az önce geri çekildi ya da silindi; listeyi yenileyin');
     const [d] = await tx<{ id: string }[]>`
       INSERT INTO bureau_dispatches (created_by, recipient, cc, subject, body)
       VALUES (${userId}, ${recipient}, ${cfg.STAJ_BUROSU_CC ?? null}, ${subject}, ${body}) RETURNING id`;

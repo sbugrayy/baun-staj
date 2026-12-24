@@ -108,3 +108,4 @@ await app.assistant.reindex();
 await app.listen({ port: cfg.PORT, host: '127.0.0.1' });
 worker.start();
 app.checks.start();
+app.reviews.start();

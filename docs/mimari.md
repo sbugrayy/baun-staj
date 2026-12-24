@@ -67,6 +67,15 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
   aşımına uğrayan işin geç sonucu yok sayılır). `server.ts` açılışta `app.checks.start()` ile yarım kalanları alır.
   Sunucu düzgün kapanırken (deploy) süren işi kuyruğa bırakır, yenisi beklemeden alır; zorla kapanırsa ~32 dk sonra alınır.
   Testlerde `submitAndWait()` (gönder + `app.checks.idle()`).
+- **Defter ve sicil fişi incelemesi** (göç `013`): aynı düzen, `logbook/queue.ts` `ReviewQueue` (`app.reviews`); iş kaydı
+  `logbooks` / `evaluation_forms` satırıdır (`review_requested_at` dolu = bekliyor ya da sürüyor). İki kuyruğun ortak
+  tabanı `lib/job-queue.ts` `JobQueue`; süre ve paralellik ayarları ortaktır, her kuyruk ayrı sayar. Seed aynı incelemeyi
+  kuyruksuz, `reviewLogbook` / `reviewEvaluation` ile yapar. Testlerde `app.reviews.idle()`.
+- **Silme / geri çekme** (`lib/remove-application.ts`, göç `013`): önce başvuru satırı kilitlenir (`FOR UPDATE`), sonra
+  gönderim durumuna bakılır; `createDispatch` da aynı satırları kilitler, böylece geri çekilen başvuru büroya gitmez.
+  Dosyalar kayıt silindikten sonra kaldırılır. Yüklemeler `lib/files.ts` `storeFile` ile yazılır (kayıt açılamazsa dosya kalmaz).
+- **Yedek** (`infra/yedek`, Compose `yedek` servisi): bash + `pg_dump`; uygulamadan bağımsız çalışır. `test/backup.test.ts`
+  yedek → geri yükleme turunu gerçek PostgreSQL'de dener. Kullanımı: `docs/kurulum.md` → "Yedekler".
 - **Telegram**: `notify()` kaydı `telegram_status` kuyruğuna koyar, `TelegramWorker` iletir; long polling, webhook yok.
   Token yoksa `STORAGE_DIR/telegram-outbox.jsonl` + arayüzde "benzet".
 - **E-posta**: `SMTP_HOST` yoksa `.eml` `STORAGE_DIR/outbox`'a yazılır. Büro gönderimi sürerken sunucu kapanırsa açılışta

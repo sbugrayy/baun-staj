@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ApplicationForm } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
+import { wasDeleted } from './remove-application.js';
 import { fileExists } from './files.js';
 import { type Ek1Data, ek1Pdf, scanPdf } from './sample-docs.js';
 import { rowFromForm, studentEk3Template } from '../mail/ek3.js';
@@ -270,6 +271,7 @@ export async function seedDemoApplications(sql: Sql, storageDir: string): Promis
       await repairDemoFiles(sql, storageDir, exists.id, d, u.department);
       continue;
     }
+    if (await wasDeleted(sql, u.id, [d.form.startDate, ...(d.legacyStartDates ?? [])])) continue;
 
     const f = d.form;
     const [a] = await sql<{ id: string }[]>`

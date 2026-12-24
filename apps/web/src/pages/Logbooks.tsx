@@ -16,6 +16,8 @@ interface Row {
   pageCount?: number | null;
   warningCount?: number;
   hasAi?: boolean;
+  reviewed?: boolean;
+  reviewPending?: boolean;
   hasEvaluation?: boolean;
   evaluationIssues?: number;
   deadline?: string;
@@ -107,12 +109,20 @@ export function Logbooks() {
                   ) : (
                     <>
                       <span className={`pill lb-${r.status}`}>{LOGBOOK_STATUS_LABELS[r.status]}</span>
-                      {r.warningCount ? <span className="pill pill-warn">{r.warningCount} uyarı</span> : <span className="pill pill-ok">Uyarı yok</span>}
+                      {r.reviewPending ? (
+                        <span className="pill pill-inceleniyor">İnceleniyor</span>
+                      ) : !r.reviewed ? (
+                        <span className="pill pill-warn">İncelenemedi</span>
+                      ) : r.warningCount ? (
+                        <span className="pill pill-warn">{r.warningCount} uyarı</span>
+                      ) : (
+                        <span className="pill pill-ok">Uyarı yok</span>
+                      )}
                       <small className="muted block">
                         {r.uploadedAt && new Date(r.uploadedAt).toLocaleDateString('tr-TR')}
                         {r.version && r.version > 1 ? ` · ${r.version}. sürüm` : ''}
                         {r.pageCount ? ` · ${r.pageCount} sayfa` : ''}
-                        {r.hasAi === false ? ' · AI özeti yok' : ''}
+                        {r.reviewed && !r.hasAi ? ' · AI özeti yok' : ''}
                       </small>
                     </>
                   )}

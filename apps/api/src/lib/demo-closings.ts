@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { type ApplicationForm, listWorkdays } from '@baun-staj/shared';
 import type { Sql } from '../db.js';
+import { wasDeleted } from './remove-application.js';
 import type { LlmProvider } from '../llm/types.js';
 import { reviewEvaluation } from '../logbook/evaluation.js';
 import { type ReviewDeps, reviewLogbook } from '../logbook/service.js';
@@ -358,6 +359,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
       await repairClosingFiles({ sql, llm, now, log: (m, err) => console.warn(m, err) }, storageDir, exists.id, d, [...holidays]);
       continue;
     }
+    if (await wasDeleted(sql, u.id, [f.startDate])) continue;
 
     const [a] = await sql<{ id: string }[]>`
       INSERT INTO applications (student_id, status, form, internship_type, start_date, end_date, kvkk_consent_at, submitted_at, created_at)
@@ -423,7 +425,7 @@ export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmPro
                 ${ev.length}, ${evPath}, ${komisyon.id}, ${`${e.receivedOn}T11:00:00Z`}, true)`;
       await sql`INSERT INTO application_events (application_id, actor_id, type, note, created_at)
                 VALUES (${id}, ${komisyon.id}, 'sicil_fisi_alindi', 'Öğrenci kapalı zarfla teslim etti', ${`${e.receivedOn}T11:00:00Z`})`;
-      await reviewEvaluation({ sql, llm, now, log: (m, err) => console.warn(m, err) }, id, { notify: false });
+      await reviewEvaluation({ sql, llm, now, log: (m, err) => console.warn(m, err) }, id);
     }
     added++;
   }
