@@ -1,6 +1,8 @@
 import postgres from 'postgres';
 
 export type Sql = postgres.Sql;
+/** Havuz ya da açık bir işlem (transaction): ikisinde de çalışan sorgular için. */
+export type Tx = postgres.ISql;
 
 export function createSql(url: string): Sql {
   return postgres(url, {

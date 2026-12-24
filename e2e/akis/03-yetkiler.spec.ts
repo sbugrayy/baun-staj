@@ -10,6 +10,8 @@ const UCLAR: [method: string, url: string, izinli: Kisi[]][] = [
   ['GET', '/api/applications', HEPSI],
   ['POST', '/api/applications', ['mehmet']],
   ['PUT', `/api/applications/${X}`, ['mehmet']],
+  ['DELETE', `/api/applications/${X}`, ['mehmet', 'komisyon']],
+  ['POST', `/api/applications/${X}/withdraw`, ['mehmet']],
   ['POST', `/api/applications/${X}/submit`, ['mehmet']],
   ['POST', `/api/applications/${X}/insist`, ['mehmet']],
   ['POST', `/api/applications/${X}/documents/ek1`, ['mehmet']],
@@ -81,6 +83,8 @@ test('öğrenci başkasının başvurusunu göremez ve değiştiremez; sahte çe
   for (const yol of ['', '/logbook', '/documents/ek1', '/signed-ek1', '/logbook/file']) await bekle(await mehmet.get(`/api/applications/${id}${yol}`), 404);
   await bekle(await mehmet.put(`/api/applications/${id}`, { data: { form: FORM } }), 404);
   await bekle(await mehmet.post(`/api/applications/${id}/submit`), 404);
+  await bekle(await mehmet.post(`/api/applications/${id}/withdraw`), 404);
+  await bekle(await mehmet.delete(`/api/applications/${id}`), 404);
 
   const { user } = await bekle(await ayse.get('/api/me'), 200);
   expect(user.email).toBe(KISI.ayse);

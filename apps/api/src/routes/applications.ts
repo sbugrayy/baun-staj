@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import {
   addDays,
@@ -17,8 +17,9 @@ import { requireUser, type SessionUser } from '../auth.js';
 import type { AppDeps } from '../app.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
-import { storedFileStream } from '../lib/files.js';
+import { storedFileStream, storeFile } from '../lib/files.js';
 import { notify, notifyRole } from '../lib/notify.js';
+import { deleteBlock, deleteByCommission, deleteOwnApplication, removalState, withdrawApplication, withdrawBlock } from '../lib/remove-application.js';
 import { readUpload } from '../lib/upload.js';
 
 export { inspectAndRecord, rejectionSummary } from '../checklist/queue.js';
@@ -126,6 +127,8 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const [bureauDispatch] = await sql`
       SELECT d.id, d.status, d.sent_at AS "sentAt" FROM bureau_dispatch_items i
       JOIN bureau_dispatches d ON d.id = i.dispatch_id WHERE i.application_id = ${id}`;
+    const removal = await removalState(sql, id);
+    if (!removal) throw notFound('Başvuru');
     return {
       ...row,
       student,
@@ -133,6 +136,8 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
       lastCheck: lastCheck?.report ?? null,
       events,
       editable: EDITABLE.includes(row.status),
+      canDelete: user.role === 'komisyon' || (user.role === 'ogrenci' && !deleteBlock(removal)),
+      canWithdraw: user.role === 'ogrenci' && !withdrawBlock(removal),
       bureauDispatch: bureauDispatch ?? null,
       signedEk1: signedEk1 ?? null,
     };
@@ -179,22 +184,19 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     if (kind === 'ek3' && ALLOWED_MIME[mime] !== 'xlsx') throw new HttpError(415, 'EK-3 Excel (.xlsx) olmalı');
     if (kind !== 'ek3' && ALLOWED_MIME[mime] === 'xlsx') throw new HttpError(415, 'Bu belge PDF ya da görüntü olmalı');
 
-    const dir = path.resolve(cfg.STORAGE_DIR, 'applications', id);
-    await mkdir(dir, { recursive: true });
-    const storagePath = path.join(dir, `${kind}-${randomUUID()}.${ALLOWED_MIME[mime]}`);
-    await writeFile(storagePath, buf);
+    const storagePath = path.resolve(cfg.STORAGE_DIR, 'applications', id, `${kind}-${randomUUID()}.${ALLOWED_MIME[mime]}`);
     const originalName = path.basename(filename || `${kind}.${ALLOWED_MIME[mime]}`).slice(0, 200);
 
     const [old] = await sql<{ storagePath: string }[]>`
       SELECT storage_path AS "storagePath" FROM application_documents WHERE application_id = ${id} AND kind = ${kind}`;
     // Yükleme anı madde 21'de "teslim" tarihidir; uygulama saati (deps.now) testte sabitlenebilsin diye ondan alınır.
     const uploadedAt = deps.now();
-    await sql`
+    await storeFile(storagePath, buf, () => sql`
       INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path, uploaded_at)
       VALUES (${id}, ${kind}, ${originalName}, ${mime}, ${buf.length}, ${storagePath}, ${uploadedAt})
       ON CONFLICT (application_id, kind) DO UPDATE SET original_name = EXCLUDED.original_name,
         mime_type = EXCLUDED.mime_type, size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path,
-        uploaded_at = EXCLUDED.uploaded_at`;
+        uploaded_at = EXCLUDED.uploaded_at`);
     if (old) await rm(old.storagePath, { force: true });
     await event(id, user.id, 'belge_yuklendi', kind);
     reply.code(201);
@@ -283,4 +285,34 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     return { status };
   });
 
+  // Geri çekme: komisyona ulaşmış başvurudan öğrenci vazgeçer; kayıt kalır, staj bürosuna gitmez
+  app.post('/api/applications/:id/withdraw', async (req) => {
+    const user = requireUser(req, 'ogrenci');
+    const { id } = idParam.parse(req.params);
+    const { reason } = z.object({ reason: z.string().trim().max(1000).optional() }).parse(req.body ?? {});
+    await load(id, user);
+    await withdrawApplication(sql, id, user.id, reason || undefined);
+    await notifyRole(sql, 'komisyon', 'Başvuru geri çekildi', `${user.fullName} staj başvurusunu geri çekti.${reason ? ` Neden: ${reason}` : ''}`, `/basvurular/${id}`);
+    return { status: 'geri_cekildi' as ApplicationStatus };
+  });
+
+  // Kalıcı silme: öğrenci yalnız komisyona ulaşmamış başvurusunu, komisyon gerekçeyle her başvuruyu
+  app.delete('/api/applications/:id', async (req) => {
+    const user = requireUser(req, 'ogrenci', 'komisyon');
+    const { id } = idParam.parse(req.params);
+    const row = await load(id, user);
+    const log = (msg: string, err?: unknown) => app.log.error({ err }, msg);
+    if (user.role === 'ogrenci') {
+      await deleteOwnApplication(sql, cfg.STORAGE_DIR, id, log);
+      return { ok: true };
+    }
+    const body = z
+      .object({ reason: z.string().trim().min(5, 'Silme nedenini yazın').max(1000), studentNo: z.string().trim() })
+      .parse(req.body ?? {});
+    // Yanlış başvurunun silinmesine karşı: komisyon öğrenci numarasını elle yazar
+    if (body.studentNo !== row.form.studentNo) throw new HttpError(400, 'Yazdığınız öğrenci numarası bu başvurununkiyle aynı değil');
+    const { studentId, keptDispatch } = await deleteByCommission(sql, cfg.STORAGE_DIR, id, { userId: user.id, reason: body.reason }, log);
+    await notify(sql, studentId, 'Başvurunuz silindi', `Staj komisyonu ${row.form.companyName} işyerindeki staj başvurunuzu ve belgelerini kalıcı olarak sildi.\n\nNeden: ${body.reason}`, '/basvurular');
+    return { ok: true, keptDispatch };
+  });
 }

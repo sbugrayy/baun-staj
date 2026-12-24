@@ -15,6 +15,7 @@ import { applicationRoutes } from './routes/applications.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { bureauRoutes } from './routes/bureau.js';
 import { calendarRoutes } from './routes/calendar.js';
+import { ReviewQueue } from './logbook/queue.js';
 import { logbookRoutes } from './routes/logbooks.js';
 import { metaRoutes } from './routes/meta.js';
 import { exportRoutes } from './routes/exports.js';
@@ -27,6 +28,8 @@ declare module 'fastify' {
   interface FastifyInstance {
     /** Başvuru ön kontrolü kuyruğu (arka plan işleri). */
     checks: CheckQueue;
+    /** Staj defteri ve sicil fişi incelemesi kuyruğu. */
+    reviews: ReviewQueue;
   }
 }
 
@@ -71,6 +74,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       return reply.code(400).send({ error: 'Geçersiz veri', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
     }
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message, details: err.details });
+    // Yazılırken kaydın bağlı olduğu başvuru silinmiş (yabancı anahtar)
+    if ((err as { code?: string }).code === '23503') return reply.code(409).send({ error: 'Bu kayıt az önce silindi; sayfayı yenileyin' });
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status < 500) {
       // Fastify'ın kendi hataları (bozuk JSON, çok büyük gövde vb.) İngilizcedir
@@ -83,18 +88,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'İstenen adres bulunamadı' }));
 
-  const checks = new CheckQueue({
-    sql: deps.sql,
-    llm: deps.llm,
-    checklist: deps.checklist,
-    now: deps.now,
-    timeoutMs: deps.cfg.CHECK_JOB_TIMEOUT_MS,
-    concurrency: deps.cfg.CHECK_CONCURRENCY,
-    log: app.log,
-  });
+  const { sql, llm, checklist, now } = deps;
+  const queueOptions = { timeoutMs: deps.cfg.CHECK_JOB_TIMEOUT_MS, concurrency: deps.cfg.CHECK_CONCURRENCY, log: app.log };
+  const checks = new CheckQueue({ sql, llm, checklist, now, ...queueOptions });
+  const reviews = new ReviewQueue({ sql, llm, now, log: (msg, err) => app.log.warn({ err }, msg) }, queueOptions);
   app.decorate('checks', checks);
+  app.decorate('reviews', reviews);
   app.addHook('onClose', async () => {
-    await checks.stop();
+    await Promise.all([checks.stop(), reviews.stop()]);
   });
 
   await registerAuth(app, deps.sql, deps.cfg);

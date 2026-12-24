@@ -13,6 +13,8 @@ const WEB_PORT = 5174;
 process.env.E2E_DIR ??= path.resolve('test-results-akis');
 
 export default defineConfig({
+  // Süren inceleme sayfada 5 saniyede bir yoklanıyor; varsayılan 5 sn yetmez
+  expect: { timeout: 15_000 },
   testDir: 'e2e/akis',
   outputDir: 'test-results',
   timeout: 60_000,

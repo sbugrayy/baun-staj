@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { ApplicationForm } from '@baun-staj/shared';
 import type { Config } from '../config.js';
 import type { Sql } from '../db.js';
 import { sniffMime } from '../lib/documents.js';
+import { storeFile } from '../lib/files.js';
 import { HttpError } from '../lib/http.js';
 import { notify } from '../lib/notify.js';
 import { fileSafe } from './bureau.js';
@@ -57,21 +58,18 @@ export async function uploadSignedEk1(
   }
   const ext = SIGNED_EXT[mime]!;
 
-  const dir = path.resolve(cfg.STORAGE_DIR, 'applications', applicationId);
-  await mkdir(dir, { recursive: true });
-  const storagePath = path.join(dir, `ek1_imzali-${randomUUID()}.${ext}`);
-  await writeFile(storagePath, buf);
+  const storagePath = path.resolve(cfg.STORAGE_DIR, 'applications', applicationId, `ek1_imzali-${randomUUID()}.${ext}`);
   const originalName = path.basename(input.filename || `ek1_imzali.${ext}`).slice(0, 200);
 
   const [old] = await sql<{ storagePath: string }[]>`
     SELECT storage_path AS "storagePath" FROM application_documents WHERE application_id = ${applicationId} AND kind = 'ek1_imzali'`;
   const uploadedAt = deps.now();
-  await sql`
+  await storeFile(storagePath, buf, () => sql`
     INSERT INTO application_documents (application_id, kind, original_name, mime_type, size_bytes, storage_path, uploaded_at)
     VALUES (${applicationId}, 'ek1_imzali', ${originalName}, ${mime}, ${buf.length}, ${storagePath}, ${uploadedAt})
     ON CONFLICT (application_id, kind) DO UPDATE SET original_name = EXCLUDED.original_name,
       mime_type = EXCLUDED.mime_type, size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path,
-      uploaded_at = EXCLUDED.uploaded_at`;
+      uploaded_at = EXCLUDED.uploaded_at`);
   if (old && old.storagePath !== storagePath) await rm(old.storagePath, { force: true });
   await sql`
     INSERT INTO application_events (application_id, actor_id, type, note)

@@ -45,6 +45,47 @@ test('öğrenci ısrar eder, komisyon gerekçeyi görür ve reddeder', async () 
   await bekle(await elif.api.post(`/api/applications/${id}/submit`), 409);
 });
 
+test('öğrenci taslağını siler, komisyondaki başvurusunu geri çeker', async () => {
+  const { page, api } = elif;
+  const taslak = await basvuruAc(api, elifForm);
+  await page.goto(`/basvurular/${taslak}`);
+  await page.getByRole('button', { name: 'Başvuruyu sil' }).click();
+  await page.getByRole('button', { name: 'Evet, kalıcı sil' }).click();
+  await expect(page.locator('.flash')).toContainText('silindi');
+  await bekle(await api.get(`/api/applications/${taslak}`), 404);
+
+  const id = await israrli(elif, elifForm);
+  await page.goto(`/basvurular/${id}`);
+  await page.getByRole('button', { name: 'Başvuruyu geri çek' }).click();
+  await page.getByLabel(/^Neden/).fill('Başka işyeri buldum');
+  await page.getByRole('button', { name: 'Evet, geri çek' }).click();
+  await expect(page.locator('.flash')).toContainText('geri çekildi');
+  await page.goto(`/basvurular/${id}`);
+  await expect(page.locator('.page-head .pill')).toHaveText('Öğrenci geri çekti');
+  await expect(page.getByRole('button', { name: 'Başvuruyu geri çek' })).toHaveCount(0);
+
+  await komisyon.page.goto(`/basvurular/${id}`);
+  await expect(komisyon.page.locator('main')).toContainText('Başka işyeri buldum');
+  await expect(komisyon.page.getByRole('button', { name: 'Onayla' })).toHaveCount(0);
+});
+
+test('komisyon başvuruyu gerekçe ve öğrenci numarasıyla kalıcı siler', async () => {
+  const id = await israrli(elif, elifForm);
+  const { page } = komisyon;
+  await page.goto(`/basvurular/${id}`);
+  await page.getByRole('button', { name: 'Başvuruyu kalıcı sil' }).click();
+  const onay = page.getByRole('button', { name: 'Evet, kalıcı sil' });
+  await page.getByLabel('Silme nedeni').fill('Deneme kaydı');
+  await page.getByLabel(/öğrenci numarasını yazın/).fill('123');
+  await expect(onay).toBeDisabled();
+  await page.getByLabel(/öğrenci numarasını yazın/).fill(elifForm.studentNo);
+  await onay.click();
+  await expect(page.locator('.flash')).toContainText('silindi');
+  await bekle(await elif.api.get(`/api/applications/${id}`), 404);
+  await elif.page.goto('/bildirimler');
+  await expect(elif.page.locator('main')).toContainText('Deneme kaydı');
+});
+
 test('iki komisyon üyesi aynı anda karar verirse yalnız biri geçer', async ({ browser }) => {
   const digeri = await oturum(browser, 'komisyon');
   // Yarış tek denemede çıkmayabilir

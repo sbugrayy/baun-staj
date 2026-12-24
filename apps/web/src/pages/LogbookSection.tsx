@@ -34,6 +34,8 @@ interface Closing {
     decisionNote: string | null;
     decidedAt: string | null;
     decidedByName: string | null;
+    reviewPending: boolean;
+    reviewError: string | null;
   } | null;
   review: LogbookReport | null;
   evaluationForm: {
@@ -45,6 +47,8 @@ interface Closing {
     uploadedByName?: string;
     aiReport?: EvaluationReport | null;
     envelopeSealed?: boolean | null;
+    reviewPending?: boolean;
+    reviewError?: string | null;
   } | null;
 }
 
@@ -68,6 +72,14 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
     load();
   }, [load]);
 
+  // İnceleme arka planda sürerken sonucu kendiliğinden göster
+  const pending = !!c?.logbook?.reviewPending || !!c?.evaluationForm?.reviewPending;
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(load, 5_000);
+    return () => clearInterval(t);
+  }, [pending, load]);
+
   const act = async (label: string, fn: () => Promise<unknown>) => {
     setError('');
     setBusy(label);
@@ -86,6 +98,7 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
   if (!c.applicable) return null;
   const lb = c.logbook;
   const base = `/api/applications/${applicationId}`;
+  const rerunLogbook = () => act('review', () => api.post(`${base}/logbook/review`));
 
   return (
     <>
@@ -161,7 +174,7 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
         )}
         {c.canUpload && (
           <label className={`btn ${lb ? '' : 'primary'}`}>
-            {busy === 'upload' ? 'Defter inceleniyor…' : lb ? 'Defteri yeniden yükle' : 'Defteri yükle (PDF)'}
+            {busy === 'upload' ? 'Yükleniyor…' : lb ? 'Defteri yeniden yükle' : 'Defteri yükle (PDF)'}
             <input
               type="file"
               hidden
@@ -189,7 +202,28 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
         <ExtensionCard c={c} busy={busy} onSave={(body) => act('extension', () => api.post(`${base}/logbook/extension`, body))} />
       )}
 
-      {c.review && <ReviewCard report={c.review} declaredDays={form.declaredDays} canRerun={role === 'komisyon'} busy={busy} onRerun={() => act('review', () => api.post(`${base}/logbook/review`))} />}
+      {lb && (lb.reviewPending || lb.reviewError || !c.review) && (
+        <div className={`card ${lb.reviewPending ? 'info-card' : 'warn-card'}`}>
+          <div className="card-head">
+            <h2>{lb.reviewPending ? 'Defter inceleniyor' : 'Defter incelenemedi'}</h2>
+            {role === 'komisyon' && !lb.reviewPending && !c.review && <RerunButton busy={busy} onClick={rerunLogbook} />}
+          </div>
+          {lb.reviewPending ? (
+            <p className="muted">
+              Tarih denetimi ve AI özeti hazırlanıyor; taranmış defterde birkaç dakika sürebilir. Sayfadan ayrılabilirsiniz.
+              {role === 'ogrenci' && ' Bitince bildirim alacaksınız.'}
+            </p>
+          ) : (
+            <p>
+              {lb.reviewError ?? 'Bu defter için ön inceleme yok.'}
+              {role === 'ogrenci' && ' Defteriniz kaydedildi; komisyon elle inceleyecek.'}
+            </p>
+          )}
+        </div>
+      )}
+      {c.review && (
+        <ReviewCard report={c.review} declaredDays={form.declaredDays} canRerun={role === 'komisyon' && !lb?.reviewPending} busy={busy} onRerun={rerunLogbook} />
+      )}
 
       {role === 'komisyon' && lb && lb.status !== 'duzeltme_istendi' && (
         <DecisionCard
@@ -207,6 +241,14 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
   );
 }
 
+function RerunButton({ busy, onClick }: { busy: string; onClick: () => void }) {
+  return (
+    <button className="btn small" disabled={!!busy} onClick={onClick}>
+      Yeniden incele
+    </button>
+  );
+}
+
 function ReviewCard({ report, declaredDays, canRerun, busy, onRerun }: { report: LogbookReport; declaredDays: number; canRerun: boolean; busy: string; onRerun: () => void }) {
   const a = report.analysis;
   const warnings = a.warnings.filter((w) => w.severity === 'uyari');
@@ -215,11 +257,7 @@ function ReviewCard({ report, declaredDays, canRerun, busy, onRerun }: { report:
     <div className={`card ${warnings.length ? 'warn-card' : 'ok-card'}`}>
       <div className="card-head">
         <h2>Defter ön incelemesi</h2>
-        {canRerun && (
-          <button className="btn small" disabled={!!busy} onClick={onRerun}>
-            {busy === 'review' ? 'İnceleniyor…' : 'Yeniden incele'}
-          </button>
-        )}
+        {canRerun && <RerunButton busy={busy} onClick={onRerun} />}
       </div>
       <p className="muted">
         Yapay zekâ ve kural denetimi defteri kabul ya da reddetmez; yalnızca özet çıkarır ve dikkat edilecek noktaları gösterir. Kabul edilen gün
@@ -385,6 +423,7 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
 
   if ((c.state === 'devam_ediyor' || c.state === 'baslamadi') && !ev) return null;
 
+  const rerun = () => act('evreview', () => api.post(`${base}/evaluation-form/review`));
   const submit = () => {
     if (!file) return;
     const q = new URLSearchParams({ receivedVia: via, receivedOn: on, sealed: String(sealed) });
@@ -439,9 +478,17 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
           </dd>
         </dl>
       )}
-      {ev && role !== 'ogrenci' && ev.aiReport && (
-        <EvaluationReview report={ev.aiReport} canRerun={canEdit} busy={busy} onRerun={() => act('evreview', () => api.post(`${base}/evaluation-form/review`))} />
+      {ev && role !== 'ogrenci' && ev.reviewPending && (
+        <p>
+          <span className="pill pill-inceleniyor">AI fişi inceliyor</span> <span className="muted">Birkaç dakika sürebilir; sayfadan ayrılabilirsiniz.</span>
+        </p>
       )}
+      {ev && role !== 'ogrenci' && !ev.reviewPending && (ev.reviewError || !ev.aiReport) && (
+        <p className="warn">
+          {ev.reviewError ?? 'Bu fiş için AI incelemesi yok.'} {canEdit && !ev.aiReport && <RerunButton busy={busy} onClick={rerun} />}
+        </p>
+      )}
+      {ev && role !== 'ogrenci' && ev.aiReport && <EvaluationReview report={ev.aiReport} canRerun={canEdit && !ev.reviewPending} busy={busy} onRerun={rerun} />}
       {canEdit && !open && (
         <button className="btn" onClick={() => setOpen(true)}>
           {ev ? 'Sicil fişini değiştir' : 'Zarfı açtım, sicil fişini yükle'}
@@ -487,7 +534,7 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
           </div>
           <div className="actions">
             <button className="btn primary" disabled={!file || !!busy} onClick={submit}>
-              {busy === 'evaluation' ? 'AI inceliyor…' : 'Yükle ve AI ile incele'}
+              {busy === 'evaluation' ? 'Yükleniyor…' : 'Yükle ve AI ile incele'}
             </button>
             <button className="btn" onClick={() => setOpen(false)}>
               Vazgeç
@@ -526,11 +573,7 @@ function EvaluationReview({ report, canRerun, busy, onRerun }: { report: Evaluat
     <div className={`sub-card ${issues ? 'warn-card' : 'ok-card'}`}>
       <div className="card-head">
         <h3>AI incelemesi</h3>
-        {canRerun && (
-          <button className="btn small" disabled={!!busy} onClick={onRerun}>
-            {busy === 'evreview' ? 'İnceleniyor…' : 'Yeniden incele'}
-          </button>
-        )}
+        {canRerun && <RerunButton busy={busy} onClick={onRerun} />}
       </div>
       {report.aiError && <p className="warn">{report.aiError}</p>}
       {report.extract && (

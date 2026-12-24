@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-24.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #33 | Tam akış Playwright paketi (`pnpm e2e:akis`, CI'da) ve bulduğu backend hatalarının düzeltmeleri | Elle adım yok |
+| (bu PR) | Defter/sicil incelemesi arka planda, otomatik yedek, başvuru silme/geri çekme (göç `013`) | Elle adım yok; ilk dağıtımda "yedek alınamadı" uyarısı beklenir (servis henüz yok) |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -23,7 +23,7 @@ Son güncelleme: 2026-12-24.
   onarır; Can'ın defter raporu 12-21 testinde dosyasız incelenip boş rapora dönmüştü, seed onu yeniden inceler.
 - Zeynep'in örnek başvurusu 12-21 testinde staj bürosuna gönderildi (bekleyenler listesinden çıktı).
 - Canlıdaki eski örnek kayıtlar seed değişikliğinden etkilenmez: Zeynep 19 gün, Elif haftada 2 gün ve sınav haftasıyla
-  çakışan tarihlerle durur. Temiz örnek isteniyorsa o başvurular elle silinip seed yeniden çalıştırılır (Buğra'nın kararı).
+  çakışan tarihlerle durur. Temiz örnek isteniyorsa o başvurular komisyon ekranından silinir; silinen örnek seed ile geri gelmez.
 - 2026-12-20 canlı testinde oluşan kayıtlar ("E2E test" gerekçeli): Ayşe Yılmaz Staj-I (onaylı, staj bürosuna
   iletildi, .eml), Mehmet Kaya Staj-II 06.07–03.08.2026 (defter kabul, sicil fişi yüklü, süre 15.01.2027'ye uzatıldı),
   bir deneme Sheets aktarımı (dosya modu). İstenirse silinebilir.
@@ -35,12 +35,9 @@ Son güncelleme: 2026-12-24.
 
 Backend (2026-12-24 taraması, öncelik sırasıyla):
 
-1. **Okul hesabıyla giriş + HTTPS:** canlı hâlâ mock girişle açık; adresi bilen herkes tek tıkla komisyon olarak girip
-   öğrenci belgelerini görebilir. Entra ID için okul bilgi işleminden uygulama kaydı gerekir.
-2. **Defter ve sicil fişi AI incelemesi arka plana:** ön kontrol gibi kuyruğa alınmalı; şu an yükleyen kişi canlıda ~2 dk
-   bekliyor, taranmış defterde daha uzun. Sunucu arada kapanırsa rapor hiç oluşmuyor ve ekranda "Yeniden incele" çıkmıyor.
-3. **Otomatik yedek:** veritabanı ve `storage` birimi için zamanlanmış yedek yok (yalnız elle `pg_dump`).
-4. **Başvuru geri çekme/silme ucu yok:** öğrenci taslağını silemiyor; canlıdaki test kayıtları da ancak veritabanından silinir.
+1. **Güvenli giriş + yönetici paneli + HTTPS:** canlı hâlâ mock girişle açık; adresi bilen herkes tek tıkla komisyon olarak
+   girip öğrenci belgelerini görebilir. Okul hesabıyla girişten vazgeçildi (Buğra, 2026-12-24); ayrı PR'da yürüyor (göç `014`).
+2. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
 
 Frontend aşamasına not: komisyonun başvuru listesi "Komisyon onayı bekliyor" süzgeciyle açılıyor; bu hâldeyken "Google
 Sheets'e aktar" tabloyu yalnız bekleyenlerle baştan yazıyor.
@@ -73,4 +70,4 @@ bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi
 #11 RAG sohbet asistanı (göç `009_sohbet_asistani`) · #12 ön kontrol v1.0: hocanın EK-1 denetim kuralları M00–M26 +
 E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
 #17 canlı uçtan uca test düzeltmeleri + Playwright duman testi · #18 kalıcı `STORAGE_DIR`, asistan zaman aşımı 180 sn ·
-#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`) · #26 Gmail SMTP kurulumu · #27, #28 agy orkestrası izinleri daraltıldı, çağrı başına komut yasağı · #29 ön kontrol arka planda (göç `011_arka_plan_on_kontrol`) · #30 gerçekçi sahte belgeler ve örnek şablon yüklemesi (göç `012_ornek_sablonlar`) · #31 asistan sohbet balonu · #32 deploy sonrası eski sekmenin kendini yenilemesi.
+#19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`) · #26 Gmail SMTP kurulumu · #27, #28 agy orkestrası izinleri daraltıldı, çağrı başına komut yasağı · #29 ön kontrol arka planda (göç `011_arka_plan_on_kontrol`) · #30 gerçekçi sahte belgeler ve örnek şablon yüklemesi (göç `012_ornek_sablonlar`) · #31 asistan sohbet balonu · #32 deploy sonrası eski sekmenin kendini yenilemesi · #33 tam akış Playwright paketi (`pnpm e2e:akis`) ve backend düzeltmeleri.

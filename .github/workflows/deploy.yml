@@ -95,6 +95,8 @@ jobs:
           set -euo pipefail
           cd ~/baun-staj
           echo "Önceki sürüm: $(git rev-parse --short HEAD)"
+          # Göç bozarsa dönülecek nokta. Yedek alınamazsa dağıtım durmaz, uyarı yazılır (docs/kurulum.md → "Yedekler").
+          docker compose exec -T yedek bash /yedek/yedekle.sh </dev/null || echo "::warning::Dağıtım öncesi yedek alınamadı"
           git fetch --quiet origin main
           git merge --ff-only "$1"
           echo "Yeni sürüm: $(git rev-parse --short HEAD) $(git log -1 --format=%s)"

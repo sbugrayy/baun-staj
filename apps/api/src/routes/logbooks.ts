@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type ApplicationForm,
@@ -23,12 +23,11 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type SessionUser } from '../auth.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
-import { fileExists, LOST_FILE, storedFileStream } from '../lib/files.js';
+import { fileExists, LOST_FILE, storedFileStream, storeFile } from '../lib/files.js';
 import { csvCell } from '../lib/csv.js';
-import { notify, notifyRole } from '../lib/notify.js';
+import { notify } from '../lib/notify.js';
 import { readUpload } from '../lib/upload.js';
-import { effectiveDeadline, enabledOptionalRules, logbookDeadlineSetting, reviewEvaluation } from '../logbook/evaluation.js';
-import { reportHeadline, reviewLogbook } from '../logbook/service.js';
+import { effectiveDeadline, enabledOptionalRules, logbookDeadlineSetting } from '../logbook/evaluation.js';
 
 interface AppRow {
   id: string;
@@ -54,6 +53,9 @@ interface LogbookRow {
   decisionNote: string | null;
   decidedAt: string | null;
   decidedByName: string | null;
+  /** AI incelemesi kuyrukta ya da sürüyor. */
+  reviewPending: boolean;
+  reviewError: string | null;
 }
 
 const idParam = z.object({ id: z.string().uuid() });
@@ -101,7 +103,6 @@ function decisionText(d: 'kabul' | 'duzeltme' | 'ret', declared: number, accepte
 export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { sql, cfg } = deps;
   const today = () => toIso(deps.now());
-  const reviewDeps = { sql, llm: deps.llm, now: deps.now, log: (msg: string, err?: unknown) => app.log.warn({ err }, msg) };
 
   async function loadApp(id: string, user: SessionUser): Promise<AppRow> {
     const [row] = await sql<AppRow[]>`
@@ -116,14 +117,16 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const [row] = await sql<LogbookRow[]>`
       SELECT l.id, l.status, l.original_name AS "originalName", l.size_bytes AS "sizeBytes", l.page_count AS "pageCount",
              l.storage_path AS "storagePath", l.version, l.uploaded_at AS "uploadedAt", l.accepted_days AS "acceptedDays",
-             l.decision_note AS "decisionNote", l.decided_at AS "decidedAt", u.full_name AS "decidedByName"
+             l.decision_note AS "decisionNote", l.decided_at AS "decidedAt", u.full_name AS "decidedByName",
+             l.review_requested_at IS NOT NULL AS "reviewPending", l.review_error AS "reviewError"
       FROM logbooks l LEFT JOIN users u ON u.id = l.decided_by WHERE l.application_id = ${applicationId}`;
     return row;
   }
 
-  async function latestReview(logbookId: string): Promise<LogbookReport | null> {
+  /** Yüklü sürümün son raporu; yeni sürüm incelenirken eski sürümün raporu gösterilmez. */
+  async function latestReview(logbookId: string, version: number): Promise<LogbookReport | null> {
     const [r] = await sql<{ report: LogbookReport }[]>`
-      SELECT report FROM logbook_reviews WHERE logbook_id = ${logbookId} ORDER BY created_at DESC LIMIT 1`;
+      SELECT report FROM logbook_reviews WHERE logbook_id = ${logbookId} AND version = ${version} ORDER BY created_at DESC LIMIT 1`;
     return r?.report ?? null;
   }
 
@@ -145,10 +148,11 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const { id } = idParam.parse(req.params);
     const a = await loadApp(id, user);
     const lb = await loadLogbook(id);
-    const review = lb ? await latestReview(lb.id) : null;
+    const review = lb ? await latestReview(lb.id, lb.version) : null;
     const [ev] = await sql`
       SELECT e.received_via AS "receivedVia", e.received_on AS "receivedOn", e.employer_result AS "employerResult", e.note,
-             e.ai_report AS "aiReport", e.envelope_sealed AS "envelopeSealed",
+             e.ai_report AS "aiReport", e.review_requested_at IS NOT NULL AS "reviewPending", e.review_error AS "reviewError",
+             e.envelope_sealed AS "envelopeSealed",
              e.original_name AS "originalName", e.size_bytes AS "sizeBytes", e.uploaded_at AS "uploadedAt", u.full_name AS "uploadedByName"
       FROM evaluation_forms e JOIN users u ON u.id = e.uploaded_by WHERE e.application_id = ${id}`;
     const isStudent = user.role === 'ogrenci';
@@ -193,35 +197,30 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const { buf, filename } = await readUpload(req, cfg.LOGBOOK_MAX_MB);
     if (sniffMime(buf) !== 'application/pdf') throw new HttpError(415, 'Staj defteri PDF olmalı');
 
-    const dir = path.resolve(cfg.STORAGE_DIR, 'logbooks', id);
-    await mkdir(dir, { recursive: true });
-    const version = (old?.version ?? 0) + 1;
-    const storagePath = path.join(dir, `defter-v${version}-${randomUUID()}.pdf`);
-    await writeFile(storagePath, buf);
+    const storagePath = path.resolve(cfg.STORAGE_DIR, 'logbooks', id, `defter-${randomUUID()}.pdf`);
     const originalName = path.basename(filename || 'staj-defteri.pdf').slice(0, 200);
 
-    const [row] = await sql<{ id: string }[]>`
-      INSERT INTO logbooks (application_id, original_name, size_bytes, storage_path, version)
-      VALUES (${id}, ${originalName}, ${buf.length}, ${storagePath}, ${version})
+    // İnceleme arka planda (dakikalar sürebilir): satır kuyruğa girer, sonuç bildirimle gelir (logbook/queue.ts)
+    // Öğrenci yüklerken komisyon karar verdiyse karar ezilmez
+    const saved = await storeFile(storagePath, buf, async () => {
+      const [row] = await sql<{ version: number }[]>`
+      INSERT INTO logbooks (application_id, original_name, size_bytes, storage_path, version, review_requested_at, review_notify)
+      VALUES (${id}, ${originalName}, ${buf.length}, ${storagePath}, 1, now(), true)
       ON CONFLICT (application_id) DO UPDATE SET status = 'komisyon_bekliyor', original_name = EXCLUDED.original_name,
-        size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path, version = EXCLUDED.version,
-        page_count = NULL, uploaded_at = now(), accepted_days = NULL, decision_note = NULL, decided_by = NULL, decided_at = NULL
-      RETURNING id`;
+        size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path, version = logbooks.version + 1,
+        page_count = NULL, uploaded_at = now(), accepted_days = NULL, decision_note = NULL, decided_by = NULL, decided_at = NULL,
+        review_requested_at = now(), review_started_at = NULL, review_attempts = 0, review_error = NULL, review_notify = true
+      WHERE logbooks.status IN ${sql(STUDENT_REPLACEABLE)}
+      RETURNING version`;
+      if (!row) throw new HttpError(409, 'Komisyon defteriniz için az önce karar verdi; sayfayı yenileyin');
+      return row;
+    });
     if (old) await rm(old.storagePath, { force: true });
-    await event(id, user.id, 'defter_yuklendi', version > 1 ? `${version}. sürüm` : undefined);
+    await event(id, user.id, 'defter_yuklendi', saved.version > 1 ? `${saved.version}. sürüm` : undefined);
 
-    const report = await reviewLogbook(reviewDeps, row!.id);
-    const headline = reportHeadline(report);
-    await notify(
-      sql,
-      user.id,
-      'Staj defteriniz alındı',
-      `Defteriniz komisyon incelemesine gönderildi. ${headline} Uyarıları başvuru sayfanızda görebilir, gerekirse komisyon karar vermeden defteri yeniden yükleyebilirsiniz.`,
-      `/basvurular/${id}`,
-    );
-    await notifyRole(sql, 'komisyon', 'Staj defteri yüklendi', `${a.studentName} (Staj-${a.form.internshipNo}, ${a.form.companyName}) defterini yükledi. ${headline}`, `/basvurular/${id}`);
+    app.reviews.kick();
     reply.code(201);
-    return { status: 'komisyon_bekliyor', version, report };
+    return { status: 'komisyon_bekliyor', version: saved.version, reviewPending: true };
   });
 
   // Mazeret: komisyon tek öğrenciye defter süresi uzatır
@@ -257,7 +256,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     return sendFile(reply, lb.storagePath, 'application/pdf', lb.originalName);
   });
 
-  app.post('/api/applications/:id/logbook/review', async (req) => {
+  app.post('/api/applications/:id/logbook/review', async (req, reply) => {
     const user = requireUser(req, 'komisyon');
     const { id } = idParam.parse(req.params);
     await loadApp(id, user);
@@ -265,7 +264,13 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     if (!lb) throw notFound('Staj defteri');
     // Dosyası kaybolmuş defteri incelemek boş bir raporu öncekinin üzerine yazar (canlı, 2026-12-21).
     if (!(await fileExists(lb.storagePath))) throw new HttpError(404, LOST_FILE('Staj defteri'));
-    return { report: await reviewLogbook(reviewDeps, lb.id) };
+    // Zaten kuyruktaysa ya da sürüyorsa yeniden başlatılmaz
+    await sql`
+      UPDATE logbooks SET review_requested_at = now(), review_started_at = NULL, review_attempts = 0, review_error = NULL
+      WHERE id = ${lb.id} AND review_requested_at IS NULL`;
+    app.reviews.kick();
+    reply.code(202);
+    return { reviewPending: true };
   });
 
   app.post('/api/applications/:id/logbook/decision', async (req) => {
@@ -315,6 +320,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     return sql`
       SELECT a.id AS "applicationId", a.form, u.full_name AS "studentName", u.student_no AS "studentNo",
              l.status, l.version, l.uploaded_at AS "uploadedAt", l.accepted_days AS "acceptedDays", l.page_count AS "pageCount",
+             l.review_requested_at IS NOT NULL AS "reviewPending", r.report IS NOT NULL AS "reviewed",
              (SELECT count(*)::int FROM jsonb_array_elements(r.report->'analysis'->'warnings') w WHERE w->>'severity' = 'uyari') AS "warningCount",
              (r.report->'ai') IS NOT NULL AND (r.report->'ai') <> 'null'::jsonb AS "hasAi",
              EXISTS (SELECT 1 FROM evaluation_forms e WHERE e.application_id = a.id) AS "hasEvaluation",
@@ -325,7 +331,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       FROM logbooks l
       JOIN applications a ON a.id = l.application_id
       JOIN users u ON u.id = a.student_id
-      LEFT JOIN LATERAL (SELECT report FROM logbook_reviews WHERE logbook_id = l.id ORDER BY created_at DESC LIMIT 1) r ON true
+      LEFT JOIN LATERAL (SELECT report FROM logbook_reviews WHERE logbook_id = l.id AND version = l.version ORDER BY created_at DESC LIMIT 1) r ON true
       ${status ? sql`WHERE l.status = ${status}` : sql``}
       ORDER BY l.uploaded_at`;
   });
@@ -343,20 +349,18 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const mime = sniffMime(buf);
     if (!mime || ALLOWED_MIME[mime] === 'xlsx') throw new HttpError(415, 'Sicil fişi PDF, PNG ya da JPEG olmalı');
 
-    const dir = path.resolve(cfg.STORAGE_DIR, 'evaluation-forms', id);
-    await mkdir(dir, { recursive: true });
-    const storagePath = path.join(dir, `sicil-${randomUUID()}.${ALLOWED_MIME[mime]}`);
-    await writeFile(storagePath, buf);
+    const storagePath = path.resolve(cfg.STORAGE_DIR, 'evaluation-forms', id, `sicil-${randomUUID()}.${ALLOWED_MIME[mime]}`);
     const originalName = path.basename(filename || `sicil-fisi.${ALLOWED_MIME[mime]}`).slice(0, 200);
     const [old] = await sql<{ storagePath: string }[]>`SELECT storage_path AS "storagePath" FROM evaluation_forms WHERE application_id = ${id}`;
-    await sql`
-      INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by, envelope_sealed)
-      VALUES (${id}, ${q.receivedVia}, ${q.receivedOn}, ${q.employerResult ?? null}, ${q.note ?? null}, ${originalName}, ${mime}, ${buf.length}, ${storagePath}, ${user.id}, ${q.sealed ?? null})
+    await storeFile(storagePath, buf, () => sql`
+      INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by, envelope_sealed, review_requested_at)
+      VALUES (${id}, ${q.receivedVia}, ${q.receivedOn}, ${q.employerResult ?? null}, ${q.note ?? null}, ${originalName}, ${mime}, ${buf.length}, ${storagePath}, ${user.id}, ${q.sealed ?? null}, now())
       ON CONFLICT (application_id) DO UPDATE SET received_via = EXCLUDED.received_via, received_on = EXCLUDED.received_on,
         envelope_sealed = EXCLUDED.envelope_sealed,
         employer_result = EXCLUDED.employer_result, note = EXCLUDED.note, original_name = EXCLUDED.original_name,
         mime_type = EXCLUDED.mime_type, size_bytes = EXCLUDED.size_bytes, storage_path = EXCLUDED.storage_path,
-        uploaded_by = EXCLUDED.uploaded_by, uploaded_at = now()`;
+        uploaded_by = EXCLUDED.uploaded_by, uploaded_at = now(), ai_report = NULL, ai_reviewed_at = NULL,
+        review_requested_at = now(), review_started_at = NULL, review_attempts = 0, review_error = NULL`);
     if (old) await rm(old.storagePath, { force: true });
     await event(
       id,
@@ -364,7 +368,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       'sicil_fisi_alindi',
       [EVALUATION_FORM_CHANNEL_LABELS[q.receivedVia], q.sealed === true ? 'zarf kapalı ve mühürlü' : q.sealed === false ? 'zarf kapalı/mühürlü DEĞİL' : ''].filter(Boolean).join(' · '),
     );
-    const aiReport = await reviewEvaluation(reviewDeps, id);
+    app.reviews.kick();
     if (!old) {
       await notify(
         sql,
@@ -375,17 +379,22 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       );
     }
     reply.code(201);
-    return { ok: true, aiReport };
+    return { ok: true, reviewPending: true };
   });
 
-  app.post('/api/applications/:id/evaluation-form/review', async (req) => {
+  app.post('/api/applications/:id/evaluation-form/review', async (req, reply) => {
     const user = requireUser(req, 'komisyon');
     const { id } = idParam.parse(req.params);
     await loadApp(id, user);
     const [ev] = await sql<{ storagePath: string | null }[]>`SELECT storage_path AS "storagePath" FROM evaluation_forms WHERE application_id = ${id}`;
     if (!ev) throw notFound('Sicil fişi');
     if (ev.storagePath && !(await fileExists(ev.storagePath))) throw new HttpError(404, LOST_FILE('Sicil fişi'));
-    return { aiReport: await reviewEvaluation(reviewDeps, id) };
+    await sql`
+      UPDATE evaluation_forms SET review_requested_at = now(), review_started_at = NULL, review_attempts = 0, review_error = NULL
+      WHERE application_id = ${id} AND review_requested_at IS NULL`;
+    app.reviews.kick();
+    reply.code(202);
+    return { reviewPending: true };
   });
 
   // Ayarlar: defter son teslim günü ve ek kurallar (komisyon)

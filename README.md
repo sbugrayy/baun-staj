@@ -23,6 +23,9 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | İmzalı EK-1'in öğrenciye dönmesi: staj bürosu/komisyon yükler, öğrenci başvuru sayfasından indirir, bildirim + e-posta eki | ✅ |
 | Staj defteri PDF + AI özet ve tarih/gün denetimi, komisyonun kabul ettiği gün, sicil fişi arşivi, arşiv CSV | ✅ |
 | Sahte örnek belgeler (EK-1/1A, staj defteri, sicil fişi; dijital ve taranmış) ve komisyonun yüklediği belgeden kişisel bilgisi ayıklanmış örnek şablon üretimi | ✅ |
+| Defter ve sicil fişi incelemesi arka planda; yükleyen beklemez, sonuç sayfada ve bildirimle gelir | ✅ |
+| Başvuruyu silme (taslak), geri çekme (komisyona ulaşmışsa) ve komisyonun gerekçeyle kalıcı silmesi | ✅ |
+| Her gece otomatik yedek (veritabanı + dosyalar) ve geri yükleme | ✅ |
 | Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
 | RAG sohbet asistanı (her sayfada sağ alttaki sohbet balonu; sayfa değişince sohbet kalır): yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
@@ -229,8 +232,8 @@ Seed, 2025-2026 (onaylı) ve 2026-2027 (onay bekliyor) takvimlerini PDF'lerden �
 
 | Rol | Yetki |
 | --- | --- |
-| Öğrenci | Başvuru oluşturma, evrak yükleme, ön kontrol, ısrar, bildirimler |
-| Staj Komisyonu (yönetici) | Tüm başvurular, onay / düzeltme / ret, staj bürosuna toplu gönderim, ayarlar |
+| Öğrenci | Başvuru oluşturma, evrak yükleme, ön kontrol, ısrar, silme / geri çekme, bildirimler |
+| Staj Komisyonu (yönetici) | Tüm başvurular, onay / düzeltme / ret, kalıcı silme, staj bürosuna toplu gönderim, ayarlar |
 | Danışman | Başvuruları görüntüleme (not girişi sonraki adımda) |
 | Staj Bürosu | Başvuruları ve gelen toplu gönderimleri görüntüleme, EK-3 listesini indirme, imzalı EK-1 yükleme |
 
