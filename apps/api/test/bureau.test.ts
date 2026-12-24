@@ -206,6 +206,38 @@ describe('staj bürosuna toplu gönderim', () => {
   });
 });
 
+describe('gönderim sürerken sunucu kapanırsa', () => {
+  it('açılışta e-postası çıkmamış gönderim silinir, belirsiz olan "hata" olur; çift deneme tek e-posta gönderir', async () => {
+    const mailer = new FakeMailer();
+    const { app, sql } = await setup({ mailer, today: '2026-06-20' });
+    const { recoverDispatches } = await import('../src/mail/bureau.js');
+    const dir = await mkdtemp(path.join(tmpdir(), 'staj-yarim-'));
+    await approved(sql, dir, AYSE, validForm);
+    await approved(sql, dir, MEHMET, mehmetForm);
+    const cookie = await login(app, COMMISSION);
+    const pending = async () => (await app.inject({ method: 'GET', url: '/api/bureau/pending', headers: { cookie } })).json().applications as { id: string }[];
+    const [ilk, ikinci] = await pending();
+    const gonder = (id: string) => app.inject({ method: 'POST', url: '/api/bureau/dispatches', headers: { cookie }, payload: { applicationIds: [id] } });
+    const a = (await gonder(ilk!.id)).json().id as string;
+    const b = (await gonder(ikinci!.id)).json().id as string;
+    await sql`UPDATE bureau_dispatches SET status = 'hazirlaniyor'`;
+    await sql`UPDATE bureau_dispatches SET excel_path = NULL WHERE id = ${a}`;
+
+    await recoverDispatches(sql);
+    expect((await pending()).map((p) => p.id)).toEqual([ilk!.id]);
+    const d = (await app.inject({ method: 'GET', url: `/api/bureau/dispatches/${b}`, headers: { cookie } })).json();
+    expect(d).toMatchObject({ status: 'hata', error: expect.stringContaining('gitmiş olabilir') });
+
+    const once = mailer.sent.length;
+    const retry = () => app.inject({ method: 'POST', url: `/api/bureau/dispatches/${b}/retry`, headers: { cookie } });
+    const r = await Promise.all([retry(), retry()]);
+    expect(r.map((x) => x.statusCode).sort()).toEqual([200, 409]);
+    expect(mailer.sent.length).toBe(once + 1);
+    await app.close();
+    await sql.end();
+  });
+});
+
 describe('SMTP yokken dosyaya kaydetme', () => {
   it('e-postayı ekleriyle .eml olarak yazar', async () => {
     const storage = await mkdtemp(path.join(tmpdir(), 'staj-outbox-'));

@@ -3,8 +3,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { requireUser } from '../auth.js';
-import { HttpError, notFound } from '../lib/http.js';
+import { notFound } from '../lib/http.js';
 import { storedFileStream } from '../lib/files.js';
+import { readUpload } from '../lib/upload.js';
 import {
   type BureauDeps,
   bureauRecipient,
@@ -98,10 +99,8 @@ export async function bureauRoutes(app: FastifyInstance, deps: AppDeps): Promise
   app.post('/api/applications/:id/signed-ek1', async (req, reply) => {
     const user = requireUser(req, 'komisyon', 'staj_burosu');
     const { id } = idParam.parse(req.params);
-    const file = await req.file();
-    if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
-    const buf = await file.toBuffer();
-    const result = await uploadSignedEk1(bd, { applicationId: id, actorId: user.id, buf, filename: file.filename });
+    const { buf, filename } = await readUpload(req, cfg.MAX_UPLOAD_MB);
+    const result = await uploadSignedEk1(bd, { applicationId: id, actorId: user.id, buf, filename });
     reply.code(201);
     return result;
   });

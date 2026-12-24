@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { requireUser } from '../auth.js';
 import type { Sql } from '../db.js';
+import { csvCell } from '../lib/csv.js';
 import { HttpError } from '../lib/http.js';
 import type { SheetCell } from '../sheets/client.js';
 
@@ -108,11 +109,6 @@ function toSheetCell(v: Cell): SheetCell {
   return v;
 }
 
-function csvCell(v: Cell): string {
-  const s = v == null ? '' : v instanceof Date ? toIso(v) : String(v);
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
 async function toXlsx(rows: Cell[][]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'BAÜ Staj Sistemi';
@@ -150,7 +146,7 @@ export async function exportRoutes(app: FastifyInstance, deps: AppDeps): Promise
     const { status } = filterSchema.parse(req.query);
     const rows = await exportRows(sql, status);
     // Excel'in Türkçe karakterleri ve ; ayracını doğru açması için BOM.
-    const text = '\uFEFF' + [EXPORT_COLUMNS, ...rows].map((r) => (r as Cell[]).map(csvCell).join(';')).join('\r\n');
+    const text = '\uFEFF' + [EXPORT_COLUMNS, ...rows].map((r) => (r as Cell[]).map((v) => csvCell(toSheetCell(v))).join(';')).join('\r\n');
     reply.header('content-type', 'text/csv; charset=utf-8');
     reply.header('content-disposition', `attachment; filename="staj-basvurulari-${stamp()}.csv"`);
     reply.header('cache-control', 'private, no-store');

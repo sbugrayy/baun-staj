@@ -7,6 +7,7 @@ import { ExtractionError, takvimSchema } from '../calendar/extract.js';
 import { importPdf, loadCalendars, recompute, saveCalendar, syncFromWeb } from '../calendar/service.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { sniffMime } from '../lib/documents.js';
+import { readUpload } from '../lib/upload.js';
 
 const yearParam = z.object({ year: z.string().regex(/^\d{4}-\d{4}$/) });
 const idParam = z.object({ id: z.string().uuid() });
@@ -43,11 +44,9 @@ export async function calendarRoutes(app: FastifyInstance, deps: AppDeps): Promi
   // Sunucu takvim sayfasına erişemezse PDF elle yüklenir
   app.post('/api/admin/calendar/upload', async (req) => {
     komisyon(req);
-    const file = await req.file();
-    if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
-    const buf = await file.toBuffer();
+    const { buf, fields } = await readUpload(req, deps.cfg.MAX_UPLOAD_MB);
     if (sniffMime(buf) !== 'application/pdf') throw new HttpError(415, 'Akademik takvim PDF olmalı');
-    const yearField = (file.fields.academicYear as { value?: string } | undefined)?.value;
+    const yearField = (fields.academicYear as { value?: string } | undefined)?.value;
     const academicYear = yearField && /^\d{4}-\d{4}$/.test(yearField) ? yearField : undefined;
     if (academicYear && academicYear < egitimYili(today()))
       throw new HttpError(400, 'Geçmiş yılların takvimi AI ile okunmaz; gerekirse tarihleri elle düzeltin.');

@@ -8,6 +8,8 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: 'e2e',
+  // Veri yazan tam akış ayrı çalışır: playwright.akis.config.ts (pnpm e2e:akis)
+  testIgnore: 'akis/**',
   timeout: 120_000,
   retries: 0,
   reporter: [['list']],

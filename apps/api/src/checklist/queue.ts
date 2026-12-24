@@ -88,6 +88,8 @@ export class CheckQueue {
   private stopped = false;
   private timer?: NodeJS.Timeout;
   private idleWaiters: (() => void)[] = [];
+  /** Şu an işlenen işler; kapanışta kuyruğa geri bırakılır. */
+  private readonly active = new Map<string, Job>();
   /** Bir iş bu süreden uzun 'başladı' görünüyorsa sahibi ölmüştür (sunucu yeniden başladı), yeniden alınır. */
   private readonly staleMs: number;
 
@@ -104,6 +106,13 @@ export class CheckQueue {
   async stop(): Promise<void> {
     this.stopped = true;
     clearInterval(this.timer);
+    // Yeni sunucu yarım işi hemen alabilsin: bırakılmazsa öğrenci zaman aşımı süresi (30 dk) kadar bekler.
+    // Bu işçinin geç sonucu yazılmaz, çünkü check_started_at artık değişmiştir.
+    for (const job of this.active.values()) {
+      await this.deps.sql`
+        UPDATE applications SET check_started_at = NULL, check_attempts = greatest(check_attempts - 1, 0)
+        WHERE id = ${job.id} AND status = 'on_kontrolde' AND check_started_at = ${job.startedAt}`;
+    }
   }
 
   /** Kuyruktaki işleri işletir; boş yer kadar işçi açar. */
@@ -134,7 +143,12 @@ export class CheckQueue {
         return;
       }
       if (!job) return;
-      await this.process(job);
+      this.active.set(job.id, job);
+      try {
+        await this.process(job);
+      } finally {
+        this.active.delete(job.id);
+      }
     }
   }
 

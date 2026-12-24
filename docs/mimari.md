@@ -57,10 +57,14 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
   pg-boss gerekmedi. `POST /submit` 202 döner ve `app.checks.kick()` çağırır; işçi satırı `FOR UPDATE SKIP LOCKED` ile
   alır, `CHECK_CONCURRENCY` (2) kadar paralel çalışır. Sonuç yalnız `check_started_at` değişmemişse yazılır (zaman
   aşımına uğrayan işin geç sonucu yok sayılır). `server.ts` açılışta `app.checks.start()` ile yarım kalanları alır.
+  Sunucu düzgün kapanırken (deploy) süren işi kuyruğa bırakır, yenisi beklemeden alır; zorla kapanırsa ~32 dk sonra alınır.
   Testlerde `submitAndWait()` (gönder + `app.checks.idle()`).
 - **Telegram**: `notify()` kaydı `telegram_status` kuyruğuna koyar, `TelegramWorker` iletir; long polling, webhook yok.
   Token yoksa `STORAGE_DIR/telegram-outbox.jsonl` + arayüzde "benzet".
-- **E-posta**: `SMTP_HOST` yoksa `.eml` `STORAGE_DIR/outbox`'a yazılır.
+- **E-posta**: `SMTP_HOST` yoksa `.eml` `STORAGE_DIR/outbox`'a yazılır. Büro gönderimi sürerken sunucu kapanırsa açılışta
+  `recoverDispatches` toparlar: e-postası kesin çıkmamışsa başvurular bekleyenlere döner, belirsizse gönderim `hata` olur.
+- **Dosya yükleme ve CSV**: yükleme uçları `lib/upload.ts` `readUpload` (Türkçe 400/413), CSV çıktıları `lib/csv.ts`
+  `csvCell` kullanır (öğrencinin yazdığı metin Excel'de formül olarak çalışmasın).
 - **Sheets**: servis hesabı JWT; `GOOGLE_SHEETS_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON` yoksa deneme modu (`sheets-outbox`).
 - **Evrak**: `shared/evrak.ts`; EK-1/1A/2'nin ayrı indirme bağlantısı yok, kalite.balikesir.edu.tr/formlar'da doküman koduyla aranır.
 - **Ön kontrol v1.0** (PR #12): model EK-1 alanlarını okur, karar `packages/shared/src/denetim.ts` + `checklist/rules.ts`

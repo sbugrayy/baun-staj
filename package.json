@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r typecheck",
     "db:migrate": "pnpm --filter @baun-staj/api db:migrate",
     "db:seed": "pnpm --filter @baun-staj/api db:seed",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:akis": "playwright test -c playwright.akis.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

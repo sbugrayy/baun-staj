@@ -33,7 +33,13 @@
   belgelerin diskte olduğunu ve asistanın defter son teslimini hesapladığını denetler. Testler `e2e/`, ayar
   `playwright.config.ts`. Bulut konteyner canlının :8080 portuna erişemez; canlı test Buğra'nın bilgisayarındaki
   Playwright MCP'si (Claude masaüstü eklentisi) ya da onun terminalinden çalışır.
-- **Tam akış** (veri yazar, canlıda yalnız Buğra onaylayınca): `/canli-test` skill'i adımları ve sahte belge
+- **Tam akış, otomatik** (`pnpm e2e:akis`, ~25 sn, CI'da her PR'da): `e2e/akis/`, ayar `playwright.akis.config.ts`. Kendi
+  API'sini (:3100, `apps/api/test/e2e-server.ts`) ve web'ini (:5174) açar, `staj_e2e` veritabanını her seferinde sıfırlar
+  (bir kez `createdb staj_e2e`; adı `_e2e` ile bitmeyen veritabanını reddeder). Sunucu saati testten ileri alınır:
+  takvim onayı → başvuru → ön kontrol → komisyon → büro → imzalı EK-1 → defter → sicil → arşiv; ayrıca ısrar, mazeret,
+  eşzamanlı istekler, bozuk dosyalar ve her uç × rol yetki tablosu. LLM, e-posta, Telegram, Sheets deneme modundadır.
+  Yeni uç eklenince `03-yetkiler.spec.ts` tablosuna satır eklenir.
+- **Tam akış, elle** (veri yazar, canlıda yalnız Buğra onaylayınca): `/canli-test` skill'i adımları ve sahte belge
   üretimini anlatır. İlk tur 2026-12-20'de yapıldı; bulgular ve düzeltmeler PR'da.
 - Arayüzü değiştiren PR'da duman testini yerelde çalıştır.
 
