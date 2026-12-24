@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-24.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (sıradaki) | Aynı anda incelenen defterlerde kopya kontrolü (D13) ve zamanlamaya bağlı test düzeltmesi | Elle adım yok |
+| #36 | Aynı anda incelenen defterlerde kopya kontrolü (D13) ve zamanlamaya bağlı test düzeltmesi | Elle adım yok |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
