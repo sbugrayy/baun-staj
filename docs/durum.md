@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-24.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Parolalı giriş, yönetici paneli, isteğe bağlı HTTPS (göç `014_giris_ve_yonetici`) | Birleşince canlıya kimse giremez; hemen `yonetici.js` çalıştırılmalı (kurulum.md 6). HTTPS: 6b |
+| #35 | Parolalı giriş, yönetici paneli, isteğe bağlı HTTPS (göç `014_giris_ve_yonetici`) | Birleşince canlıya kimse giremez; hemen `yonetici.js` çalıştırılmalı (kurulum.md 6). HTTPS: 6b |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
