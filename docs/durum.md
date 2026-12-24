@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-24.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Defter/sicil incelemesi arka planda, otomatik yedek, başvuru silme/geri çekme (göç `013`) | Elle adım yok; ilk dağıtımda "yedek alınamadı" uyarısı beklenir (servis henüz yok) |
+| #34 | Defter/sicil incelemesi arka planda, otomatik yedek, başvuru silme/geri çekme (göç `013`) | Elle adım yok; ilk dağıtımda "yedek alınamadı" uyarısı beklenir (servis henüz yok) |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
