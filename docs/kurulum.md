@@ -230,7 +230,7 @@ soruları görebilir. Durum: `docker compose logs api | grep "Asistan bilgi taba
 
 ```bash
 docker compose up -d --build              # ilk derleme birkaç dakika sürer
-docker compose ps                         # üç servis de "running" / "healthy" olmalı
+docker compose ps                         # dört servis de "running" / "healthy" olmalı
 docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları, örnek veri, 3 onaylı örnek başvuru ve defterli 2 bitmiş staj
 curl -s localhost:8080/api/health         # HTTP_PORT neyse; {"ok":true,"llm":"mock",...}
 ```
@@ -246,7 +246,7 @@ docker compose logs -f api                # API günlükleri
 git pull && docker compose up -d --build  # güncelleme (göçler açılışta otomatik uygulanır)
 docker compose exec api node dist/scripts/seed.js   # yeni başlangıç verisini ekler, örneklerin kaybolan dosyalarını onarır
 BASE_URL=http://157.173.119.163:8080 pnpm e2e        # (kendi bilgisayarınızdan) canlıya duman testi, veri yazmaz
-docker compose exec db pg_dump -U staj staj > yedek-$(date +%F).sql   # veritabanı yedeği
+docker compose exec yedek bash /yedek/yedekle.sh     # hemen yedek al (her gece 03.00'te kendiliğinden alınır)
 ```
 
 Akademik takvim otomatik çekilmez; komisyon **Takvim** ekranında "Takvimi şimdi çek"e basınca yalnız içinde
@@ -259,10 +259,38 @@ bunları silmez (`down -v` siler). `docker-compose.yml` API'ye her zaman `STORAG
 `.env` değeri birimi eziyordu: dosyalar container içine yazılıp her `--build`'de siliniyordu.) Birimin dolu olduğunu
 görmek için: `docker compose exec api ls /data/storage`.
 
+## Yedekler
+
+`yedek` servisi her gece 03.00'te (TR) veritabanını ve yüklenen dosyaları birlikte yedekler; ek kurulum gerekmez. Sunucu o
+saatte kapalıysa açılınca alır. Her dağıtımdan önce de bir yedek alınır. Son 48 saatin hepsi, son 7 günün ve son 4 haftanın en
+yeni yedeği saklanır. Yedek alınamazsa saatte bir yeniden denenir ve komisyona günde bir bildirim gider; `docker compose ps`'te
+servis `unhealthy` görünür.
+
+```bash
+docker compose logs --tail 20 yedek             # son yedekler
+docker compose run --rm geri-yukle              # yedekleri listele
+docker compose cp "yedek:/yedekler/<yedek adı>" .   # yedeği bulunduğunuz klasöre çıkar (oradan bilgisayarınıza indirin)
+```
+
+**Yedekler sunucunun kendi diskindedir** (`yedekler` Docker birimi): hatalı göçe, yanlış silmeye ve bozulmaya karşı korur,
+sunucunun ya da diskin kaybına karşı korumaz. Ara sıra bir yedeği kendi bilgisayarınıza indirin. Yedekte öğrencilerin kişisel
+verisi vardır; repoya ya da herkese açık bir yere koymayın. `docker compose down -v` yedekleri de siler.
+
+Geri yükleme (yedekten sonraki tüm değişiklikler gider; önce o anki durum da yedeklenir):
+
+```bash
+docker compose stop api
+docker compose run --rm geri-yukle <yedek adı>   # ör. 2026-12-24T000003Z (ad UTC saatidir)
+docker compose start api
+```
+
+Veritabanı şu anki durumu yedeklenemeyecek kadar bozuksa sona `--yedeksiz` ekleyin. Hatalı bir göçten dönüyorsanız kodu da eski
+sürüme alın, yoksa API açılışta aynı göçü yeniden uygular.
+
 ## 7. Otomatik dağıtım (GitHub Actions)
 
 `.github/workflows/deploy.yml`, `main`'e birleşen her PR'da CI (typecheck, test, build) **başarıyla bitince** sunucuya
-SSH ile bağlanır ve `~/baun-staj` içinde şunu çalıştırır: `git merge --ff-only <commit>` → `docker compose up -d --build`
+SSH ile bağlanır ve `~/baun-staj` içinde şunu çalıştırır: yedek → `git merge --ff-only <commit>` → `docker compose up -d --build`
 → API sağlık kontrolü (`/api/health`, en çok 5 dk) → `docker compose exec -T api node dist/scripts/seed.js`.
 CI düşerse dağıtım olmaz. Yalnız bu klasördeki Compose projesine dokunur; 80/443'teki diğer servisler etkilenmez.
 Elle yeniden dağıtmak için: GitHub → **Actions → Deploy → Run workflow**.

@@ -76,12 +76,31 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 - Bir başvuruya aynı anda iki komisyon üyesi karar verirse yalnız ilki geçerlidir, ikincisi 409 alır.
 - Bitişi başlangıcından önce ya da bir yıldan uzun olan başvuru kaydedilmez.
 
+## Başvuruyu silme ve geri çekme
+
+(Buğra "eksiksiz bitir", 2026-12-24; ayrıntılar Claude'un seçimi, değiştirilebilir.)
+
+- Öğrenci, **komisyona hiç ulaşmamış** başvurusunu (taslak, ön kontrolde, ön kontrolde geri çevrilmiş) belgeleriyle kalıcı siler.
+- Komisyona ulaşmış başvuru silinmez, **geri çekilir** (`geri_cekildi`, neden isteğe bağlı): kayıt kalır, komisyona bildirim
+  gider, karar verilemez, staj bürosuna gönderilemez. Geri alınamaz, öğrenci yeni başvuru açar. Staj bürosuna iletilmiş,
+  defteri/sicil fişi yüklenmiş ya da reddedilmiş başvuru geri çekilemez; öğrenci komisyonla görüşür.
+- **Komisyon** her başvuruyu neden yazıp öğrenci numarasını girerek kalıcı siler: belgeler, defter, sicil fişi, geçmiş ve
+  ilgili bildirimler gider; öğrenciye nedeniyle bildirim gider. `deletion_log`'da yalnız kim, ne zaman, neden, hangi
+  öğrenci ve başlangıç tarihi kalır.
+- Silinen başvuru staj bürosuna başka öğrencilerle aynı listede gönderildiyse o liste (Excel) resmî kayıt olarak saklanır; tek
+  başınaysa o da silinir. Gönderilememiş toplu listedeki başvuru silinmeden önce gönderim yeniden denenir.
+- Silinen kişisel veri yedeklerden yaklaşık 4 hafta içinde düşer. Google Sheets'teki satır bir sonraki aktarımda kalkar.
+- Komisyonun sildiği örnek (seed) başvuru sonraki dağıtımlarda geri gelmez.
+
 ## Staj defteri
 
 - Komisyonun onayladığı stajda staj bitişinden itibaren açılır; tek PDF (taranmış/CamScanner olabilir, AI okur).
 - **Son teslim:** staj bitişinden sonraki ilk **31 Ekim** (`settings.defter_son_teslim`, komisyon değiştirebilir);
   sonra o dönem ilk yükleme reddedilir, komisyonun istediği düzeltme yüklenebilir. Mazerette komisyon öğrenci bazlı
   süre uzatır (Buğra, 2026-12-17).
+- **İnceleme arka plandadır** (2026-12-24): yükleyen beklemez, sayfadan ayrılabilir; bitince öğrenciye ve komisyona bildirim
+  gider. Tamamlanamazsa (30 dk sınırı, beklenmeyen hata) defter yine komisyona düşer, komisyon "Yeniden incele" der ya da elle
+  inceler. Komisyon incelemeyi beklemeden de karar verebilir. İnceleme sürerken yeni sürüm yüklenirse eskisinin sonucu atılır.
 - Kural denetimi (`packages/shared/src/logbook.ts`): D03 kaydı olmayan iş günü, D04 staj dışı tarih, D05 Pazar/tatil/
   seçilmeyen gün, D06 gün eksik, D07 kopya kayıt, D12 sayfada imza/kaşe yok, D13 aynı işyerindeki başka öğrencinin
   defteriyle ≥3 gün aynı kayıt (yalnız komisyona görünür). Bilgi: D01, D08–D11.
@@ -97,6 +116,7 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 
 - İşyeri doldurur, kapalı zarfla öğrenciye verir; öğrenci zarfı komisyona teslim eder; **yalnız komisyon** açar,
   "zarf kapalı ve mühürlü" kutusunu işaretler, tarayıp yükler. Öğrenci fişi göremez.
+- İnceleme defterdeki gibi arka plandadır; aynı stajın defteri inceleniyorsa onu bekler (E09 için).
 - AI fişi okur ve başvuruyla karşılaştırır (bu `E` kodları ön kontrolün `E` kodlarından ayrıdır, sicil ekranına
   aittir): E01 ad/numara, E02 okunamadı, E03 imza/kaşe yok, E04 devam günü eksik, E05 olumsuz sonuç, E06 devamsızlık
   (öncelikli), E07 işyeri, E08 tarihler, E09 defter–fiş gün farkı, E10 zarf mühürsüz. Sorun varsa komisyona

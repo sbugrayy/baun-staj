@@ -26,12 +26,15 @@ interface Detail {
   checkError: string | null;
   events: { type: string; note: string | null; createdAt: string; actorName: string | null }[];
   editable: boolean;
+  canDelete: boolean;
+  canWithdraw: boolean;
   bureauDispatch: { id: string; status: string; sentAt: string | null } | null;
   signedEk1: { originalName: string; mimeType: string; sizeBytes: number; uploadedAt: string } | null;
 }
 
 const EVENT_LABELS: Record<string, string> = {
   olusturuldu: 'Başvuru oluşturuldu',
+  geri_cekildi: 'Öğrenci başvurusunu geri çekti',
   guncellendi: 'Bilgiler güncellendi',
   belge_yuklendi: 'Belge yüklendi',
   on_kontrole_gonderildi: 'Ön kontrole gönderildi',
@@ -332,6 +335,8 @@ export function ApplicationDetail() {
 
       {a.status === 'komisyon_onayladi' && <LogbookSection applicationId={a.id} form={a.form} onChange={load} />}
 
+      {(a.canDelete || a.canWithdraw) && <RemoveCard a={a} />}
+
       <div className="card">
         <h2>Geçmiş</h2>
         <ol className="timeline">
@@ -345,6 +350,81 @@ export function ApplicationDetail() {
         </ol>
       </div>
     </section>
+  );
+}
+
+/** Öğrenci: komisyona ulaşmamış başvuruyu siler, ulaşmış olanı geri çeker. Komisyon: gerekçeyle kalıcı siler. */
+function RemoveCard({ a }: { a: Detail }) {
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [studentNo, setStudentNo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const staff = user!.role === 'komisyon';
+  const withdraw = a.canWithdraw;
+  const label = withdraw ? 'Başvuruyu geri çek' : staff ? 'Başvuruyu kalıcı sil' : 'Başvuruyu sil';
+
+  const run = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      let flash = 'Başvuru ve belgeleri silindi.';
+      if (withdraw) {
+        await api.post(`/api/applications/${a.id}/withdraw`, { reason: reason.trim() || undefined });
+        flash = 'Başvurunuz geri çekildi.';
+      } else {
+        const r = await api.del<{ keptDispatch?: boolean }>(`/api/applications/${a.id}`, staff ? { reason: reason.trim(), studentNo: studentNo.trim() } : undefined);
+        if (r.keptDispatch) flash += ' Staj bürosuna daha önce gönderilen toplu liste, içinde başka öğrenciler de olduğu için saklandı.';
+      }
+      navigate('/basvurular', { state: { flash } });
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card">
+      <h2>{label}</h2>
+      <p className="muted">
+        {withdraw
+          ? 'Geri çekilen başvuru komisyon tarafından değerlendirilmez ve staj bürosuna gönderilmez. Bu işlem geri alınamaz; vazgeçerseniz yeni başvuru açarsınız.'
+          : staff
+            ? 'Başvuru; belgeleri, defteri, sicil fişi ve geçmişiyle kalıcı olarak silinir, geri alınamaz. Öğrenciye nedeniyle birlikte bildirim gider.'
+            : 'Başvuru ve yüklediğiniz belgeler kalıcı olarak silinir, geri alınamaz.'}
+      </p>
+      {error && <p className="error">{error}</p>}
+      {!open ? (
+        <button className="btn danger" onClick={() => setOpen(true)}>
+          {label}
+        </button>
+      ) : (
+        <>
+          {(withdraw || staff) && (
+            <label>
+              {withdraw ? 'Neden (isteğe bağlı)' : 'Silme nedeni'}
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
+            </label>
+          )}
+          {staff && (
+            <label>
+              Onay için öğrenci numarasını yazın ({a.form.studentNo})
+              <input value={studentNo} onChange={(e) => setStudentNo(e.target.value)} autoComplete="off" />
+            </label>
+          )}
+          <div className="actions">
+            <button className="btn danger" disabled={busy || (staff && (reason.trim().length < 5 || studentNo.trim() !== a.form.studentNo))} onClick={run}>
+              {withdraw ? 'Evet, geri çek' : 'Evet, kalıcı sil'}
+            </button>
+            <button className="btn" disabled={busy} onClick={() => setOpen(false)}>
+              Vazgeç
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

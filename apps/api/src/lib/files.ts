@@ -1,9 +1,25 @@
 import { createReadStream } from 'node:fs';
-import { access } from 'node:fs/promises';
+import { access, mkdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { HttpError } from './http.js';
 
 /** Diskte bulunmayan kayıtlı dosya için kullanıcıya gösterilen metin. */
 export const LOST_FILE = (what: string) => `${what} dosyası sunucuda bulunamadı. Dosyanın yeniden yüklenmesi gerekiyor.`;
+
+/**
+ * Yüklenen dosyayı yazar, sonra kaydını `save` ile açar. Kayıt açılamazsa (ör. başvuru bu arada silindi)
+ * dosya diskte sahipsiz kalmasın diye geri silinir.
+ */
+export async function storeFile<T>(file: string, buf: Buffer, save: () => Promise<T>): Promise<T> {
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, buf);
+  try {
+    return await save();
+  } catch (err) {
+    await rm(file, { force: true });
+    throw err;
+  }
+}
 
 /** Dosya diskte var mı (okunabilir mi). */
 export async function fileExists(file: string): Promise<boolean> {

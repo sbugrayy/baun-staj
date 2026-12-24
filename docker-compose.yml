@@ -44,7 +44,43 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+  # Her gece 03.00'te (TR) veritabanı + yüklenen dosyalar yedeklenir (infra/yedek, docs/kurulum.md → "Yedekler").
+  # Yedekler aynı diskteki `yedekler` birimindedir: hata/yanlış silmeye karşı korur, disk kaybına karşı dışarı kopyalayın.
+  yedek: &yedek
+    image: pgvector/pgvector:pg16
+    entrypoint: ["bash", "/yedek/dongu.sh"]
+    init: true
+    environment:
+      PGHOST: db
+      PGUSER: staj
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: staj
+    volumes:
+      - ./infra/yedek:/yedek:ro
+      - storage:/storage:ro
+      - yedekler:/yedekler
+    healthcheck:
+      test: ["CMD", "bash", "/yedek/saglik.sh"]
+      interval: 10m
+      start_period: 30m
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Yalnız elle: docker compose run --rm geri-yukle <yedek adı>   (önce: docker compose stop api)
+  geri-yukle:
+    <<: *yedek
+    profiles: [geri-yukle]
+    entrypoint: ["bash", "/yedek/geri-yukle.sh"]
+    volumes:
+      - ./infra/yedek:/yedek:ro
+      - storage:/storage
+      - yedekler:/yedekler
+    healthcheck: { disable: true }
+    restart: "no"
+
 volumes:
   pgdata:
   storage:
+  yedekler:
   caddy_data:

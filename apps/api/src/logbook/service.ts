@@ -10,7 +10,7 @@ import {
   type LogbookContext,
   type LogbookReport,
 } from '@baun-staj/shared';
-import type { Sql } from '../db.js';
+import type { Sql, Tx } from '../db.js';
 import { pdfToImages } from '../lib/documents.js';
 import type { LlmProvider } from '../llm/types.js';
 
@@ -50,11 +50,32 @@ export interface ReviewDeps {
   log: (msg: string, err?: unknown) => void;
 }
 
+export interface LogbookReview {
+  version: number;
+  report: LogbookReport;
+  pageCount: number | null;
+  extractedText: string | null;
+}
+
 /**
- * Defteri inceler: kural denetimi (tarih/gün/kopya) her zaman çalışır, AI özeti ayrıca istenir.
- * AI hata verirse rapor yine kaydedilir; komisyon "yeniden incele" ile tekrar deneyebilir.
+ * Defteri inceler ve raporu kaydeder (seed için; sunucuda aynı iş ReviewQueue ile arka planda yürür).
  */
 export async function reviewLogbook(deps: ReviewDeps, logbookId: string): Promise<LogbookReport> {
+  const review = await buildLogbookReview(deps, logbookId);
+  await deps.sql.begin((tx) => saveLogbookReview(tx, logbookId, review));
+  return review.report;
+}
+
+export async function saveLogbookReview(tx: Tx, logbookId: string, r: LogbookReview): Promise<void> {
+  await tx`INSERT INTO logbook_reviews (logbook_id, version, report, model) VALUES (${logbookId}, ${r.version}, ${tx.json(r.report as never)}, ${r.report.model})`;
+  await tx`UPDATE logbooks SET page_count = ${r.pageCount}, extracted_text = ${r.extractedText} WHERE id = ${logbookId}`;
+}
+
+/**
+ * Defteri inceler: kural denetimi (tarih/gün/kopya) her zaman çalışır, AI özeti ayrıca istenir.
+ * AI hata verirse rapor yine döner; komisyon "yeniden incele" ile tekrar deneyebilir.
+ */
+export async function buildLogbookReview(deps: ReviewDeps, logbookId: string): Promise<LogbookReview> {
   const { sql, llm } = deps;
   const [lb] = await sql<{ path: string; version: number; form: ApplicationForm; fullName: string; studentNo: string; studentId: string }[]>`
     SELECT l.storage_path AS path, l.version, a.form, u.full_name AS "fullName", u.student_no AS "studentNo", a.student_id AS "studentId"
@@ -190,12 +211,12 @@ export async function reviewLogbook(deps: ReviewDeps, logbookId: string): Promis
     ocrPages: ocrPages || undefined,
     createdAt: deps.now().toISOString(),
   };
-  await sql.begin(async (tx) => {
-    await tx`INSERT INTO logbook_reviews (logbook_id, version, report, model) VALUES (${logbookId}, ${lb.version}, ${tx.json(report as never)}, ${report.model})`;
-    await tx`UPDATE logbooks SET page_count = ${analysis.pageCount || null}, extracted_text = ${textSource === 'yok' ? null : text.slice(0, 500_000)}
-             WHERE id = ${logbookId}`;
-  });
-  return report;
+  return {
+    version: lb.version,
+    report,
+    pageCount: analysis.pageCount || null,
+    extractedText: textSource === 'yok' ? null : text.slice(0, 500_000),
+  };
 }
 
 /** İşyeri adını karşılaştırma için sadeleştirir (şirket türü ekleri atılır). */

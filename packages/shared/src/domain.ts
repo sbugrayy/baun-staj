@@ -20,6 +20,7 @@ export const APPLICATION_STATUSES = [
   'duzeltme_istendi',
   'komisyon_onayladi',
   'komisyon_reddetti',
+  'geri_cekildi',
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
@@ -32,6 +33,7 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   duzeltme_istendi: 'Komisyon düzeltme istedi',
   komisyon_onayladi: 'Komisyon onayladı',
   komisyon_reddetti: 'Komisyon reddetti',
+  geri_cekildi: 'Öğrenci geri çekti',
 };
 
 export const DOCUMENT_KINDS = ['ek1', 'ek1a', 'ek2', 'ek3', 'transkript'] as const;

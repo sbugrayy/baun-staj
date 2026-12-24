@@ -181,6 +181,8 @@ test('staj bitince eksik defter uyarı alır, komisyon düzeltme ister, tam deft
   await page.reload();
   await defterKutusu.setInputFiles(belge('defter.pdf'));
   await expect(page.locator('main')).toContainText('2. sürüm');
+  // İnceleme arka planda biter, sayfa kendini yeniler
+  await expect(page.locator('.stats')).toContainText('20');
   await expect(page.locator('main')).not.toContainText('D03');
 
   // Komisyonun ekranı hâlâ ilk sürümü gösteriyorsa karar, görmediği ikinci sürüme işlenmez

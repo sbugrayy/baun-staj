@@ -23,8 +23,8 @@ await recompute(sql);
 await recoverDispatches(sql);
 
 const close = async () => {
-  // Önce yarım ön kontrol işlerini bırak: Docker 10 sn sonra süreci zorla kapatır
-  await app.checks.stop();
+  // Önce yarım arka plan işlerini bırak: Docker 10 sn sonra süreci zorla kapatır
+  await Promise.all([app.checks.stop(), app.reviews.stop()]);
   await telegramWorker.stop();
   await app.close();
   await sql.end();
@@ -35,8 +35,9 @@ process.on('SIGTERM', close);
 
 await app.listen({ port: cfg.PORT, host: cfg.HOST });
 telegramWorker.start();
-// Yarım kalan ön kontrol işlerini al (sunucu iş sürerken yeniden başlamış olabilir) ve kuyruğu yokla
+// Yarım kalan ön kontrol ve defter/sicil inceleme işlerini al (sunucu iş sürerken yeniden başlamış olabilir) ve kuyruğu yokla
 app.checks.start();
+app.reviews.start();
 
 // Sohbet asistanının bilgi tabanını arka planda eşitle (gömme uzun sürebilir; açılışı bekletmez)
 app.assistant
