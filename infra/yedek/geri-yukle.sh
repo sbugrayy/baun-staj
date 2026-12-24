@@ -39,7 +39,8 @@ tar -C "$yeni" -xzf "$kaynak/dosyalar.tar.gz"
 # Tek işlem (transaction): hata olursa veritabanı eski hâlinde kalır
 {
   echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
-  pg_restore --no-owner -f - "$kaynak/veritabani.dump" || echo 'SELECT 1/0; -- yedek okunamadı'
+  # PostgreSQL 17+ istemcisi, 16 sunucusunun tanımadığı bu ayarı başa yazar (CI'daki istemci sunucudan yeni)
+  pg_restore --no-owner -f - "$kaynak/veritabani.dump" | sed '1,40{/^SET transaction_timeout = 0;$/d}' || echo 'SELECT 1/0; -- yedek okunamadı'
 } | psql -Xq -v ON_ERROR_STOP=1 --single-transaction >/dev/null || { rm -rf "$yeni"; rmdir "$eski"; echo "Veritabanı geri yüklenemedi; hiçbir şey değişmedi" >&2; exit 1; }
 
 find "$DEPO_DIR" -mindepth 1 -maxdepth 1 ! -name '.geri-*' -exec mv -t "$eski" {} +
