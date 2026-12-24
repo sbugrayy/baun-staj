@@ -14,7 +14,7 @@ Bu repoda "sistemi test et", "canlıyı dene", "uçtan uca test" denince kullan.
   (`mcp__remote-devices__plugin_*_playwright__*`) ya da Remote Control. Yerelde `pnpm dev` (:5173) yeter.
 - Dosya yüklemek için sahte belgeleri `/mnt/project-files/e2e-test/` altına üret, `device_commit_files` ile
   `C:\Users\bugra\Documents\GitHub\baun-staj-e2e\` klasörüne koy, `setInputFiles` ile o yoldan yükle.
-- Giriş mock: `/` ekranında kullanıcının adına bas (öğrenci: Ayşe, Mehmet, Zeynep, Can, Elif; komisyon: "Dr. Öğr.
+- Canlıda giriş parolalıdır: Buğra **Yönetim** sayfasından örnek hesaplara parola verir. Yerelde mock: `/` ekranında kullanıcının adına bas (öğrenci: Ayşe, Mehmet, Zeynep, Can, Elif; komisyon: "Dr. Öğr.
   Üyesi Komisyon Üyesi"; danışman; staj bürosu). Rol değiştirirken çerezleri temizle.
 
 ## 1. Duman testi (veri yazmaz)

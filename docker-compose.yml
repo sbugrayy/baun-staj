@@ -25,6 +25,9 @@ services:
       # /data/storage'ı eziyordu: yüklenen her dosya container içinde kalıyor, her --build'de siliniyordu.
       # environment env_file'dan önce gelir; dosyalar her zaman kalıcı birime yazılır.
       STORAGE_DIR: /data/storage
+      # .env'de ne yazarsa yazsın sunucuda parolasız test girişi (AUTH_MODE=mock) açılamaz.
+      NODE_ENV: production
+      AUTH_MODE: password
     volumes:
       - storage:/data/storage
     depends_on:

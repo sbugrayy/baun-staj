@@ -49,6 +49,14 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
 
 ## Modül notları
 
+- **Giriş ve yönetici** (göç `014_giris_ve_yonetici`, `auth.ts`, `lib/password.ts`, `lib/accounts.ts`, `routes/admin.ts`):
+  parola scrypt özeti; oturum çerezinde 256 bit rastgele anahtar, `sessions` tablosunda yalnız SHA-256'sı (12 saat). Bu
+  yüzden imza anahtarı (`SESSION_SECRET`) yoktur. Çıkış, parola değişikliği ve hesap kapatma oturumu sunucuda bitirir.
+  Deneme sınırı bellekte (`lib/rate-limit.ts`): 15 dakikada adres + hesap başına 8, adres başına 40. GET dışı isteklerde
+  `Origin` adresle aynı olmalı. Yönetici `role = 'komisyon'` + `is_admin`'dir: `requireUser(req, 'komisyon')` onu da
+  kapsar, panel uçları `requireAdmin` kullanır. Yöneticiyi yalnız `dist/scripts/yonetici.js` açar; ikinci yöneticiyi
+  veritabanı reddeder. `AUTH_MODE=mock` (parolasız kullanıcı seçimi) yalnız geliştirme ve testtedir, `NODE_ENV=production`
+  iken sunucu açılmaz; Compose her zaman `production` + `password` verir. Yalnız `active` kullanıcılar girer ve bildirim alır.
 - **Takvim** (`apps/api/src/calendar/`, `packages/shared/src/academic-calendar.ts`): PDF `pdftotext` ile metne,
   LLM ile JSON'a; şema + tutarlılık kontrolünden geçmezse kaydedilmez. Aynı PDF iki kez işlenmez.
 - **Ön kontrol**: kural motoru (`checklist/rules.ts`) + belge başına tek LLM isteği (sayfa görüntüsü + form bilgisi).

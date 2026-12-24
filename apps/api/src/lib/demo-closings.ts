@@ -342,7 +342,7 @@ async function repairClosingFiles(deps: ReviewDeps, storageDir: string, id: stri
 
 /** Örnek bitmiş stajları (onaylı başvuru + staj bürosu kaydı + defter + gerekirse sicil fişi) ekler. Varsa atlar. */
 export async function seedDemoClosings(sql: Sql, storageDir: string, llm: LlmProvider, now = () => new Date()): Promise<number> {
-  const [komisyon] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'komisyon' ORDER BY email LIMIT 1`;
+  const [komisyon] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'komisyon' AND NOT is_admin ORDER BY email LIMIT 1`;
   if (!komisyon) return 0;
   const holidays = await sql<{ date: string; name: string }[]>`SELECT date, name FROM holidays`;
   let added = 0;

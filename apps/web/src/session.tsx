@@ -6,7 +6,9 @@ export interface User {
   id: string;
   email: string;
   fullName: string;
+  /** Yönetici de 'komisyon'dur; isAdmin yalnız yönetici panelini açar. */
   role: Role;
+  isAdmin: boolean;
   studentNo: string | null;
 }
 

@@ -7,6 +7,8 @@ import { recompute } from '../src/calendar/service.js';
 import { loadChecklist } from '../src/checklist/load.js';
 import { loadConfig } from '../src/config.js';
 import { createSql } from '../src/db.js';
+import { createPasswordLink } from '../src/lib/accounts.js';
+import { ensureAdmin } from '../src/lib/admin-account.js';
 import { CLOSING_DEMOS } from '../src/lib/demo-closings.js';
 import { migrate } from '../src/lib/migrate.js';
 import { ek1Pdf, evaluationPdf, logbookPdf, scanPdf } from '../src/lib/sample-docs.js';
@@ -33,12 +35,15 @@ await rm(storage, { recursive: true, force: true });
 await mkdir(files, { recursive: true });
 
 // Ortamdaki gerçek anahtarlar (LLM, SMTP, Telegram, Google) bilerek okunmaz
-const cfg = loadConfig({ NODE_ENV: 'development', PORT: process.env.PORT, DATABASE_URL: url, STORAGE_DIR: storage, STAJ_BUROSU_EMAIL: 'buro@ornek.invalid' });
+const cfg = loadConfig({ NODE_ENV: 'development', AUTH_MODE: 'mock', PORT: process.env.PORT, DATABASE_URL: url, STORAGE_DIR: storage, STAJ_BUROSU_EMAIL: 'buro@ornek.invalid' });
 const sql = createSql(url);
 await sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
 await migrate(sql);
 await seed(sql);
 await recompute(sql);
+// Yönetici akışı (04-yonetici) bağlantıyı bu dosyadan okur; gerçekte dist/scripts/yonetici.js yazdırır
+const admin = await ensureAdmin(sql, { email: 'yonetici@ornek.invalid', fullName: 'Deneme Yöneticisi' });
+await writeFile(path.join(files, 'yonetici-baglantisi.txt'), (await createPasswordLink(sql, admin.id)).path);
 
 // --- Sahte yükleme dosyaları: Ayşe Yılmaz, 12.07.2027'de başlayan yaz stajı ---
 const demo = CLOSING_DEMOS[0]!;

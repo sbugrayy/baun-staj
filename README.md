@@ -26,7 +26,8 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
 | RAG sohbet asistanı (her sayfada sağ alttaki sohbet balonu; sayfa değişince sohbet kalır): yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
-| Okul hesabıyla giriş (Microsoft Entra ID / OIDC) | ⏳ (şimdilik mock giriş) |
+| E-posta ve parolayla giriş: tek kullanımlık parola bağlantısı, deneme sınırı, sunucuda biten oturumlar | ✅ |
+| Yönetici paneli (tek yönetici): sistem özeti, hesap açma/kapatma, son işlemler; komisyonun bütün sayfaları da açık | ✅ |
 
 ## Teknoloji
 
@@ -58,7 +59,9 @@ pnpm db:seed                      # şema + sahte test verisi
 pnpm dev                          # API :3000, web :5173
 ```
 
-<http://localhost:5173> adresinde test kullanıcılarından birini seçerek girin (öğrenci, komisyon, danışman, staj bürosu).
+<http://localhost:5173> adresinde test kullanıcılarından birini seçerek girin (öğrenci, komisyon, danışman, staj bürosu). Bu parolasız seçim yalnız
+`AUTH_MODE=mock` ile, geliştirmede vardır; sunucuda e-posta ve parola gerekir. Yönetici hesabı:
+`pnpm --filter @baun-staj/api yonetici --eposta ad@ornek.com --ad "Ad Soyad"`.
 Tüm kişiler ve numaralar sahtedir.
 
 Testler gerçek bir PostgreSQL veritabanı kullanır (`TEST_DATABASE_URL`, varsayılan `postgres://staj:staj@localhost:5432/staj_test`):

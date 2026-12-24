@@ -10,9 +10,13 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
   stajda), EK-3 xlsx (zorunlu, A–U sütunları), OBS transkripti (e-imzalı ya da ıslak imzalı, dönem içi staj için).
 - AI ön kontrol → komisyon kararı → staj bürosuna toplu e-posta → staj defteri + AI özet → sicil fişi → arşiv →
   Google Sheets aktarımı → RAG sohbet asistanı → evrak sayfası (ceng.balikesir.edu.tr/staj).
-- Giriş: hedef okul hesabı (Microsoft Entra ID / OIDC); şimdilik mock giriş (test kullanıcısı seçilir).
+- Giriş: e-posta ve parola. Okul hesabıyla girişten vazgeçildi (Buğra, 2026-12-24). Kendi kendine kayıt yoktur: hesabı
+  yönetici açar, kişi yöneticinin verdiği tek kullanımlık bağlantıyla (72 saat) parolasını kendisi belirler. Yönetici
+  kimsenin parolasını görmez. Bağlantı e-postayla gönderilmez (e-posta yalnız staj bürosu ve imzalı EK-1 içindir).
+- Yönetici: sistemde tek kişidir (Buğra, 2026-12-24). Komisyonun gördüğü ve yaptığı her şey ona açıktır, komisyon
+  bildirimlerini de alır; işlemleri kendi adıyla kaydedilir. **Yönetim** panelini komisyon üyeleri dahil başka kimse açamaz.
 - **Kapsam dışı:** firma doğrulama, e-Devlet doğrulaması.
-- Roller: öğrenci, Staj Komisyonu (yönetici), danışman (görüntüleme), staj bürosu (gelen listeleri görür/indirir).
+- Roller: öğrenci, Staj Komisyonu, danışman (görüntüleme), staj bürosu (gelen listeleri görür/indirir).
 - Sahte veriyi Claude üretir. Buğra gerçek defter/form/Excel örnekleri gönderecek; gelince sahte belgeler onlardan
   çoğaltılır (henüz gelmedi).
 

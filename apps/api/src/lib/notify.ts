@@ -33,6 +33,6 @@ export async function notifyRole(sql: Sql, role: string, title: string, body: st
     SELECT id, ${title}, ${body}, ${link ?? null},
            CASE WHEN telegram_chat_id IS NULL THEN 'yok' ELSE 'bekliyor' END,
            CASE WHEN telegram_chat_id IS NULL THEN NULL ELSE now() END
-    FROM users WHERE role = ${role}`;
+    FROM users WHERE role = ${role} AND active`;
   emit();
 }

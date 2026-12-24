@@ -11,6 +11,7 @@ import { HttpError } from './lib/http.js';
 import type { LlmProvider } from './llm/types.js';
 import type { Mailer } from './mail/mailer.js';
 import type { Embedder, Reranker } from './assistant/embeddings.js';
+import { adminRoutes } from './routes/admin.js';
 import { applicationRoutes } from './routes/applications.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { bureauRoutes } from './routes/bureau.js';
@@ -55,9 +56,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: deps.cfg.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 1024 * 1024,
+    // API yalnız öndeki Caddy (geliştirmede Vite) üzerinden erişilir: istemci IP'si ve HTTPS bilgisi ondan alınır
+    trustProxy: (_address, hop) => hop < 1,
   });
 
-  await app.register(cookie, { secret: deps.cfg.SESSION_SECRET });
+  await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: deps.cfg.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
 
   // API yanıtları önbelleklenmez (durum her an değişebilir: ör. arka planda biten ön kontrol)
@@ -107,5 +110,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await assistantRoutes(app, deps);
   await exportRoutes(app, deps);
   await sampleTemplateRoutes(app, deps);
+  await adminRoutes(app, deps);
   return app;
 }

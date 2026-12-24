@@ -50,15 +50,14 @@ cd baun-staj
 cp .env.example .env
 chmod 600 .env
 sed -i "s|^NODE_ENV=.*|NODE_ENV=production|" .env
-sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 32)|" .env
 sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
 ```
 
 Sonra adrese göre **birini** seçin:
 
-- **Yalnızca IP ile** (http, sertifikasız). Oturum çerezinin HTTPS'siz çalışması için `COOKIE_SECURE=false` şart:
+- **Yalnızca IP ile** (http, sertifikasız). Parolalar ağda şifresiz gider; kalıcı kullanım için 6b'yi uygulayın:
   ```bash
-  sed -i "s|^COOKIE_SECURE=.*|COOKIE_SECURE=false|; s|^HTTP_PORT=.*|HTTP_PORT=8080|" .env
+  sed -i "s|^HTTP_PORT=.*|HTTP_PORT=8080|" .env
   ```
   Uygulama `http://SUNUCU_IP:8080` adresinden açılır.
 - **Alan adı varsa ve 80/443 boşsa:** DNS'te A kaydını VPS IP'sine yönlendirin,
@@ -235,9 +234,42 @@ docker compose exec api node dist/scripts/seed.js   # demo kullanıcıları, ör
 curl -s localhost:8080/api/health         # HTTP_PORT neyse; {"ok":true,"llm":"mock",...}
 ```
 
-Tarayıcıdan alan adını ya da `http://SUNUCU_IP:8080` adresini açın ve bir test kullanıcısı seçerek girin.
+Yönetici hesabını açın (bir kez). Komut, parolanızı belirleyeceğiniz tek kullanımlık bağlantıyı yazar; bağlantı parola
+yerine geçer, kimseyle paylaşmayın:
+
+```bash
+docker compose exec api node dist/scripts/yonetici.js --eposta SIZIN_EPOSTANIZ --ad "Ad Soyad"
+```
+
+Bağlantı `http://SUNUCU_ADRESI/...` ile başlıyorsa `PUBLIC_URL` boştur; o kısmı sitenin adresiyle değiştirin. Parolayı
+unutursanız aynı komutu `--eposta` ve `--ad` olmadan çalıştırın. Diğer hesapları **Yönetim** sayfasından açar, her kişiye
+**Parola bağlantısı** üretip iletirsiniz. Örnek kişiler de (Ayşe, Mehmet, komisyon...) bağlantı verilene kadar giriş yapamaz.
 Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'deki `LLM_PROVIDER` satırını kontrol edip
 `docker compose up -d api` çalıştırın.
+
+## 6b. HTTPS (80 ve 443 başka uygulamalardayken)
+
+HTTPS yokken parola ve belgeler ağda şifresiz gider; aynı Wi-Fi'daki biri okuyabilir. Ücretsiz bir DuckDNS adıyla
+sertifika DNS üzerinden alınır, 80 ve 443'e dokunulmaz; site `https://adiniz.duckdns.org:8443` adresinden açılır.
+
+1. [duckdns.org](https://www.duckdns.org)'a girin, bir ad ekleyin, **current ip** alanına sunucunun IP'sini yazıp
+   **update ip** deyin. Sayfanın üstündeki **token**'ı kopyalayın (sohbete ya da repoya yapıştırmayın).
+2. Sunucuda `nano .env` ile ekleyin:
+   ```bash
+   COMPOSE_FILE=docker-compose.yml:docker-compose.duckdns.yml
+   DUCKDNS_DOMAIN=adiniz.duckdns.org
+   DUCKDNS_TOKEN=...
+   ```
+3. Portu açın ve başlatın. İlk derleme Caddy'yi de derler, birkaç dakika sürer:
+   ```bash
+   sudo ss -tlnp | grep ':8443 '      # boş dönmeli; doluysa .env'e HTTPS_PORT=9443 gibi boş bir port yazın
+   sudo ufw allow 8443/tcp
+   docker compose up -d --build
+   docker compose logs web | grep -iE "certificate obtained|error"
+   ```
+
+Eski `http://SUNUCU_IP:8080` adresi HTTPS'e yönlenir. Güvenli çerez ve `PUBLIC_URL` kendiliğinden ayarlanır; otomatik
+dağıtım `COMPOSE_FILE` satırı sayesinde aynı düzeni kullanır. Geri dönmek için üç satırı silip `docker compose up -d --build`.
 
 ## Günlük işler
 
@@ -245,7 +277,7 @@ Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'de
 docker compose logs -f api                # API günlükleri
 git pull && docker compose up -d --build  # güncelleme (göçler açılışta otomatik uygulanır)
 docker compose exec api node dist/scripts/seed.js   # yeni başlangıç verisini ekler, örneklerin kaybolan dosyalarını onarır
-BASE_URL=http://157.173.119.163:8080 pnpm e2e        # (kendi bilgisayarınızdan) canlıya duman testi, veri yazmaz
+E2E_PAROLA=... BASE_URL=http://157.173.119.163:8080 pnpm e2e        # (kendi bilgisayarınızdan) canlıya duman testi, veri yazmaz
 docker compose exec db pg_dump -U staj staj > yedek-$(date +%F).sql   # veritabanı yedeği
 ```
 

@@ -9,6 +9,7 @@
     "build": "tsup",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/scripts/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=../../.env src/scripts/seed.ts",
+    "yonetici": "tsx --env-file-if-exists=../../.env src/scripts/yonetici.ts",
     "ornek-belgeler": "tsx src/scripts/ornek-belgeler.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

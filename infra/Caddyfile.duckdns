@@ -1,0 +1,19 @@
+# HTTPS, 80 ve 443 başka uygulamalardayken: sertifika DuckDNS'teki DNS kaydıyla alınır (docker-compose.duckdns.yml).
+import site.caddy
+
+{$DUCKDNS_DOMAIN} {
+	tls {
+		dns duckdns {$DUCKDNS_TOKEN}
+	}
+	import uygulama
+}
+
+# Eski http adresi: dağıtımın sağlık kontrolü çalışır, geri kalan her şey HTTPS'e gider.
+:80 {
+	handle /api/health {
+		reverse_proxy api:3000
+	}
+	handle {
+		redir https://{$DUCKDNS_DOMAIN}:{$HTTPS_PORT}{uri} 308
+	}
+}
