@@ -1,4 +1,4 @@
-import { computeEndDate, countWorkdays, isValidIso } from '@baun-staj/shared';
+import { addDays, computeEndDate, countWorkdays, isValidIso } from '@baun-staj/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
@@ -45,6 +45,7 @@ export async function metaRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
         saturday: z.enum(['true', 'false']).default('false'),
         weekdays: z.string().optional(),
       })
+      .refine((v) => !v.end || !isValidIso(v.end) || !isValidIso(v.start) || (v.end >= v.start && v.end <= addDays(v.start, 366)), { message: 'Bitiş, başlangıçtan sonraki bir yıl içinde olmalı', path: ['end'] })
       .parse(req.query);
     const holidays = await sql<{ date: string; name: string }[]>`SELECT date, name FROM holidays`;
     const opts = {

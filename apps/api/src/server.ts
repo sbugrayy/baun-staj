@@ -3,6 +3,7 @@ import { loadChecklist } from './checklist/load.js';
 import { loadConfig } from './config.js';
 import { recompute } from './calendar/service.js';
 import { createSql } from './db.js';
+import { recoverDispatches } from './mail/bureau.js';
 import { migrate } from './lib/migrate.js';
 import { createLlmProvider } from './llm/index.js';
 import { createTelegramClient } from './telegram/client.js';
@@ -19,8 +20,11 @@ const telegramWorker = new TelegramWorker(sql, telegram, { publicUrl: cfg.PUBLIC
 
 // Göçle gelen veriler ve geçmiş yıl onayları için pencereleri açılışta yeniden hesapla
 await recompute(sql);
+await recoverDispatches(sql);
 
 const close = async () => {
+  // Önce yarım ön kontrol işlerini bırak: Docker 10 sn sonra süreci zorla kapatır
+  await app.checks.stop();
   await telegramWorker.stop();
   await app.close();
   await sql.end();

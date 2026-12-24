@@ -73,6 +73,7 @@ Uçtan uca duman testi (Playwright; her rolle sayfaları gezer, veri yazmaz). Uy
 ```bash
 pnpm e2e                                         # yerel pnpm dev
 BASE_URL=http://157.173.119.163:8080 pnpm e2e    # canlı
+pnpm e2e:akis                                    # tam akış: kendi sunucusu ve staj_e2e veritabanıyla, veri yazar
 ```
 
 ## VPS'e kurulum

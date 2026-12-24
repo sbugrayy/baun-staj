@@ -72,10 +72,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message, details: err.details });
     const status = (err as { statusCode?: number }).statusCode;
-    if (status && status < 500) return reply.code(status).send({ error: (err as Error).message });
+    if (status && status < 500) {
+      // Fastify'ın kendi hataları (bozuk JSON, çok büyük gövde vb.) İngilizcedir
+      const message = status === 413 ? 'Gönderilen veri çok büyük' : status === 415 ? 'İstek biçimi desteklenmiyor' : 'İstek okunamadı';
+      return reply.code(status).send({ error: message });
+    }
     req.log.error(err);
     return reply.code(500).send({ error: 'Beklenmeyen bir hata oluştu' });
   });
+
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'İstenen adres bulunamadı' }));
 
   const checks = new CheckQueue({
     sql: deps.sql,

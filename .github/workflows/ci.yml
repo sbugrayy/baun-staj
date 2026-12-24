@@ -34,6 +34,39 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # Tam akış: başvurudan arşive kadar her adım, gerçek sunucu + PostgreSQL + tarayıcı (e2e/akis, dış hizmetler deneme modunda)
+  akis:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: staj
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: staj_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U staj" --health-interval 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgres://staj@localhost:5432/staj_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e:akis
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: akis-ekran-goruntuleri
+          path: test-results/
+          retention-days: 7
+
   # Kod bilgi grafiği (graphify): her PR'da ve main'de yeniden üretilir, artifact olarak indirilir.
   # Grafik git'e girmez; Claude oturumları açılışta kendi kopyasını üretir (.claude/hooks/graphify-oturum.mjs).
   graphify:

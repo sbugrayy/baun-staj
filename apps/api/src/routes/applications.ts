@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  addDays,
   type ApplicationForm,
   applicationFormSchema,
   type ApplicationStatus,
   type CheckReport,
   DOCUMENT_KINDS,
+  isValidIso,
   STATUS_LABELS,
 } from '@baun-staj/shared';
 import type { FastifyInstance } from 'fastify';
@@ -17,6 +19,7 @@ import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { storedFileStream } from '../lib/files.js';
 import { notify, notifyRole } from '../lib/notify.js';
+import { readUpload } from '../lib/upload.js';
 
 export { inspectAndRecord, rejectionSummary } from '../checklist/queue.js';
 
@@ -45,7 +48,13 @@ function decisionText(decision: 'onayla' | 'reddet' | 'duzeltme', note?: string)
 
 const EDITABLE: ApplicationStatus[] = ['taslak', 'on_kontrol_hatasi', 'ai_geri_cevirdi', 'duzeltme_istendi'];
 
-const createSchema = z.object({ form: applicationFormSchema, kvkkConsent: z.literal(true, { errorMap: () => ({ message: 'KVKK açık rızası gerekli' }) }) });
+/** Kayıtlı eski formlar da okunabilsin diye tarih sırası ortak şemada değil, yazma uçlarında denetlenir. */
+const formInput = applicationFormSchema.superRefine((f, ctx) => {
+  if (!isValidIso(f.startDate) || !isValidIso(f.endDate)) return; // geçersiz tarihi şemanın kendisi bildirir
+  if (f.endDate < f.startDate) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'Bitiş tarihi başlangıçtan önce olamaz' });
+  else if (f.endDate > addDays(f.startDate, 366)) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'Staj bir yıldan uzun olamaz' });
+});
+const createSchema = z.object({ form: formInput, kvkkConsent: z.literal(true, { errorMap: () => ({ message: 'KVKK açık rızası gerekli' }) }) });
 const kindParam = z.object({ id: z.string().uuid(), kind: z.enum(DOCUMENT_KINDS) });
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -149,11 +158,12 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const { id } = idParam.parse(req.params);
     const row = await load(id, user);
     if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Bu aşamada başvuru değiştirilemez');
-    const form = applicationFormSchema.parse((req.body as { form?: unknown })?.form);
-    await sql`
+    const form = formInput.parse((req.body as { form?: unknown })?.form);
+    const saved = await sql`
       UPDATE applications SET form = ${sql.json(form)}, internship_type = ${form.internshipType},
         start_date = ${form.startDate}, end_date = ${form.endDate}, updated_at = now()
-      WHERE id = ${id}`;
+      WHERE id = ${id} AND status IN ${sql(EDITABLE)} RETURNING id`;
+    if (!saved.length) throw new HttpError(409, 'Bu aşamada başvuru değiştirilemez');
     await event(id, user.id, 'guncellendi');
     return { ok: true };
   });
@@ -163,9 +173,7 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const { id, kind } = kindParam.parse(req.params);
     const row = await load(id, user);
     if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Bu aşamada belge değiştirilemez');
-    const file = await req.file();
-    if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
-    const buf = await file.toBuffer();
+    const { buf, filename } = await readUpload(req, cfg.MAX_UPLOAD_MB);
     const mime = sniffMime(buf);
     if (!mime) throw new HttpError(415, 'Yalnızca PDF, PNG, JPEG veya XLSX yüklenebilir');
     if (kind === 'ek3' && ALLOWED_MIME[mime] !== 'xlsx') throw new HttpError(415, 'EK-3 Excel (.xlsx) olmalı');
@@ -175,7 +183,7 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     await mkdir(dir, { recursive: true });
     const storagePath = path.join(dir, `${kind}-${randomUUID()}.${ALLOWED_MIME[mime]}`);
     await writeFile(storagePath, buf);
-    const originalName = path.basename(file.filename || `${kind}.${ALLOWED_MIME[mime]}`).slice(0, 200);
+    const originalName = path.basename(filename || `${kind}.${ALLOWED_MIME[mime]}`).slice(0, 200);
 
     const [old] = await sql<{ storagePath: string }[]>`
       SELECT storage_path AS "storagePath" FROM application_documents WHERE application_id = ${id} AND kind = ${kind}`;
@@ -244,9 +252,10 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const { reason } = z.object({ reason: z.string().trim().min(20, 'Gerekçe en az 20 karakter olmalı').max(2000) }).parse(req.body);
     const row = await load(id, user);
     if (row.status !== 'ai_geri_cevirdi') throw new HttpError(409, 'Yalnızca ön kontrolde geri çevrilen başvuru için ısrar edilebilir');
-    await sql`
+    const sent = await sql`
       UPDATE applications SET status = 'komisyon_bekliyor', insist_reason = ${reason}, submitted_at = now(), updated_at = now()
-      WHERE id = ${id}`;
+      WHERE id = ${id} AND status = 'ai_geri_cevirdi' RETURNING id`;
+    if (!sent.length) throw new HttpError(409, 'Başvuru zaten komisyona gönderildi');
     await event(id, user.id, 'israr_edildi', reason);
     await notifyRole(sql, 'komisyon', 'Israr edilen başvuru', `${user.fullName} ön kontrol bulgularına rağmen başvurusunu gönderdi.`, `/basvurular/${id}`);
     return { status: 'komisyon_bekliyor' };
@@ -264,7 +273,11 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     if (row.status !== 'komisyon_bekliyor') throw new HttpError(409, 'Başvuru komisyon onayı beklemiyor');
     const status: ApplicationStatus =
       body.decision === 'onayla' ? 'komisyon_onayladi' : body.decision === 'reddet' ? 'komisyon_reddetti' : 'duzeltme_istendi';
-    await sql`UPDATE applications SET status = ${status}, updated_at = now() WHERE id = ${id}`;
+    // İki komisyon üyesi aynı anda karar verirse yalnız ilki geçerli olur; öğrenciye çelişen bildirim gitmez
+    const decided = await sql`
+      UPDATE applications SET status = ${status}, updated_at = now()
+      WHERE id = ${id} AND status = 'komisyon_bekliyor' RETURNING id`;
+    if (!decided.length) throw new HttpError(409, 'Bu başvuru için az önce başka bir komisyon üyesi karar verdi');
     await event(id, user.id, `komisyon_${body.decision}`, body.note);
     await notify(sql, row.studentId, `Başvurunuz: ${STATUS_LABELS[status]}`, decisionText(body.decision, body.note), `/basvurular/${id}`);
     return { status };

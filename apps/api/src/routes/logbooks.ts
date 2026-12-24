@@ -24,7 +24,9 @@ import { requireUser, type SessionUser } from '../auth.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { fileExists, LOST_FILE, storedFileStream } from '../lib/files.js';
+import { csvCell } from '../lib/csv.js';
 import { notify, notifyRole } from '../lib/notify.js';
+import { readUpload } from '../lib/upload.js';
 import { effectiveDeadline, enabledOptionalRules, logbookDeadlineSetting, reviewEvaluation } from '../logbook/evaluation.js';
 import { reportHeadline, reviewLogbook } from '../logbook/service.js';
 
@@ -64,6 +66,8 @@ const decisionSchema = z
     decision: z.enum(['kabul', 'duzeltme', 'ret']),
     acceptedDays: z.number().int().min(0).max(60).optional(),
     note: z.string().trim().max(2000).optional(),
+    /** Komisyonun ekranda gördüğü defter sürümü; öğrenci bu arada yenisini yüklediyse karar geçmez. */
+    version: z.number().int().min(1).optional(),
   })
   .refine((b) => b.decision === 'kabul' || (b.note && b.note.length >= 5), { message: 'Ret ve düzeltme için açıklama yazın', path: ['note'] });
 
@@ -92,11 +96,6 @@ function decisionText(d: 'kabul' | 'duzeltme' | 'ret', declared: number, accepte
         ? 'Komisyon staj defterinizde düzeltme istedi. Düzeltilmiş defteri yeniden yükleyin.'
         : 'Staj defteriniz komisyon tarafından reddedildi.';
   return note ? `${base}\n\nKomisyon notu: ${note}` : base;
-}
-
-function csvCell(v: unknown): string {
-  const s = v == null ? '' : String(v);
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
@@ -191,9 +190,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       throw new HttpError(409, `Staj defteri son teslim tarihi ${trDate(deadline)} geçti; bu dönem için defter kabul edilmiyor. Staj komisyonuyla görüşün.`);
     }
 
-    const file = await req.file({ limits: { fileSize: cfg.LOGBOOK_MAX_MB * 1024 * 1024, files: 1 } });
-    if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
-    const buf = await file.toBuffer();
+    const { buf, filename } = await readUpload(req, cfg.LOGBOOK_MAX_MB);
     if (sniffMime(buf) !== 'application/pdf') throw new HttpError(415, 'Staj defteri PDF olmalı');
 
     const dir = path.resolve(cfg.STORAGE_DIR, 'logbooks', id);
@@ -201,7 +198,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const version = (old?.version ?? 0) + 1;
     const storagePath = path.join(dir, `defter-v${version}-${randomUUID()}.pdf`);
     await writeFile(storagePath, buf);
-    const originalName = path.basename(file.filename || 'staj-defteri.pdf').slice(0, 200);
+    const originalName = path.basename(filename || 'staj-defteri.pdf').slice(0, 200);
 
     const [row] = await sql<{ id: string }[]>`
       INSERT INTO logbooks (application_id, original_name, size_bytes, storage_path, version)
@@ -287,10 +284,11 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       if (accepted < declared && !(body.note && body.note.length >= 5)) throw new HttpError(400, 'Eksik gün sayıldıysa nedenini açıklamaya yazın');
     }
     const status: LogbookStatus = body.decision === 'kabul' ? 'kabul' : body.decision === 'ret' ? 'ret' : 'duzeltme_istendi';
-    await sql`
+    const decided = await sql`
       UPDATE logbooks SET status = ${status}, accepted_days = ${accepted ?? null}, decision_note = ${body.note ?? null},
         decided_by = ${user.id}, decided_at = now()
-      WHERE id = ${lb.id}`;
+      WHERE id = ${lb.id} AND version = ${body.version ?? lb.version} AND status = ${lb.status} RETURNING id`;
+    if (!decided.length) throw new HttpError(409, 'Defter siz incelerken değişti; sayfayı yenileyip yeniden karar verin');
     await event(id, user.id, `defter_${body.decision}`, [accepted !== undefined ? `${accepted} gün` : '', body.note ?? ''].filter(Boolean).join(' · ') || undefined);
     await notify(sql, a.studentId, `Staj defteri: ${LOGBOOK_STATUS_LABELS[status]}`, decisionText(body.decision, declared, accepted, body.note), `/basvurular/${id}`);
     return { status, acceptedDays: accepted ?? null };
@@ -341,9 +339,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     if (q.receivedOn > today()) throw new HttpError(400, 'Teslim tarihi bugünden sonra olamaz');
     const a = await loadApp(id, user);
     if (a.status !== 'komisyon_onayladi') throw new HttpError(409, 'Sicil fişi yalnızca onaylı staj için arşivlenir');
-    const file = await req.file({ limits: { fileSize: cfg.LOGBOOK_MAX_MB * 1024 * 1024, files: 1 } });
-    if (!file) throw new HttpError(400, 'Dosya gönderilmedi');
-    const buf = await file.toBuffer();
+    const { buf, filename } = await readUpload(req, cfg.LOGBOOK_MAX_MB);
     const mime = sniffMime(buf);
     if (!mime || ALLOWED_MIME[mime] === 'xlsx') throw new HttpError(415, 'Sicil fişi PDF, PNG ya da JPEG olmalı');
 
@@ -351,7 +347,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
     await mkdir(dir, { recursive: true });
     const storagePath = path.join(dir, `sicil-${randomUUID()}.${ALLOWED_MIME[mime]}`);
     await writeFile(storagePath, buf);
-    const originalName = path.basename(file.filename || `sicil-fisi.${ALLOWED_MIME[mime]}`).slice(0, 200);
+    const originalName = path.basename(filename || `sicil-fisi.${ALLOWED_MIME[mime]}`).slice(0, 200);
     const [old] = await sql<{ storagePath: string }[]>`SELECT storage_path AS "storagePath" FROM evaluation_forms WHERE application_id = ${id}`;
     await sql`
       INSERT INTO evaluation_forms (application_id, received_via, received_on, employer_result, note, original_name, mime_type, size_bytes, storage_path, uploaded_by, envelope_sealed)

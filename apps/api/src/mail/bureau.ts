@@ -205,6 +205,22 @@ export async function createDispatch(deps: BureauDeps, userId: string, ids?: str
   return send(deps, dispatchId, userId, attachments);
 }
 
+/**
+ * Sunucu gönderim sürerken kapandıysa kayıt 'hazirlaniyor' kalır: ne yeniden denenebilir ne de başvurular bekleyenlere
+ * döner. Açılışta çağrılır. Excel'i yazılmamış gönderimin e-postası kesin çıkmamıştır, kaydı silinip başvurular
+ * bekleyenlere döner; diğerinde e-posta gitmiş olabilir, kararı komisyon verir.
+ */
+export async function recoverDispatches(sql: Sql): Promise<void> {
+  await sql`DELETE FROM bureau_dispatches WHERE status = 'hazirlaniyor' AND excel_path IS NULL`;
+  const rows = await sql<{ id: string }[]>`
+    UPDATE bureau_dispatches SET status = 'hata',
+      error = 'Sunucu gönderim sırasında yeniden başladı; e-posta gitmiş olabilir. Yeniden denemeden önce staj bürosuna sorun.'
+    WHERE status = 'hazirlaniyor' RETURNING id`;
+  for (const r of rows) {
+    await notifyRole(sql, 'komisyon', 'Staj bürosu gönderimi yarıda kaldı', 'E-postanın gidip gitmediği bilinmiyor; gönderim sayfasını kontrol edin.', `/gonderimler/${r.id}`);
+  }
+}
+
 /** Hata alan gönderimi aynı Excel ve güncel EK-1 dosyalarıyla yeniden dener. */
 export async function retryDispatch(deps: BureauDeps, dispatchId: string, userId: string) {
   const { sql } = deps;
@@ -213,6 +229,9 @@ export async function retryDispatch(deps: BureauDeps, dispatchId: string, userId
   if (!d) throw new HttpError(404, 'Gönderim bulunamadı');
   if (d.status !== 'hata') throw new HttpError(409, 'Yalnızca hata alan gönderim yeniden denenebilir');
   if (!d.excelPath) throw new HttpError(409, 'Gönderimin Excel dosyası bulunamadı');
+  // Çift tıklama ya da iki üye aynı listeyi iki kez göndermesin
+  const claimed = await sql`UPDATE bureau_dispatches SET status = 'hazirlaniyor' WHERE id = ${dispatchId} AND status = 'hata' RETURNING id`;
+  if (!claimed.length) throw new HttpError(409, 'Gönderim az önce yeniden denendi');
   const items = await sql<{ rowNo: number; fullName: string; studentNo: string; kind: string; path: string; mime: string }[]>`
     SELECT i.row_no AS "rowNo", a.form->>'fullName' AS "fullName", a.form->>'studentNo' AS "studentNo",
            d.kind, d.storage_path AS path, d.mime_type AS mime

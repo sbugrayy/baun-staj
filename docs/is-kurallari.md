@@ -73,6 +73,9 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 - Kontrol listesinin makine-okunur ana kopyası proje dosyalarında (`kontrol-listesi/basvuru-kontrol-listesi.yaml`,
   JSON ondan üretilir); repodaki `config/kontrol-listesi.yaml` onun kopyasıdır, biri değişirse diğeri de güncellenir.
 
+- Bir başvuruya aynı anda iki komisyon üyesi karar verirse yalnız ilki geçerlidir, ikincisi 409 alır.
+- Bitişi başlangıcından önce ya da bir yıldan uzun olan başvuru kaydedilmez.
+
 ## Staj defteri
 
 - Komisyonun onayladığı stajda staj bitişinden itibaren açılır; tek PDF (taranmış/CamScanner olabilir, AI okur).
@@ -87,6 +90,8 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
   yönergenin 30 gün metinleri bilgi tabanında kaynak olarak durur ama sistemin kuralı 31 Ekim'dir).
 - AI özet, yapılan işler, teknolojiler, dikkat noktaları verir; **gün ya da karar önermez**. Kabul edilen iş gününü
   komisyon girer (eksikse gerekçe zorunlu).
+
+- Komisyonun defter kararı ekranda gördüğü sürüme işlenir; öğrenci bu arada yeni sürüm yüklediyse karar 409 ile durur.
 
 ## Sicil fişi
 

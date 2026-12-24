@@ -198,7 +198,7 @@ export function LogbookSection({ applicationId, form, onChange }: { applicationI
           suggested={c.review?.analysis.validEntryDays}
           current={lb.status}
           busy={busy}
-          onDecide={(body) => act('decision', () => api.post(`${base}/logbook/decision`, body))}
+          onDecide={(body) => act('decision', () => api.post(`${base}/logbook/decision`, { ...body, version: lb.version }))}
         />
       )}
 

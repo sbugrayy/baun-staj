@@ -19,6 +19,7 @@ export default defineConfig({
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:3000' },
+    // API_URL: tam akış testi (pnpm e2e:akis) kendi API'sini başka portta açar
+    proxy: { '/api': process.env.API_URL ?? 'http://localhost:3000' },
   },
 });

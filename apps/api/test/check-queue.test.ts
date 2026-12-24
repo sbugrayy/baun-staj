@@ -129,6 +129,28 @@ describe('ön kontrol arka planda çalışır', () => {
     expect(row).toMatchObject({ status: 'komisyon_bekliyor', check_attempts: 2 });
   });
 
+  it('sunucu düzgün kapanırken süren işi bırakır; yeni sunucu zaman aşımını beklemeden alır', async () => {
+    llm.reset();
+    const cookie = await login(app, STUDENT);
+    const id = await createWithDocs(app, cookie);
+    const { CheckQueue } = await import('../src/checklist/queue.js');
+    const { loadChecklist } = await import('../src/checklist/load.js');
+    const eski = new CheckQueue({ sql, llm: llm.provider, checklist: loadChecklist(), now: () => new Date('2026-06-01T09:00:00Z'), timeoutMs: 60_000, concurrency: 1 });
+    await sql`UPDATE applications SET status = 'on_kontrolde', check_requested_at = now(), check_started_at = NULL, check_attempts = 0 WHERE id = ${id}`;
+    eski.kick();
+    await expect.poll(async () => (await sql`SELECT check_attempts AS n FROM applications WHERE id = ${id}`)[0]!.n).toBe(1);
+    await eski.stop();
+    const [birakilan] = await sql`SELECT check_started_at, check_attempts FROM applications WHERE id = ${id}`;
+    expect(birakilan).toMatchObject({ check_started_at: null, check_attempts: 0 });
+
+    llm.release();
+    await eski.idle(); // eski sürecin geç sonucu yazılmaz
+    app.checks.kick();
+    await app.checks.idle();
+    const [row] = await sql`SELECT status, (SELECT count(*)::int FROM check_runs WHERE application_id = ${id}) AS runs FROM applications WHERE id = ${id}`;
+    expect(row).toMatchObject({ status: 'komisyon_bekliyor', runs: 1 });
+  });
+
   it('çok kez yarım kalan iş tamamlanamadı olarak kapanır', async () => {
     const cookie = await login(app, STUDENT);
     const id = await createWithDocs(app, cookie);
