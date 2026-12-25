@@ -32,7 +32,7 @@ interface Detail {
   signedEk1: { originalName: string; mimeType: string; sizeBytes: number; uploadedAt: string } | null;
 }
 
-const EVENT_LABELS: Record<string, string> = {
+export const EVENT_LABELS: Record<string, string> = {
   olusturuldu: 'Başvuru oluşturuldu',
   geri_cekildi: 'Öğrenci başvurusunu geri çekti',
   guncellendi: 'Bilgiler güncellendi',

@@ -7,30 +7,30 @@ import { expect, type Page, test } from '@playwright/test';
  */
 
 interface Role {
-  /** Giriş ekranındaki test kullanıcısının adı (düğme metni). */
-  login: RegExp;
+  /** Örnek hesap (seed). Yerelde (AUTH_MODE=mock) parolasız girilir. */
+  login: string;
   pages: string[];
   hidden: string[];
 }
 
 const ROLES: Record<string, Role> = {
   ogrenci: {
-    login: /Zeynep Demir/,
+    login: 'zeynep.demir@ogr.balikesir.edu.tr',
     pages: ['/basvurular', '/basvurular/yeni', '/evrak', '/bildirimler'],
     hidden: ['/takvim', '/defterler', '/arsiv', '/gonderimler', '/asistan/bilgi-tabani'],
   },
   komisyon: {
-    login: /Dr\. Öğr\. Üyesi Komisyon Üyesi/,
+    login: 'komisyon@balikesir.edu.tr',
     pages: ['/basvurular', '/takvim', '/defterler', '/arsiv', '/gonderimler', '/evrak', '/asistan/bilgi-tabani', '/bildirimler'],
     hidden: [],
   },
   danisman: {
-    login: /Danışman Hoca/,
+    login: 'danisman@balikesir.edu.tr',
     pages: ['/basvurular', '/defterler', '/arsiv', '/evrak', '/bildirimler'],
     hidden: ['/takvim', '/gonderimler', '/asistan/bilgi-tabani'],
   },
   staj_burosu: {
-    login: /Fakülte Staj Bürosu/,
+    login: 'stajburosu@balikesir.edu.tr',
     pages: ['/basvurular', '/arsiv', '/gonderimler', '/evrak', '/bildirimler'],
     hidden: ['/takvim', '/defterler', '/asistan/bilgi-tabani'],
   },
@@ -47,9 +47,19 @@ function watch(page: Page) {
   return problems;
 }
 
-async function loginAs(page: Page, who: RegExp) {
+/** Canlıda parolalı giriş var: yönetici panelinden örnek hesaplara aynı parola verilip E2E_PAROLA ile geçirilir. */
+async function loginAs(page: Page, email: string) {
+  const { mode } = await (await page.request.get('/api/auth/config')).json();
+  const parola = process.env.E2E_PAROLA;
+  test.skip(mode !== 'mock' && !parola, 'parolalı giriş: E2E_PAROLA verilmedi');
   await page.goto('/');
-  await page.getByRole('button', { name: who }).click();
+  if (mode === 'mock') {
+    await page.getByRole('button', { name: email }).click();
+  } else {
+    await page.getByLabel('E-posta').fill(email);
+    await page.getByLabel('Parola').fill(parola!);
+    await page.getByRole('button', { name: 'Giriş yap' }).click();
+  }
   await expect(page.getByRole('button', { name: 'Çıkış' })).toBeVisible();
 }
 

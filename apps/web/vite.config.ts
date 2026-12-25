@@ -20,6 +20,7 @@ export default defineConfig({
   server: {
     port: 5173,
     // API_URL: tam akış testi (pnpm e2e:akis) kendi API'sini başka portta açar
-    proxy: { '/api': process.env.API_URL ?? 'http://localhost:3000' },
+    // xfwd + changeOrigin: false: API, Origin denetimi için tarayıcının gördüğü adresi bilmeli
+    proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: false, xfwd: true } },
   },
 });

@@ -5,11 +5,10 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().default('postgres://staj:staj@localhost:5432/staj'),
-  SESSION_SECRET: z.string().min(16).default('gelistirme-icin-degistirin-0123456789'),
-  /** Oturum çerezi yalnızca HTTPS'te gönderilsin mi. Boşsa üretimde açık. Alan adı/HTTPS yokken false yapın. */
+  /** Oturum çerezi yalnızca HTTPS'te gönderilsin mi. Boşsa bağlantıya göre: HTTPS'te açık, düz HTTP'de kapalı. */
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
-  /** mock: geliştirme girişi (kullanıcı seçerek). oidc: okul hesabı (Microsoft Entra ID), sonraki adım. */
-  AUTH_MODE: z.enum(['mock', 'oidc']).default('mock'),
+  /** password: e-posta ve parola. mock: yalnız geliştirme ve test, parolasız kullanıcı seçimi; üretimde reddedilir. */
+  AUTH_MODE: z.enum(['password', 'mock']).default('password'),
   STORAGE_DIR: z.string().default('./storage'),
   MAX_UPLOAD_MB: z.coerce.number().default(10),
   /** Staj defteri ve sicil fişi için üst sınır (taranmış defterler büyük olabilir). */
@@ -114,9 +113,8 @@ function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string | undefined> {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = envSchema.parse(cleanEnv(env));
-  if (cfg.COOKIE_SECURE === undefined) cfg.COOKIE_SECURE = cfg.NODE_ENV === 'production' ? 'true' : 'false';
-  if (cfg.NODE_ENV === 'production' && cfg.SESSION_SECRET.startsWith('gelistirme')) {
-    throw new Error('Üretimde SESSION_SECRET ayarlanmalı');
+  if (cfg.NODE_ENV === 'production' && cfg.AUTH_MODE === 'mock') {
+    throw new Error('AUTH_MODE=mock parolasız giriştir, üretimde kullanılamaz');
   }
   if (cfg.LLM_PROVIDER === 'openai' && !cfg.LLM_API_KEY) {
     throw new Error('LLM_PROVIDER=openai için LLM_API_KEY ortam değişkeni gerekli');

@@ -32,5 +32,13 @@ CMD ["node", "dist/server.js"]
 
 # Web: Caddy statik dosyaları sunar ve /api isteklerini API'ye aktarır
 FROM caddy:2-alpine AS web
-COPY infra/Caddyfile /etc/caddy/Caddyfile
+COPY infra/site.caddy infra/Caddyfile /etc/caddy/
 COPY --from=build /app/apps/web/dist /srv
+
+# Web + DuckDNS: 80/443 doluyken HTTPS (docker-compose.duckdns.yml). Yalnız o dosya kullanılınca derlenir.
+FROM caddy:2-builder AS caddy-duckdns
+RUN xcaddy build --with github.com/caddy-dns/duckdns@v0.5.0
+
+FROM web AS web-duckdns
+COPY --from=caddy-duckdns /usr/bin/caddy /usr/bin/caddy
+COPY infra/Caddyfile.duckdns /etc/caddy/Caddyfile

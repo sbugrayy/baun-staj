@@ -1,0 +1,23 @@
+# İki Caddyfile'ın ortak kısmı: arayüz + /api
+(uygulama) {
+	encode gzip zstd
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	# Derlenen dosyaların adı içerik özetini taşır, sonsuza dek önbelleklenebilir. index.html ve version.json
+	# her açılışta yeniden doğrulanır; yoksa deploy sonrası tarayıcı eski arayüzü çalıştırmaya devam eder.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@shell not path /assets/*
+	header @shell Cache-Control "no-cache"
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+}

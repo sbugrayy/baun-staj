@@ -18,6 +18,8 @@ Buğra rahatsız edilmek istemiyor: yalnız kararı onun olan soruları sor, ger
 - **Sicil fişi** kapalı zarfla gelir; yalnız komisyon yükler, AI okur ve sorun varsa komisyona bildirir. Öğrenci fişi görmez.
 - **E-posta** yalnız staj bürosuna (toplu EK-3 + onaylı EK-1/1A) ve öğrenciye imzalı EK-1/1A eki için gider.
   Diğer bildirimler sistem içi + Telegram.
+- **Giriş:** e-posta + parola; hesabı yalnız yönetici (Buğra, tek kişi) açar. Yönetici komisyonun her yetkisine sahiptir.
+  Yöneticinin bilgisi ve parola bağlantıları repoya, PR'a, CI/deploy günlüğüne yazılmaz (repo public).
 - **Veri:** tüm örnek kişiler ve numaralar sahtedir; gerçek kişisel veri, anahtar ya da `.env` repoya girmez.
   TC/doğum tarihi/telefon dışa aktarılmaz.
 
@@ -48,6 +50,7 @@ Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API mal
 
 1. `pnpm typecheck && pnpm test && pnpm build` geçer.
 2. `graphify update .` çalışır (CI de her PR'da grafiği üretip artifact olarak yükler).
+   Commit ve PR metnine oturum bilgisi (Claude-Session satırı, oturum bağlantısı) yazılmaz (Buğra, 2026-12-17).
 3. **Bu dosya ve `docs/` güncel tutulur:** yeni iş kuralı, Buğra kararı, göç, ortam değişkeni, açık iş ya da
    tamamlanan madde varsa ilgili belgeye aynı PR'da yazılır; `docs/durum.md` her PR'da güncellenir. Bilgi tek yerde
    durur: buraya yalnız her oturumda gereken kuralları ve belgelere bağlantıları koy.

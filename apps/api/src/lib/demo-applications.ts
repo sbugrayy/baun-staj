@@ -261,7 +261,7 @@ async function repairDemoFiles(sql: Sql, storageDir: string, applicationId: stri
  */
 export async function seedDemoApplications(sql: Sql, storageDir: string): Promise<number> {
   let added = 0;
-  const [komisyon] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'komisyon' ORDER BY email LIMIT 1`;
+  const [komisyon] = await sql<{ id: string }[]>`SELECT id FROM users WHERE role = 'komisyon' AND NOT is_admin ORDER BY email LIMIT 1`;
   for (const d of DEMOS) {
     const [u] = await sql<{ id: string; department: string }[]>`SELECT id, department FROM users WHERE email = ${d.email}`;
     if (!u) continue;
