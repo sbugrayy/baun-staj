@@ -36,7 +36,7 @@ export function ExportBar({ status, canPush }: { status: string; canPush: boolea
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api.post<{ mode: 'google' | 'dosya'; rowCount: number; url: string | null }>('/api/exports/sheets', { status: status || undefined });
+      const r = await api.post<{ mode: 'google' | 'dosya'; rowCount: number; url: string | null }>('/api/exports/sheets', {});
       setMsg({
         ok: true,
         url: r.url,
@@ -72,12 +72,12 @@ export function ExportBar({ status, canPush }: { status: string; canPush: boolea
         )}
       </div>
       <p className="muted small-print">
-        {status ? 'Seçili durumdaki' : 'Taslak dışındaki tüm'} başvurular aktarılır. T.C. kimlik no, doğum tarihi ve telefon listeye
-        konmaz.
+        Excel ve CSV {status ? 'yalnız seçili durumdaki' : 'taslak dışındaki tüm'} başvuruları içerir. T.C. kimlik no, doğum tarihi ve
+        telefon listeye konmaz.
         {canPush && info && (
           <>
             {' '}
-            Google Sheets aktarımı “{info.tab}” sekmesini baştan yazar.
+            Google Sheets aktarımı süzgeçten bağımsızdır: taslak dışındaki tüm başvurularla “{info.tab}” sekmesini baştan yazar.
             {info.mode === 'dosya' && ' Sunucuda Google servis hesabı tanımlı değil; aktarım deneme modunda çalışır.'}
             {last && (
               <>

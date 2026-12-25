@@ -249,27 +249,35 @@ Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'de
 
 ## 6b. HTTPS (80 ve 443 başka uygulamalardayken)
 
-HTTPS yokken parola ve belgeler ağda şifresiz gider; aynı Wi-Fi'daki biri okuyabilir. Ücretsiz bir DuckDNS adıyla
-sertifika DNS üzerinden alınır, 80 ve 443'e dokunulmaz; site `https://adiniz.duckdns.org:8443` adresinden açılır.
+HTTPS yokken parola ve belgeler ağda şifresiz gider; aynı Wi-Fi'daki biri okuyabilir. Tailscale Funnel (ücretsiz, beta)
+siteyi `https://baun-staj.<tailnet>.ts.net` adresinden, standart 443 portuyla açar. Bağlantıyı sunucu dışarı doğru
+kurduğu için sunucuda port açılmaz, 80 ve 443'e dokunulmaz. Sertifika kendiliğinden alınır ve yenilenir. Şifre
+sunucudaki container'da çözülür; Tailscale içeriği göremez. Ziyaretçilerin Tailscale kurması gerekmez.
 
-1. [duckdns.org](https://www.duckdns.org)'a girin, bir ad ekleyin, **current ip** alanına sunucunun IP'sini yazıp
-   **update ip** deyin. Sayfanın üstündeki **token**'ı kopyalayın (sohbete ya da repoya yapıştırmayın).
-2. Sunucuda `nano .env` ile ekleyin:
+1. [login.tailscale.com](https://login.tailscale.com)'da hesap açın (GitHub ya da Google ile).
+2. **DNS** sayfasında *MagicDNS*'in açık olduğuna bakın, *HTTPS Certificates*'ı açın ve **Tailnet DNS name**'i
+   (`tailXXXX.ts.net`) not edin.
+3. **Access controls** sayfasındaki *Funnel* bölümünde **Add Funnel to policy** deyin.
+4. **Settings → Keys → Generate auth key**: seçenekleri kapalı bırakıp üretin. Anahtarı sohbete ya da repoya yapıştırmayın.
+5. Sunucuda `cd ~/baun-staj && nano .env` ile ekleyin:
    ```bash
-   COMPOSE_FILE=docker-compose.yml:docker-compose.duckdns.yml
-   DUCKDNS_DOMAIN=adiniz.duckdns.org
-   DUCKDNS_TOKEN=...
+   COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml
+   HTTPS_ADRESI=baun-staj.tailXXXX.ts.net
+   TS_AUTHKEY=...
    ```
-3. Portu açın ve başlatın. İlk derleme Caddy'yi de derler, birkaç dakika sürer:
+6. Başlatın ve durumu görün:
    ```bash
-   sudo ss -tlnp | grep ':8443 '      # boş dönmeli; doluysa .env'e HTTPS_PORT=9443 gibi boş bir port yazın
-   sudo ufw allow 8443/tcp
    docker compose up -d --build
-   docker compose logs web | grep -iE "certificate obtained|error"
+   docker compose exec tailscale tailscale funnel status    # adresin yanında "Funnel on" yazmalı
    ```
+   Adresin internete yayılması 10 dakikayı, ilk açılış sertifika alındığı için birkaç saniyeyi bulabilir. Funnel
+   durumundaki ad `HTTPS_ADRESI`'nden farklıysa (ör. `baun-staj-1`) `.env`'dekini düzeltip komutu yineleyin.
+7. **Machines** sayfasında `baun-staj` → **Disable key expiry**. Yapılmazsa bağlantı 180 gün sonra kopar.
+8. Siteyi kullanılacak ağlardan (ör. kampüs) açıp giriş yapın. Çalışıyorsa `.env`'e `HTTP_YONLENDIR=evet` ekleyip
+   `docker compose up -d` çalıştırın: eski `http://SUNUCU_IP:8080` adresi artık HTTPS'e gider. O zamana kadar iki adres de çalışır.
 
-Eski `http://SUNUCU_IP:8080` adresi HTTPS'e yönlenir. Güvenli çerez ve `PUBLIC_URL` kendiliğinden ayarlanır; otomatik
-dağıtım `COMPOSE_FILE` satırı sayesinde aynı düzeni kullanır. Geri dönmek için üç satırı silip `docker compose up -d --build`.
+Güvenli çerez ve `PUBLIC_URL` kendiliğinden ayarlanır; otomatik dağıtım `COMPOSE_FILE` satırı sayesinde aynı düzeni
+kullanır. Geri dönmek için eklenen satırları silip `docker compose up -d --remove-orphans` çalıştırın.
 
 ## Günlük işler
 

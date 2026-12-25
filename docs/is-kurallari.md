@@ -120,7 +120,8 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 
 - İşyeri doldurur, kapalı zarfla öğrenciye verir; öğrenci zarfı komisyona teslim eder; **yalnız komisyon** açar,
   "zarf kapalı ve mühürlü" kutusunu işaretler, tarayıp yükler. Öğrenci fişi göremez.
-- İnceleme defterdeki gibi arka plandadır; aynı stajın defteri inceleniyorsa onu bekler (E09 için).
+- İnceleme defterdeki gibi arka plandadır; aynı stajın defteri inceleniyorsa onu bekler (E09 için). Fiş önce
+  incelenmişse E09, defter incelenince AI çağrılmadan eklenir ve komisyona bildirilir.
 - AI fişi okur ve başvuruyla karşılaştırır (bu `E` kodları ön kontrolün `E` kodlarından ayrıdır, sicil ekranına
   aittir): E01 ad/numara, E02 okunamadı, E03 imza/kaşe yok, E04 devam günü eksik, E05 olumsuz sonuç, E06 devamsızlık
   (öncelikli), E07 işyeri, E08 tarihler, E09 defter–fiş gün farkı, E10 zarf mühürsüz. Sorun varsa komisyona
@@ -136,6 +137,8 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
   içi + Telegram bildirimi ve dosya ekli tek e-posta (hesabındaki adrese) gider; staj bürosu dışında e-postanın tek
   istisnası budur. E-posta gitmezse yükleme geçerli kalır, hata başvuru geçmişine yazılır.
 - Google Sheets aktarımında TC, doğum tarihi, telefon aktarılmaz.
+- Google Sheets'e her zaman taslak dışındaki bütün başvurular yazılır, listede seçili süzgeç aktarımı etkilemez (2026-12-25; önceden süzgeç
+  "Komisyon onayı bekliyor"dayken tablo yalnız bekleyenlerle baştan yazılıyordu). Excel ve CSV seçili süzgeci indirir.
 
 ## Örnek belgeler
 

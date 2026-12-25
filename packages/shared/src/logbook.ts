@@ -215,14 +215,33 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter || 1);
 }
 
+/** Şablon atıldıktan sonra kalan metin için eşik: gerçek kopya ~0,65, farklı günler en çok ~0,3 çıkıyor. */
+const OWN_THRESHOLD = 0.6;
+const WEEKDAYS = ['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi', 'pazar'];
+
+/**
+ * Sayfa şablonunu (antet, kaşe, dipnot) atar: kayıtların en az yarısında geçen kelimeler ve gün adları. Kaşe metni
+ * sayfadan sayfaya farklı bölünebildiği için şablon kalınca aynı iki günün benzerliği eşiğin altına düşebiliyor.
+ */
+function withoutTemplate(sets: Set<string>[]): Set<string>[] {
+  const count = new Map<string, number>();
+  for (const s of sets) for (const w of s) count.set(w, (count.get(w) ?? 0) + 1);
+  return sets.map((s) => new Set([...s].filter((w) => count.get(w)! < sets.length / 2 && !WEEKDAYS.includes(w))));
+}
+
 /** Birbirinin neredeyse aynısı olan günlük kayıtları gruplar (kopyala-yapıştır şüphesi). */
 export function duplicateGroups(entries: LogbookEntry[], threshold = 0.85, minWords = 8): IsoDate[][] {
   const eligible = entries.filter((e) => e.words >= minWords);
   const sets = eligible.map((e) => wordSet(e.text));
+  // Az kayıtta neyin şablon olduğu anlaşılmaz
+  const own = eligible.length >= 6 ? withoutTemplate(sets) : null;
+  const same = (i: number, j: number) =>
+    jaccard(sets[i]!, sets[j]!) >= threshold ||
+    (!!own && Math.min(own[i]!.size, own[j]!.size) >= minWords && jaccard(own[i]!, own[j]!) >= OWN_THRESHOLD);
   const parent = eligible.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
   for (let i = 0; i < eligible.length; i++)
-    for (let j = i + 1; j < eligible.length; j++) if (jaccard(sets[i]!, sets[j]!) >= threshold) parent[find(j)] = find(i);
+    for (let j = i + 1; j < eligible.length; j++) if (same(i, j)) parent[find(j)] = find(i);
   const groups = new Map<number, IsoDate[]>();
   eligible.forEach((e, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), e.date]));
   return [...groups.values()].filter((g) => g.length > 1);
@@ -522,12 +541,20 @@ export function pagesMissingSignature(ocrText: string): { unsigned: number[]; un
 
 /** İki defterin neredeyse aynı günlük kayıtlarını sayar (aynı işyerindeki öğrenciler arası kopya şüphesi). */
 export function crossLogbookMatches(a: LogbookEntry[], b: LogbookEntry[], threshold = 0.85, minWords = 8): { a: IsoDate; b: IsoDate }[] {
-  const bs = b.filter((e) => e.words >= minWords).map((e) => ({ date: e.date, set: wordSet(e.text) }));
+  const prepare = (entries: LogbookEntry[]) => {
+    const eligible = entries.filter((e) => e.words >= minWords);
+    const sets = eligible.map((e) => wordSet(e.text));
+    const own = eligible.length >= 6 ? withoutTemplate(sets) : null;
+    return eligible.map((e, i) => ({ date: e.date, set: sets[i]!, own: own?.[i] }));
+  };
+  const bs = prepare(b);
   const out: { a: IsoDate; b: IsoDate }[] = [];
-  for (const e of a) {
-    if (e.words < minWords) continue;
-    const s = wordSet(e.text);
-    const hit = bs.find((x) => jaccard(s, x.set) >= threshold);
+  for (const e of prepare(a)) {
+    const hit = bs.find(
+      (x) =>
+        jaccard(e.set, x.set) >= threshold ||
+        (!!e.own && !!x.own && Math.min(e.own.size, x.own.size) >= minWords && jaccard(e.own, x.own) >= OWN_THRESHOLD),
+    );
     if (hit) out.push({ a: e.date, b: hit.date });
   }
   return out;

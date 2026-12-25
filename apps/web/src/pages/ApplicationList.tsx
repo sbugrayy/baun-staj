@@ -2,6 +2,7 @@ import { type ApplicationForm, type ApplicationStatus, STATUS_LABELS, trDate } f
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 import { ExportBar } from '../components/ExportBar';
 import { StatusPill } from '../components/StatusPill';
 import { useSession } from '../session';
@@ -76,7 +77,7 @@ export function ApplicationList() {
       {!rows && !error && <p className="muted">Yükleniyor…</p>}
       {rows?.length === 0 && <div className="empty">{staff ? 'Bu durumda başvuru yok.' : 'Henüz başvurunuz yok. “Yeni başvuru” ile başlayın.'}</div>}
       {rows && rows.length > 0 && (
-        <table className="table">
+        <DataTable>
           <thead>
             <tr>
               {staff && <th>Öğrenci</th>}
@@ -113,7 +114,7 @@ export function ApplicationList() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </section>
   );

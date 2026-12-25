@@ -3,7 +3,7 @@ import type { Tx } from '../db.js';
 import { fileExists, LOST_FILE } from '../lib/files.js';
 import { JobError, JobQueue, type JobQueueOptions, type QueueJob } from '../lib/job-queue.js';
 import { notify, notifyRole } from '../lib/notify.js';
-import { buildEvaluationReport, notifyEvaluationIssues } from './evaluation.js';
+import { buildEvaluationReport, notifyEvaluationIssues, refreshLogbookDays } from './evaluation.js';
 import { buildLogbookReview, type LogbookReview, reportHeadline, type ReviewDeps, saveLogbookReview } from './service.js';
 
 type Job = QueueJob & { applicationId: string; file: string } & ({ kind: 'defter' } | { kind: 'sicil' });
@@ -76,19 +76,25 @@ export class ReviewQueue extends JobQueue<Job, Result> {
   protected async finish(job: Job, result: Result): Promise<void> {
     const { sql } = this.deps;
     if (result.kind === 'defter') {
-      const notifyWanted = await sql.begin(async (tx) => {
+      const done = await sql.begin(async (tx) => {
         const row = await this.close(tx, job, null);
-        if (row) await saveLogbookReview(tx, job.id, result.review);
-        return row?.notify;
+        if (!row) return;
+        await saveLogbookReview(tx, job.id, result.review);
+        return { notify: row.notify, mismatch: await refreshLogbookDays(tx, job.applicationId) };
       });
-      if (notifyWanted) await this.announceLogbook(job, reportHeadline(result.review.report));
+      if (done?.mismatch) await this.announceMismatch(job, done.mismatch);
+      if (done?.notify) await this.announceLogbook(job, reportHeadline(result.review.report));
       return;
     }
-    const saved = await sql`
-      UPDATE evaluation_forms SET ai_report = ${sql.json(result.report as never)}, ai_reviewed_at = now(),
-        review_requested_at = NULL, review_started_at = NULL, review_error = NULL
-      WHERE id = ${job.id} AND review_started_at = ${job.startedAt} RETURNING id`;
-    if (!saved.length) return;
+    const saved = await sql.begin(async (tx) => {
+      const rows = await tx`
+        UPDATE evaluation_forms SET ai_report = ${tx.json(result.report as never)}, ai_reviewed_at = now(),
+          review_requested_at = NULL, review_started_at = NULL, review_error = NULL
+        WHERE id = ${job.id} AND review_started_at = ${job.startedAt} RETURNING id`;
+      return rows.length ? { mismatch: await refreshLogbookDays(tx, job.applicationId) } : undefined;
+    });
+    if (!saved) return;
+    if (saved.mismatch) await this.announceMismatch(job, saved.mismatch);
     const a = await this.info(job.applicationId);
     if (a) await notifyEvaluationIssues(sql, job.applicationId, `${a.form.fullName || a.studentName} (${a.form.studentNo || a.studentNo})`, result.report);
   }
@@ -103,6 +109,11 @@ export class ReviewQueue extends JobQueue<Job, Result> {
     }
     const a = await this.info(job.applicationId);
     await notifyRole(sql, 'komisyon', 'Sicil fişi incelenemedi', `${a?.studentName ?? 'Öğrenci'}: ${reason} Fişi elle inceleyin ya da “Yeniden incele” deyin.`, `/basvurular/${job.applicationId}`);
+  }
+
+  private async announceMismatch(job: Job, message: string): Promise<void> {
+    const a = await this.info(job.applicationId);
+    await notifyRole(this.deps.sql, 'komisyon', 'Defter ile sicil fişi uyuşmuyor', `${a?.studentName ?? 'Öğrenci'}: ${message}`, `/basvurular/${job.applicationId}`);
   }
 
   /** İşi kapatır; iş hâlâ bu işçininse satırı döndürür. Bildirim yalnız defter hâlâ karar bekliyorsa gerekir. */

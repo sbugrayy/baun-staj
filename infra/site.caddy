@@ -1,8 +1,11 @@
-# İki Caddyfile'ın ortak kısmı: arayüz + /api
+# Dinlenen bütün adreslerin ortak kısmı: arayüz + /api
 (uygulama) {
 	encode gzip zstd
 	handle /api/* {
-		reverse_proxy api:3000
+		reverse_proxy api:3000 {
+			# API yalnız bir vekile güvenir; giriş denemesi sınırı için tek ve gerçek ziyaretçi IP'si iletilir.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# Derlenen dosyaların adı içerik özetini taşır, sonsuza dek önbelleklenebilir. index.html ve version.json
 	# her açılışta yeniden doğrulanır; yoksa deploy sonrası tarayıcı eski arayüzü çalıştırmaya devam eder.

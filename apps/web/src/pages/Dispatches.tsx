@@ -1,7 +1,9 @@
 import { trDate } from '@baun-staj/shared';
+import { ArrowLeft } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 import { useSession } from '../session';
 
 interface PendingApp {
@@ -165,7 +167,7 @@ export function Dispatches() {
             <div className="empty">Staj bürosuna gönderilmeyi bekleyen onaylı başvuru yok.</div>
           ) : (
             <>
-              <table className="table">
+              <DataTable>
                 <thead>
                   <tr>
                     <th>
@@ -210,7 +212,7 @@ export function Dispatches() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
               <div className="actions">
                 <button className="btn primary" disabled={busy || !selected.size || !pending.recipient} onClick={send}>
                   {busy ? 'Gönderiliyor…' : `Seçilen ${selected.size} başvuruyu staj bürosuna gönder`}
@@ -230,7 +232,7 @@ export function Dispatches() {
       {rows.length === 0 ? (
         <div className="empty">Henüz gönderim yapılmadı.</div>
       ) : (
-        <table className="table">
+        <DataTable>
           <thead>
             <tr>
               <th>Tarih</th>
@@ -255,7 +257,7 @@ export function Dispatches() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </section>
   );
@@ -292,8 +294,8 @@ export function DispatchDetailPage() {
     <section>
       <div className="page-head">
         <div>
-          <Link to="/gonderimler" className="muted">
-            ← Gönderimler
+          <Link to="/gonderimler" className="back">
+            <ArrowLeft aria-hidden /> Gönderimler
           </Link>
           <h1>Staj bürosu gönderimi</h1>
         </div>
@@ -361,7 +363,7 @@ export function DispatchDetailPage() {
       </div>
 
       <h2>Öğrenciler</h2>
-      <table className="table">
+      <DataTable>
         <thead>
           <tr>
             <th>Sıra</th>
@@ -390,7 +392,7 @@ export function DispatchDetailPage() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </DataTable>
     </section>
   );
 }

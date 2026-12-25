@@ -1,6 +1,5 @@
-import { ROLE_LABELS } from '@baun-staj/shared';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { api } from './api';
 import { Admin } from './pages/Admin';
 import { ApplicationDetail } from './pages/ApplicationDetail';
@@ -8,6 +7,7 @@ import { Archive } from './pages/Archive';
 import { ApplicationEdit } from './pages/ApplicationEdit';
 import { ApplicationList } from './pages/ApplicationList';
 import { AssistantWidget } from './components/AssistantWidget';
+import { Nav } from './components/Nav';
 import { AssistantAdmin } from './pages/AssistantAdmin';
 import { Calendar } from './pages/Calendar';
 import { DispatchDetailPage, Dispatches } from './pages/Dispatches';
@@ -21,8 +21,7 @@ import { useSession } from './session';
 import { useReloadOnNewVersion } from './version';
 
 export function App() {
-  const { user, loading, logout } = useSession();
-  const navigate = useNavigate();
+  const { user, loading } = useSession();
   const { pathname } = useLocation();
   const [unread, setUnread] = useState(0);
   useReloadOnNewVersion();
@@ -35,6 +34,12 @@ export function App() {
       .catch(() => {});
   }, [user]);
 
+  // Sayfa değişince baştan başla (geri dönüşte tarayıcının kendi konumu korunur)
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+
   if (loading) return <div className="center muted">Yükleniyor…</div>;
   // Bağlantı başka biri için olabilir: açık oturum varken de parola belirleme ekranı gelir
   if (pathname === '/parola') return <SetPassword />;
@@ -42,40 +47,7 @@ export function App() {
 
   return (
     <div className="shell">
-      <header className="topbar">
-        <Link to="/" className="brand">
-          <span className="brand-mark">BAÜ</span>
-          <span>
-            <strong>Staj Sistemi</strong>
-            <small>Bilgisayar Mühendisliği</small>
-          </span>
-        </Link>
-        <nav>
-          {user.isAdmin && <NavLink to="/yonetim">Yönetim</NavLink>}
-          <NavLink to="/basvurular">{user.role === 'ogrenci' ? 'Başvurularım' : 'Başvurular'}</NavLink>
-          {user.role === 'ogrenci' && <NavLink to="/basvurular/yeni">Yeni başvuru</NavLink>}
-          {(user.role === 'komisyon' || user.role === 'danisman') && <NavLink to="/defterler">Defterler</NavLink>}
-          {user.role !== 'ogrenci' && <NavLink to="/arsiv">Arşiv</NavLink>}
-          {user.role === 'komisyon' && <NavLink to="/takvim">Takvim</NavLink>}
-          {(user.role === 'komisyon' || user.role === 'staj_burosu') && <NavLink to="/gonderimler">Staj bürosu</NavLink>}
-          {user.role === 'komisyon' && <NavLink to="/ornek-belgeler">Örnek belgeler</NavLink>}
-          <NavLink to="/evrak">Evrak</NavLink>
-          <NavLink to="/bildirimler">
-            Bildirimler{unread > 0 && <span className="badge">{unread}</span>}
-          </NavLink>
-        </nav>
-        <div className="who">
-          <span>
-            <Link to="/hesap" title="Hesabım ve parola">
-              {user.fullName}
-            </Link>
-            <small>{user.isAdmin ? 'Yönetici' : ROLE_LABELS[user.role]}</small>
-          </span>
-          <button className="ghost" onClick={() => logout().then(() => navigate('/'))}>
-            Çıkış
-          </button>
-        </div>
-      </header>
+      <Nav unread={unread} />
       <main>
         <Routes>
           <Route path="/" element={<Navigate to={user.isAdmin ? '/yonetim' : '/basvurular'} replace />} />

@@ -1,6 +1,7 @@
 import { EVRAK, EVRAK_CHECKED_AT, EVRAK_GROUP_LABELS, EVRAK_SOURCE_URL, type EvrakGroup, type EvrakItem, trDate } from '@baun-staj/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { DataTable } from '../components/DataTable';
 
 interface CalEvent {
   academicYear: string;
@@ -76,7 +77,7 @@ export function Documents() {
       {GROUPS.map((g) => (
         <div key={g} className="evrak-group">
           <h2>{EVRAK_GROUP_LABELS[g]}</h2>
-          <table className="table">
+          <DataTable>
             <thead>
               <tr>
                 <th>Evrak</th>
@@ -100,7 +101,7 @@ export function Documents() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       ))}
       <p className="muted small-print">

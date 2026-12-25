@@ -156,6 +156,34 @@ describe('defter ve sicil fişi incelemesi arka planda', () => {
     expect(await titles()).toContain('Sicil fişi incelenemedi');
   });
 
+  const fis = () => textPdf(['STAJ SICIL FISI', 'Ogrenci No: 202113709001', 'Devam ettigi gun: 17', 'Imza Kase']);
+  const codes = async () => ((await get()).evaluationForm.aiReport?.warnings ?? []).map((w: { code: string }) => w.code);
+
+  it('sicil fişi defterden önce incelenmişse gün farkı (E09) defter incelenince eklenir', async () => {
+    await upload('evaluation-form?receivedOn=2026-08-31', komisyon, fis());
+    await app.reviews.idle();
+    expect(await codes()).not.toContain('E09');
+    await upload('logbook', student, pdf('Rapor'));
+    await app.reviews.idle();
+    expect(await codes()).toContain('E09');
+    const once = (await titles()).filter((t) => t === 'Defter ile sicil fişi uyuşmuyor').length; // komisyon üyesi başına bir
+    expect(once).toBeGreaterThan(0);
+    await rerun('logbook'); // fark aynı: yeni bildirim gitmez
+    await app.reviews.idle();
+    expect((await codes()).filter((c: string) => c === 'E09')).toHaveLength(1);
+    expect((await titles()).filter((t) => t === 'Defter ile sicil fişi uyuşmuyor')).toHaveLength(once);
+  });
+
+  it('fiş incelemesi sürerken yüklenen defterle gün farkı da kaçmaz', async () => {
+    llm.close();
+    await upload('evaluation-form?receivedOn=2026-08-31', komisyon, fis());
+    await expect.poll(() => llm.seen).toContain('sicil');
+    await upload('logbook', student, pdf('Rapor'));
+    llm.open();
+    await app.reviews.idle();
+    expect((await codes()).filter((c: string) => c === 'E09')).toHaveLength(1);
+  });
+
   it('inceleme sürerken başvuru silinirse sonuç sessizce düşer', async () => {
     llm.close();
     await upload('logbook', student, pdf('Rapor'));

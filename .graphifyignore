@@ -1,0 +1,4 @@
+# Dışarıdan alınan skill dosyaları projenin kodu değil; grafiği doldurmasın
+.claude/skills/impeccable/
+.claude/skills/motion-design/
+.claude/skills/threejs-*/

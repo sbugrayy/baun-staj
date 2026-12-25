@@ -42,6 +42,7 @@ export function documentReviewUserPrompt(input: DocumentReviewInput): string {
   return [
     `Belge türü (öğrencinin yüklediği alan): ${DOCUMENT_LABELS[input.kind]}`,
     `Öğrencinin başvuru formundaki bilgiler (çapraz kontrol için): ${JSON.stringify(input.formContext)}`,
+    'Yalnızca ekteki belgeye bakıyorsun. Bir maddede başka belgelerle (ör. EK-2) ilgili koşul varsa onu yok say; o belgenin yüklenmemiş olması "hata" ya da "kontrol_edilemedi" nedeni değildir, eksik evrakı sistem ayrıca denetler.',
     defs,
     input.evidence?.length ? `PDF dosyasının iç yapısı (sistem incelemesi):\n${input.evidence.map((e) => `- ${e}`).join('\n')}` : '',
     input.text ? `Belgenin metin içeriği:\n${input.text.slice(0, 20_000)}` : '',

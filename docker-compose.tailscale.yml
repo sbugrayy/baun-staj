@@ -1,0 +1,32 @@
+# HTTPS, alan adı almadan ve sunucuda hiçbir port açmadan (Tailscale Funnel; 80 ve 443'e dokunulmaz).
+# Açmak için .env'e yazın (docs/kurulum.md → HTTPS); otomatik dağıtım da bu ayarı kullanır:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.tailscale.yml
+#   HTTPS_ADRESI=baun-staj.<tailnet>.ts.net
+#   TS_AUTHKEY=...
+services:
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?TS_AUTHKEY .env dosyasinda ayarlanmali}
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: baun-staj
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/funnel.json
+    volumes:
+      - tailscale_data:/var/lib/tailscale
+      - ./infra/tailscale:/config:ro
+    depends_on: [web]
+    restart: unless-stopped
+  api:
+    environment:
+      # Boş: HTTPS'ten gelende güvenli çerez, 8080'den gelende normal çerez (ikisi yan yana çalışır).
+      COOKIE_SECURE: ""
+      PUBLIC_URL: https://${HTTPS_ADRESI:?HTTPS_ADRESI .env dosyasinda ayarlanmali}
+      TS_AUTHKEY: ""
+  web:
+    environment:
+      HTTPS_ADRESI: ${HTTPS_ADRESI}
+      HTTP_YONLENDIR: ${HTTP_YONLENDIR:-hayir}
+
+volumes:
+  tailscale_data:

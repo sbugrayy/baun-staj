@@ -8,7 +8,7 @@ import {
   OPTIONAL_RULES,
   type OptionalRule,
 } from '@baun-staj/shared';
-import type { Sql } from '../db.js';
+import type { Sql, Tx } from '../db.js';
 import { loadImages } from '../lib/documents.js';
 import { notifyRole } from '../lib/notify.js';
 import { logbookContext, readPdfText, type ReviewDeps } from './service.js';
@@ -53,17 +53,45 @@ export async function notifyEvaluationIssues(sql: Sql, applicationId: string, st
   );
 }
 
+/** Defterin son sürümünün incelemesinde geçerli güne ait kayıt sayısı; inceleme yoksa ya da metin okunamadıysa null. */
+async function reviewedLogbookDays(sql: Tx, applicationId: string): Promise<number | null> {
+  const [row] = await sql<{ days: number | null }[]>`
+    SELECT (r.report->'analysis'->>'validEntryDays')::int AS days FROM logbooks l JOIN logbook_reviews r ON r.logbook_id = l.id
+    WHERE l.application_id = ${applicationId} AND r.version = l.version AND (r.report->'analysis'->>'textChars')::int >= 50
+    ORDER BY r.created_at DESC LIMIT 1`;
+  return row?.days ?? null;
+}
+
+/**
+ * Defter ile sicil fişinin gün karşılaştırmasını (E09) kayıtlı fiş raporunda yeniler; AI çağrılmaz. İki incelemenin
+ * her birinin sonunda çağrılır: hangisi önce biterse bitsin fark kaçmaz. Yeni bir fark çıkarsa uyarı metnini döndürür.
+ */
+export async function refreshLogbookDays(tx: Tx, applicationId: string): Promise<string | undefined> {
+  // Rapor henüz yoksa da satır kilitlenir: aynı anda biten fiş incelemesi bu defter sonucunu görmeden kaydedilmesin
+  const [row] = await tx<{ report: EvaluationReport | null; form: ApplicationForm }[]>`
+    SELECT e.ai_report AS report, a.form FROM evaluation_forms e JOIN applications a ON a.id = e.application_id
+    WHERE e.application_id = ${applicationId} FOR UPDATE OF e`;
+  if (!row?.report?.extract) return;
+  const isE09 = (w: { code: string }) => w.code === 'E09';
+  const before = row.report.warnings.find(isE09);
+  const next = compareEvaluationForm(row.report.extract, logbookContext(row.form, '', ''), new Set(), {
+    logbookDays: await reviewedLogbookDays(tx, applicationId),
+  }).find(isE09);
+  if (next?.message === before?.message) return;
+  const report = { ...row.report, warnings: [...row.report.warnings.filter((w) => !isE09(w)), ...(next ? [next] : [])] };
+  await tx`UPDATE evaluation_forms SET ai_report = ${tx.json(report as never)} WHERE application_id = ${applicationId}`;
+  return next?.message;
+}
+
 /**
  * Sicil fişini AI ile okur ve başvuruyla karşılaştırır.
  * AI hata verirse rapor yine döner; komisyon "Yeniden incele" diyebilir.
  */
 export async function buildEvaluationReport(deps: ReviewDeps, applicationId: string): Promise<EvaluationReport> {
   const { sql, llm } = deps;
-  const [row] = await sql<{ path: string; mime: string; form: ApplicationForm; fullName: string; studentNo: string; sealed: boolean | null; logbookDays: number | null }[]>`
+  const [row] = await sql<{ path: string; mime: string; form: ApplicationForm; fullName: string; studentNo: string; sealed: boolean | null }[]>`
     SELECT e.storage_path AS path, e.mime_type AS mime, a.form, u.full_name AS "fullName", u.student_no AS "studentNo",
-           e.envelope_sealed AS sealed,
-           (SELECT (r.report->'analysis'->>'validEntryDays')::int FROM logbooks l JOIN logbook_reviews r ON r.logbook_id = l.id
-             WHERE l.application_id = a.id AND r.version = l.version AND (r.report->'analysis'->>'textChars')::int >= 50 ORDER BY r.created_at DESC LIMIT 1) AS "logbookDays"
+           e.envelope_sealed AS sealed
     FROM evaluation_forms e JOIN applications a ON a.id = e.application_id JOIN users u ON u.id = a.student_id
     WHERE e.application_id = ${applicationId}`;
   if (!row) throw new Error('Sicil fişi bulunamadı');
@@ -96,7 +124,7 @@ export async function buildEvaluationReport(deps: ReviewDeps, applicationId: str
     report.extract = r.extract;
     report.concerns = r.concerns;
     report.warnings = compareEvaluationForm(r.extract, ctx, await enabledOptionalRules(sql), {
-      logbookDays: row.logbookDays,
+      logbookDays: await reviewedLogbookDays(sql, applicationId),
       envelopeSealed: row.sealed,
     });
   } catch (err) {

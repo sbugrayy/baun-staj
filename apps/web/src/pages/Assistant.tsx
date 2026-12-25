@@ -1,3 +1,4 @@
+import { ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { trDate } from '@baun-staj/shared';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -170,10 +171,10 @@ function AssistantMessage({ m, onFeedback }: { m: Msg; onFeedback: (v: -1 | 0 | 
         </small>
         <span className="fb">
           <button type="button" className={m.feedback === 1 ? 'on' : ''} onClick={() => onFeedback(m.feedback === 1 ? 0 : 1)} title="İşe yaradı">
-            👍
+            <ThumbsUp aria-label="İşe yaradı" />
           </button>
           <button type="button" className={m.feedback === -1 ? 'on' : ''} onClick={() => onFeedback(m.feedback === -1 ? 0 : -1)} title="İşe yaramadı">
-            👎
+            <ThumbsDown aria-label="İşe yaramadı" />
           </button>
         </span>
       </div>
@@ -281,7 +282,7 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
             </button>
           )}
           <button type="button" className="assistant-close" onClick={onClose} aria-label="Kapat" title="Kapat">
-            ×
+            <X aria-hidden />
           </button>
         </div>
       </div>

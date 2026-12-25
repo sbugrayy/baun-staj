@@ -148,3 +148,23 @@ describe('sicil fişi karşılaştırması', () => {
     expect(compareEvaluationForm({ ...ex, studentNo: null, studentName: null }, ctx).map((x) => x.code)).toEqual(['E02']);
   });
 });
+
+describe('kopya günlerde sayfa şablonu', () => {
+  const isler = [
+    'jenkins hattindaki basarisiz entegrasyon testini arastirdim veritabaninin hazirlanma sirasini degistirerek cozdum',
+    'react panelinde filtre bileseni yazdim tasarim ekibinin cizimine gore renkleri ayarladim',
+    'postgresql sorgusunu explain ile inceledim bilesik indeks ekleyerek sureyi dusurdum',
+    'docker compose dosyasina redis onbellegi ekledim urun detay ucunda yaniti hizlandirdim',
+    'swagger belgelerini guncelledim postman koleksiyonunu yeni uclarla genislettim ekiple paylastim',
+    'guvenlik taramasinda cikan bagimlilik aciklarini guncelledim sonuclari raporlayip sundum',
+  ];
+  const antet = 'staj defteri donemin baslamasindan itibaren icinde bilgisayar muhendisligi bolum sekreterligine teslim edilecektir';
+  // Kaşe metni her sayfada başka yerden bölünür
+  const kayit = (gun: number, is: string) => ({ date: `2026-07-${gun}`, text: `${is} ${antet} kase${gun} ege${gun} vergi${gun}`, words: 30 });
+
+  it('kaşe metni farklı bölünse de aynı iki gün yakalanır, farklı günler yakalanmaz', () => {
+    const gunler = isler.map((is, i) => kayit(10 + i, is));
+    expect(duplicateGroups(gunler)).toEqual([]);
+    expect(duplicateGroups([...gunler, kayit(20, isler[0]!)])).toEqual([['2026-07-10', '2026-07-20']]);
+  });
+});

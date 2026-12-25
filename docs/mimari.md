@@ -10,13 +10,25 @@ pnpm monorepo, TypeScript, Node 22.
 | --- | --- |
 | `apps/api` | Fastify 5 + `postgres` (porsager), Zod. Kural motoru `src/checklist/`, LLM katmanı `src/llm/`, takvim `src/calendar/`, defter/sicil `src/logbook/`, staj bürosu e-postası `src/mail/`, Telegram `src/telegram/`, Sheets `src/sheets/`, rotalar `src/routes/` |
 | `apps/api/migrations` | Düz SQL göçleri, açılışta sırayla uygulanır |
-| `apps/web` | React 19 + Vite + React Router; sayfalar `src/pages/` |
+| `apps/web` | React 19 + Vite + React Router; sayfalar `src/pages/`, giriş yapmamış kişinin gördüğü açılış sayfası `src/landing/`. Tasarım kuralları: aşağıda "Arayüz" |
 | `packages/shared` | Ortak tipler ve saf fonksiyonlar: iş günü, tatiller, akademik takvim kuralı, defter denetimi, doğrulayıcılar, evrak listesi |
 | `config/kontrol-listesi.yaml` | Ön kontrol maddeleri, koddan bağımsız |
 | `infra/`, `docker-compose*.yml`, `Dockerfile` | Caddy + Docker Compose dağıtımı. Caddy `/assets/*`'i kalıcı, `index.html` ve `version.json`'u `no-cache` sunar; web her sayfa geçişinde ve sekmeye dönüşte `version.json`'a bakıp yeni derlemede kendini yeniler (`apps/web/src/version.ts`). API yanıtları `no-store`. |
 
 İlke: kesin hesap (tarih, iş günü, biçim, eşleşme) `packages/shared`'de saf fonksiyon olarak yazılır ve test edilir;
 LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
+
+## Arayüz
+
+- **Dil:** tükenmez kalem mavisi (`--pen`), otokopi pembesi ve sarısı, tek yazı ailesi Archivo (repodan sunulur, dış
+  istek yok). Renkler ve ölçüler `apps/web/src/styles.css` başındaki değişkenlerde. Komisyon kararı damga olarak görünür.
+- **Boylar:** ≥1024 px solda sabit menü, altında üst çubuk + açılır menü, ≤640 px'te ayrıca alt çubuk (`components/Nav.tsx`).
+  Tablo `DataTable` ile yazılır: ≤820 px'te her satır karta döner, etiketleri başlık satırından alır.
+- **Hareket:** yalnız açılış sayfasında. three.js takvimi (`calendar-scene.ts`) ve GSAP ScrollTrigger (`effects.ts`) giriş
+  formundan sonra ayrı paket olarak iner. "Hareketi azalt" açıksa hiç yüklenmez; WebGL yoksa düz takvim görünür. Takvimdeki
+  günler `packages/shared`'in iş günü hesabından gelir.
+- **Dışarıdan alınan parçalar** `components/ucuncu-taraf/` altında, kaynağı ve lisansı dosya başında: ScrollReveal (React
+  Bits), Marquee (Magic UI).
 
 ## Göçler
 

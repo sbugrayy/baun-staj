@@ -1,6 +1,7 @@
 import { type AkademikTakvim, type DateRange, gunAdi, TAKVIM_ALANLARI, trDate } from '@baun-staj/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 
 interface Derived {
   kuralAciklamasi: string[];
@@ -334,7 +335,7 @@ function WindowsEditor({ events, busy, run }: { events: EventRow[]; busy: boolea
     <div className="card">
       <h2>Türetilen pencereler</h2>
       <p className="muted">Gerekirse tarihi değiştirip kaydedin. Elle düzeltilen pencere, takvim yeniden çekildiğinde korunur.</p>
-      <table className="table">
+      <DataTable>
         <thead>
           <tr>
             <th>Pencere</th>
@@ -387,7 +388,7 @@ function WindowsEditor({ events, busy, run }: { events: EventRow[]; busy: boolea
             );
           })}
         </tbody>
-      </table>
+      </DataTable>
     </div>
   );
 }
@@ -407,7 +408,7 @@ function CalendarEditor({ cal, busy, run }: { cal: CalendarRow; busy: boolean; r
       <summary>
         <strong>Takvimden okunan tarihler</strong> <span className="muted">(AI’nın PDF’ten okuduğunu kontrol edin, gerekirse düzeltin)</span>
       </summary>
-      <table className="table">
+      <DataTable>
         <thead>
           <tr>
             <th>Satır</th>
@@ -443,7 +444,7 @@ function CalendarEditor({ cal, busy, run }: { cal: CalendarRow; busy: boolean; r
             </td>
           </tr>
         </tbody>
-      </table>
+      </DataTable>
       <div className="actions">
         <button
           className="btn primary"
@@ -475,7 +476,7 @@ function Observations({ observations, years, busy, run }: { observations: Observ
         Daha çok yıl girildikçe kural daha güvenilir olur.
       </p>
       {observations.length > 0 && (
-        <table className="table">
+        <DataTable>
           <thead>
             <tr>
               <th>Yıl</th>
@@ -498,7 +499,7 @@ function Observations({ observations, years, busy, run }: { observations: Observ
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
       <div className="grid" style={{ marginTop: '1rem' }}>
         <label>

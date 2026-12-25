@@ -2,6 +2,7 @@ import { type ApplicationForm, CLOSING_STATE_LABELS, type ClosingState, trDate }
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 import { ClosingPill } from './LogbookSection';
 
 interface Row {
@@ -85,7 +86,7 @@ export function Archive() {
       {!data && !error && <p className="muted">Yükleniyor…</p>}
       {data?.rows.length === 0 && <div className="empty">Kayıt yok.</div>}
       {data && data.rows.length > 0 && (
-        <table className="table">
+        <DataTable>
           <thead>
             <tr>
               <th>Öğrenci</th>
@@ -127,7 +128,7 @@ export function Archive() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </section>
   );

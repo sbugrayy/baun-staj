@@ -1,5 +1,23 @@
+{
+	# 8081 dışarı açılmaz, yalnız Docker ağındaki tailscale servisi ulaşır (docker-compose.tailscale.yml).
+	# Ziyaretçinin gerçek IP'si ve https bilgisi onun başlıklarından alınır; 80'de bu başlıklara güvenilmez.
+	servers :8081 {
+		trusted_proxies static private_ranges
+	}
+}
+
 import site.caddy
 
 {$SITE_ADDRESS::80} {
+	# HTTPS adresi denendikten sonra HTTP_YONLENDIR=evet: eski http adresi oraya gider (sağlık kontrolü hariç).
+	@http {
+		expression `{env.HTTP_YONLENDIR} == "evet"`
+		not path /api/health
+	}
+	redir @http https://{env.HTTPS_ADRESI}{uri} 302
+	import uygulama
+}
+
+http://:8081 {
 	import uygulama
 }
