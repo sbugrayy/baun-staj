@@ -1,5 +1,6 @@
 import { gunAdi } from '@baun-staj/shared';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Logo } from '../components/Logo';
 import { Marquee } from '../components/ucuncu-taraf/Marquee';
 import ek1 from './belgeler/ek1.webp';
 import cover from './belgeler/defter-kapak.webp';
@@ -62,7 +63,7 @@ export function Landing({ login }: { login: ReactNode }) {
         <div className="stage-front">
           <div className="hero">
             <header className="hero-brand">
-              <span className="brand-mark">BAÜ</span>
+              <Logo />
               <span>
                 <strong>Staj Sistemi</strong>
                 <small>Balıkesir Üniversitesi Bilgisayar Mühendisliği</small>

@@ -1,6 +1,7 @@
 import { ROLE_LABELS, type Role } from '@baun-staj/shared';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { api, errorText } from '../api';
+import { Logo } from '../components/Logo';
 import { Landing } from '../landing/Landing';
 import { useSession } from '../session';
 
@@ -20,7 +21,7 @@ export function LoginCard({ children }: { children: ReactNode }) {
     <div className="login">
       <div className="login-card">
         <div className="login-brand">
-          <span className="brand-mark">BAÜ</span>
+          <Logo />
           <span>
             <strong>Staj Sistemi</strong>
             <small>Balıkesir Üniversitesi Bilgisayar Mühendisliği</small>
