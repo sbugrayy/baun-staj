@@ -158,6 +158,8 @@ export async function buildLogbookReview(deps: ReviewDeps, logbookId: string): P
   // Aynı işyerinde staj yapan diğer öğrencilerin defterleriyle karşılaştır (kopya şüphesi)
   if (textSource !== 'yok') {
     try {
+      // Metin karşılaştırmadan önce yazılır: aynı anda incelenen iki defterden en az biri diğerini görür
+      await sql`UPDATE logbooks SET extracted_text = ${text.slice(0, 500_000)} WHERE id = ${logbookId} AND version = ${lb.version}`;
       const key = companyKey(ctx.companyName);
       const others = await sql<{ applicationId: string; companyName: string; text: string }[]>`
         SELECT a.id AS "applicationId", a.form->>'companyName' AS "companyName", l.extracted_text AS text

@@ -1,6 +1,6 @@
 import { rename } from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../src/db.js';
 import { MockProvider } from '../src/llm/mock.js';
 import type { LogbookSummaryInput } from '../src/llm/types.js';
@@ -289,6 +289,9 @@ describe('defter son teslim tarihi ve taranmış defter', () => {
     await sql.end();
   });
 
+  // Önceki testin arka planda süren incelemesi bu testin bildirimlerine karışmasın
+  afterEach(() => app.reviews.idle());
+
   it('31 Ekim geçtiyse ilk defter kabul edilmez; komisyon günü değiştirebilir', async () => {
     const id = await approved(sql, validForm);
     const st = (await app.inject({ method: 'GET', url: `/api/applications/${id}/logbook`, headers: { cookie: student } })).json();
@@ -333,6 +336,7 @@ describe('defter son teslim tarihi ve taranmış defter', () => {
       RETURNING id`;
     const mehmet = await login(app, 'mehmet.kaya@ogr.balikesir.edu.tr');
     expect((await upload(app, mehmet, `/api/applications/${other!.id}/logbook`, defterPdf(WORKDAYS))).statusCode).toBe(201);
+    await app.reviews.idle();
     // Ayşe'nin ilk testteki defteri aynı içerikte; yeniden incelenince eşleşme bulunur
     const [ayseApp] = await sql<{ id: string }[]>`SELECT a.id FROM applications a JOIN logbooks l ON l.application_id = a.id JOIN users u ON u.id = a.student_id
                                                    WHERE u.email = ${AYSE} AND a.start_date = '2026-08-03'`;

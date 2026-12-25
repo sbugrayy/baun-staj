@@ -1,13 +1,13 @@
 # Durum
 
 Her PR bu belgeyi günceller: biten işi "Tamam"a taşı, yeni açık işi ve VPS'e gereken adımı ekle.
-Son güncelleme: 2026-12-24.
+Son güncelleme: 2026-12-25.
 
 ## Açık PR'lar
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #35 | Parolalı giriş, yönetici paneli, isteğe bağlı HTTPS (göç `014_giris_ve_yonetici`) | Birleşince canlıya kimse giremez; hemen `yonetici.js` çalıştırılmalı (kurulum.md 6). HTTPS: 6b |
+| #36 | Aynı anda incelenen defterlerde kopya kontrolü (D13) ve zamanlamaya bağlı test düzeltmesi | Elle adım yok |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -29,6 +29,7 @@ Son güncelleme: 2026-12-24.
   bir deneme Sheets aktarımı (dosya modu). İstenirse silinebilir.
 - Eksik ortam değerleri: `TELEGRAM_BOT_TOKEN` ve `PUBLIC_URL` (Buğra @BotFather'dan alacak; adımlar `docs/kurulum.md` 5c), Google servis hesabı
   (`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`), Gmail SMTP (`SMTP_*`, `MAIL_FROM`, `STAJ_BUROSU_EMAIL`; adımlar 5b). Yokken ilgili modüller deneme modunda çalışır.
+- PR #35 canlıya çıkınca kimse giremez; hemen `yonetici.js` çalıştırılmalı (`docs/kurulum.md` 6). HTTPS isteğe bağlı: 6b.
 - Evren anahtarı `.env`'de, şartlar onaylı, `LLM_PROVIDER=openai`. 2026-27 takvimi canlıda onaylandı.
 
 ## Bekleyen işler
@@ -71,4 +72,5 @@ bağlantıları · #10 defter son teslim 31 Ekim, taranmış defter, sicil fişi
 E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 asistan testi · #15 agy orkestrası ·
 #17 canlı uçtan uca test düzeltmeleri + Playwright duman testi · #18 kalıcı `STORAGE_DIR`, asistan zaman aşımı 180 sn ·
 #19 dosyası kaybolan defteri inceleme engeli, seed bitmiş staj dosyalarını onarır · #20 merge sonrası VPS'e otomatik dağıtım · #21 bozuk yapıştırılan SSH anahtarını onarma · #22–#24 deploy seed düzeltmesi, Telegram ve Sheets kurulum talimatları · #25 imzalı EK-1'in öğrenciye dönmesi (göç `010_imzali_ek1`) · #26 Gmail SMTP kurulumu · #27, #28 agy orkestrası izinleri daraltıldı, çağrı başına komut yasağı · #29 ön kontrol arka planda (göç `011_arka_plan_on_kontrol`) · #30 gerçekçi sahte belgeler ve örnek şablon yüklemesi (göç `012_ornek_sablonlar`) · #31 asistan sohbet balonu · #32 deploy sonrası eski sekmenin kendini yenilemesi · #33 tam akış Playwright paketi (`pnpm e2e:akis`) ve backend düzeltmeleri ·
-#34 defter/sicil incelemesi arka planda, otomatik yedek, başvuru silme/geri çekme (göç `013_arka_plan_inceleme_ve_silme`).
+#34 defter/sicil incelemesi arka planda, otomatik yedek, başvuru silme/geri çekme (göç `013_arka_plan_inceleme_ve_silme`) ·
+#35 parolalı giriş, yönetici paneli, isteğe bağlı HTTPS (göç `014_giris_ve_yonetici`).
