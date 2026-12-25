@@ -1,7 +1,11 @@
 import { ROLE_LABELS, type Role } from '@baun-staj/shared';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { api, errorText } from '../api';
+import { Landing } from '../landing/Landing';
 import { useSession } from '../session';
+
+/** Telefonda klavye kendiliğinden açılıp sayfayı örtmesin. */
+const canHover = window.matchMedia('(hover: hover)').matches;
 
 interface MockUser {
   email: string;
@@ -10,13 +14,18 @@ interface MockUser {
   isAdmin: boolean;
 }
 
+/** Parola belirleme ekranının çerçevesi (bağlantıyla gelinir, tanıtım gösterilmez). */
 export function LoginCard({ children }: { children: ReactNode }) {
   return (
     <div className="login">
-      <div className="card login-card">
-        <div className="brand-mark big">BAÜ</div>
-        <h1>Staj Sistemi</h1>
-        <p className="muted">Balıkesir Üniversitesi Bilgisayar Mühendisliği</p>
+      <div className="login-card">
+        <div className="login-brand">
+          <span className="brand-mark">BAÜ</span>
+          <span>
+            <strong>Staj Sistemi</strong>
+            <small>Balıkesir Üniversitesi Bilgisayar Mühendisliği</small>
+          </span>
+        </div>
         {children}
       </div>
     </div>
@@ -48,6 +57,7 @@ export function Login() {
     try {
       await api.post(url, body);
       await refresh();
+      window.scrollTo(0, 0);
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -59,46 +69,51 @@ export function Login() {
   };
 
   return (
-    <LoginCard>
-      {mode && (
-        <form className="login-form" onSubmit={submit}>
-          <label>
-            E-posta
-            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-          </label>
-          <label>
-            Parola
-            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </label>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="btn primary wide" disabled={busy}>
-            {busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
-          </button>
-          <p className="muted small-print">Hesabınız yoksa ya da parolanızı unuttuysanız sistem yöneticisinden parola bağlantısı isteyin.</p>
-        </form>
-      )}
-      {mode === 'mock' && (
+    <Landing
+      login={
         <>
-          <p className="notice">Geliştirme modu: parola yerine bir test kullanıcısı seçebilirsiniz.</p>
-          <ul className="user-pick">
-            {users.map((u) => (
-              <li key={u.email}>
-                <button onClick={() => enter('/api/auth/mock-login', { email: u.email })}>
-                  <strong>{u.fullName}</strong>
-                  <small>
-                    {u.isAdmin ? 'Yönetici' : ROLE_LABELS[u.role]} · {u.email}
-                  </small>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <h2>Giriş</h2>
+          {mode && (
+            <form className="login-form" onSubmit={submit}>
+              <label>
+                E-posta
+                <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={canHover} />
+              </label>
+              <label>
+                Parola
+                <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              </label>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="btn primary wide" disabled={busy}>
+                {busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
+              </button>
+              <p className="muted small-print">Hesabınız yoksa ya da parolanızı unuttuysanız sistem yöneticisinden parola bağlantısı isteyin.</p>
+            </form>
+          )}
+          {mode === 'mock' && (
+            <>
+              <p className="notice">Geliştirme modu: parola yerine bir test kullanıcısı seçebilirsiniz.</p>
+              <ul className="user-pick">
+                {users.map((u) => (
+                  <li key={u.email}>
+                    <button onClick={() => enter('/api/auth/mock-login', { email: u.email })}>
+                      <strong>{u.fullName}</strong>
+                      <small>
+                        {u.isAdmin ? 'Yönetici' : ROLE_LABELS[u.role]} · {u.email}
+                      </small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {!mode && error && <p className="error">{error}</p>}
         </>
-      )}
-      {!mode && error && <p className="error">{error}</p>}
-    </LoginCard>
+      }
+    />
   );
 }

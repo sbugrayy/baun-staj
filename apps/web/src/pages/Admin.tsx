@@ -2,6 +2,7 @@ import { type ApplicationStatus, LOGBOOK_STATUS_LABELS, type LogbookStatus, type
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 import { EVENT_LABELS } from './ApplicationDetail';
 
 interface Overview {
@@ -66,7 +67,7 @@ export function Admin() {
       <div className="page-head">
         <div>
           <h1>Yönetim</h1>
-          <p className="muted">Bu sayfayı yalnız siz görürsünüz. Üst menüdeki komisyon sayfalarının tamamı da size açıktır.</p>
+          <p className="muted">Bu sayfayı yalnız siz görürsünüz. Menüdeki komisyon sayfalarının tamamı da size açıktır.</p>
         </div>
       </div>
       {error && <p className="error">{error}</p>}
@@ -205,7 +206,7 @@ function Users({ rows, ready, reload }: { rows: Row[]; ready: number; reload: ()
           ))}
         </select>
       </div>
-      <table className="table">
+      <DataTable>
         <thead>
           <tr>
             <th>Kişi</th>
@@ -253,7 +254,7 @@ function Users({ rows, ready, reload }: { rows: Row[]; ready: number; reload: ()
             </tr>
           ))}
         </tbody>
-      </table>
+      </DataTable>
       {!shown.length && <p className="muted">Eşleşen kullanıcı yok.</p>}
     </div>
   );

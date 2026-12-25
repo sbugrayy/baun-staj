@@ -136,6 +136,8 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
   içi + Telegram bildirimi ve dosya ekli tek e-posta (hesabındaki adrese) gider; staj bürosu dışında e-postanın tek
   istisnası budur. E-posta gitmezse yükleme geçerli kalır, hata başvuru geçmişine yazılır.
 - Google Sheets aktarımında TC, doğum tarihi, telefon aktarılmaz.
+- Google Sheets'e her zaman taslak dışındaki bütün başvurular yazılır, listede seçili süzgeç aktarımı etkilemez (2026-12-25; önceden süzgeç
+  "Komisyon onayı bekliyor"dayken tablo yalnız bekleyenlerle baştan yazılıyordu). Excel ve CSV seçili süzgeci indirir.
 
 ## Örnek belgeler
 

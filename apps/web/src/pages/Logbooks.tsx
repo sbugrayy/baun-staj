@@ -2,6 +2,7 @@ import { type ApplicationForm, LOGBOOK_STATUS_LABELS, type LogbookStatus, trDate
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 import { useSession } from '../session';
 
 interface Row {
@@ -73,7 +74,7 @@ export function Logbooks() {
       {!rows && !error && <p className="muted">Yükleniyor…</p>}
       {rows?.length === 0 && <div className="empty">Bu durumda defter yok.</div>}
       {rows && rows.length > 0 && (
-        <table className="table">
+        <DataTable>
           <thead>
             <tr>
               <th>Öğrenci</th>
@@ -134,7 +135,7 @@ export function Logbooks() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </section>
   );

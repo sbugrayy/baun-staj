@@ -1,0 +1,5 @@
+.marquee { --gap: 3rem; display: flex; gap: var(--gap); overflow: hidden; }
+.marquee-track { display: flex; flex-shrink: 0; gap: var(--gap); animation: marquee 45s linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(calc(-100% - var(--gap))); } }
+@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }

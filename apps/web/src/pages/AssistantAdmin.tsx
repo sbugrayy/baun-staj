@@ -1,6 +1,8 @@
+import { ThumbsDown } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 
 interface IndexStatus {
   at: string;
@@ -131,7 +133,7 @@ export function AssistantAdmin() {
               <strong>
                 {data.stats.positive} / {data.stats.negative}
               </strong>
-              <span>👍 / 👎</span>
+              <span>yaradı / yaramadı</span>
             </div>
           </div>
           <h3>Dosyalar</h3>
@@ -153,7 +155,7 @@ export function AssistantAdmin() {
         {data.review.length === 0 ? (
           <div className="empty">Şimdilik yok.</div>
         ) : (
-          <table className="table">
+          <DataTable>
             <thead>
               <tr>
                 <th>Soru</th>
@@ -174,7 +176,11 @@ export function AssistantAdmin() {
                   </td>
                   <td>
                     {r.unanswered && <span className="pill pill-warn">cevapsız</span>}
-                    {r.feedback === -1 && <span className="pill pill-ai_geri_cevirdi">👎</span>}
+                    {r.feedback === -1 && (
+                      <span className="pill pill-ai_geri_cevirdi">
+                        <ThumbsDown size={14} aria-hidden /> İşe yaramadı
+                      </span>
+                    )}
                     {r.dateWarning && <span className="pill pill-warn">tarih</span>}
                   </td>
                   <td>{new Date(r.createdAt).toLocaleDateString('tr-TR')}</td>
@@ -186,7 +192,7 @@ export function AssistantAdmin() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         )}
       </div>
 

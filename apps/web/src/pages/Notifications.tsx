@@ -31,7 +31,9 @@ export function Notifications({ onRead }: { onRead: () => void }) {
   }, [onRead]);
   return (
     <section>
-      <h1>Bildirimler</h1>
+      <div className="page-head">
+        <h1>Bildirimler</h1>
+      </div>
       <TelegramCard />
       {items?.length === 0 && <div className="empty">Bildirim yok.</div>}
       <ul className="notes">

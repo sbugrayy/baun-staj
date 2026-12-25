@@ -30,6 +30,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | RAG sohbet asistanı (her sayfada sağ alttaki sohbet balonu; sayfa değişince sohbet kalır): yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
 | E-posta ve parolayla giriş: tek kullanımlık parola bağlantısı, deneme sınırı, sunucuda biten oturumlar | ✅ |
+| Telefon, tablet ve bilgisayara uyan arayüz; 3D iş günü takvimli, kaydırdıkça canlanan açılış sayfası | ✅ |
 | Yönetici paneli (tek yönetici): sistem özeti, hesap açma/kapatma, son işlemler; komisyonun bütün sayfaları da açık | ✅ |
 
 ## Teknoloji
@@ -37,7 +38,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 Dil tercihi henüz kesinleşmedi; iskelet **TypeScript** ile kuruldu (tek dil, frontend ile ortak tipler).
 
 - **API:** Node.js 22, Fastify 5, `postgres` (porsager) + düz SQL göçleri, Zod doğrulama
-- **Web:** React 19 + Vite + React Router
+- **Web:** React 19 + Vite + React Router; açılış sayfasında three.js ve GSAP
 - **Paylaşılan paket** (`packages/shared`): iş günü hesabı, resmi tatiller, TCKN / VKN / IBAN doğrulama, form şeması
 - **Veritabanı:** PostgreSQL 16 + pgvector (sohbet asistanı; yoksa vektör benzerliği uygulamada hesaplanır)
 - **Dağıtım:** Docker Compose + Caddy (otomatik HTTPS), VPS (8 GB RAM / 100 GB disk)

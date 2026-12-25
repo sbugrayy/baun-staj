@@ -7,9 +7,11 @@ import {
   type Finding,
   trDate,
 } from '@baun-staj/shared';
+import { ArrowLeft } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, errorText } from '../api';
+import { ProcessTrack } from '../components/ProcessTrack';
 import { StatusPill } from '../components/StatusPill';
 import { useSession } from '../session';
 import { LogbookSection } from './LogbookSection';
@@ -124,17 +126,18 @@ export function ApplicationDetail() {
 
   return (
     <section>
-      <div className="page-head">
+      <div className="page-head detail-head">
         <div>
-          <Link to="/basvurular" className="muted">
-            ← Başvurular
+          <Link to="/basvurular" className="back">
+            <ArrowLeft aria-hidden /> Başvurular
           </Link>
           <h1>
             Staj-{a.form.internshipNo} · {a.form.companyName}
           </h1>
         </div>
-        <StatusPill status={a.status} />
+        <StatusPill key={a.status} status={a.status} />
       </div>
+      <ProcessTrack status={a.status} sent={!!a.bureauDispatch?.sentAt} />
       {error && <p className="error">{error}</p>}
 
       <div className="two-col">

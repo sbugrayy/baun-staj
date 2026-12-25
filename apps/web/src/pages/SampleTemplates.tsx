@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorText } from '../api';
+import { DataTable } from '../components/DataTable';
 
 type SampleKind = 'ek1' | 'ek1a' | 'ek3' | 'defter' | 'sicil' | 'diger';
 
@@ -233,7 +234,7 @@ export function SampleTemplates() {
                       ) : !structure || structure.fields.length === 0 ? (
                         <p className="muted">Çıkarılan form alanı bulunamadı.</p>
                       ) : (
-                        <table className="table">
+                        <DataTable>
                           <thead>
                             <tr>
                               <th>Etiket</th>
@@ -248,7 +249,7 @@ export function SampleTemplates() {
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </DataTable>
                       )}
                     </div>
                   )}
