@@ -22,6 +22,7 @@ LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
 
 - **Dil:** tükenmez kalem mavisi (`--pen`), otokopi pembesi ve sarısı, tek yazı ailesi Archivo (repodan sunulur, dış
   istek yok). Renkler ve ölçüler `apps/web/src/styles.css` başındaki değişkenlerde. Komisyon kararı damga olarak görünür.
+  Üniversite logosu `components/Logo.tsx`; dosyasını Buğra verdi (2026-12-25).
 - **Boylar:** ≥1024 px solda sabit menü, altında üst çubuk + açılır menü, ≤640 px'te ayrıca alt çubuk (`components/Nav.tsx`).
   Tablo `DataTable` ile yazılır: ≤820 px'te her satır karta döner, etiketleri başlık satırından alır.
 - **Hareket:** yalnız açılış sayfasında. three.js takvimi (`calendar-scene.ts`) ve GSAP ScrollTrigger (`effects.ts`) giriş

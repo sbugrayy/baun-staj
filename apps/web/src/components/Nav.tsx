@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { type User, useSession } from '../session';
+import { Logo } from './Logo';
 
 interface Item {
   to: string;
@@ -77,7 +78,7 @@ export function Nav({ unread }: { unread: number }) {
       <header className={`side${open ? ' is-open' : ''}`}>
         <div className="side-bar">
           <Link to="/" className="brand">
-            <span className="brand-mark">BAÜ</span>
+            <Logo />
             <span>
               <strong>Staj Sistemi</strong>
               <small>Bilgisayar Mühendisliği</small>
