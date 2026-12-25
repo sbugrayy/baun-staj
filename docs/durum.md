@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-25.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #37 | Yeni tasarım (responsive arayüz, 3D açılış sayfası), tasarım skill'leri, HTTPS için Tailscale Funnel düzeni, Sheets aktarımı süzgeçten bağımsız | Elle adım yok; HTTPS isteğe bağlı (`docs/kurulum.md` 6b) |
+| #37 | Yeni tasarım (responsive arayüz, 3D açılış sayfası), tasarım skill'leri, HTTPS için Tailscale Funnel düzeni, Sheets aktarımı süzgeçten bağımsız, canlı denemede bulunan üç inceleme kusuru | Elle adım yok; HTTPS isteğe bağlı (`docs/kurulum.md` 6b) |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
