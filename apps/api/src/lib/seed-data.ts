@@ -34,7 +34,7 @@ export async function seed(sql: Sql): Promise<void> {
       await tx`
         INSERT INTO users (email, full_name, role, student_no)
         VALUES (${u.email}, ${u.fullName}, ${u.role}, ${u.studentNo})
-        ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role`;
+        ON CONFLICT DO NOTHING`; // her dağıtımda çalışır: yöneticinin panelde yaptığı değişiklik ezilmesin
     }
     for (const h of DEFAULT_HOLIDAYS) {
       await tx`INSERT INTO holidays (date, name) VALUES (${h.date}, ${h.name}) ON CONFLICT (date) DO NOTHING`;

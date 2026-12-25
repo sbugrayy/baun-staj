@@ -36,7 +36,7 @@ export async function setup(
   await migrate(sql);
   await seed(sql);
   const storage = await mkdtemp(path.join(tmpdir(), 'staj-test-'));
-  const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, STORAGE_DIR: storage, ...opts.env } as NodeJS.ProcessEnv);
+  const cfg = loadConfig({ NODE_ENV: 'test', AUTH_MODE: 'mock', DATABASE_URL: TEST_DB, STORAGE_DIR: storage, ...opts.env } as NodeJS.ProcessEnv);
   const app = await buildApp({
     cfg,
     sql,

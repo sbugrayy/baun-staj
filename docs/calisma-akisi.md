@@ -29,7 +29,8 @@
 ## Uçtan uca test
 
 - **Duman testi** (veri yazmaz): `pnpm e2e` yerel `pnpm dev`'e (:5173), `BASE_URL=http://157.173.119.163:8080 pnpm e2e`
-  canlıya bakar. Her rolle sayfaları gezer (5xx, konsol hatası, yanlış role açılan sayfa), staj bürosuna gidecek
+  canlıya bakar (canlıda parolalı giriş vardır: yönetici panelinden dört örnek hesaba aynı parola verilip `E2E_PAROLA`
+  ile geçirilir, yoksa testler atlanır). Her rolle sayfaları gezer (5xx, konsol hatası, yanlış role açılan sayfa), staj bürosuna gidecek
   belgelerin diskte olduğunu ve asistanın defter son teslimini hesapladığını denetler. Testler `e2e/`, ayar
   `playwright.config.ts`. Bulut konteyner canlının :8080 portuna erişemez; canlı test Buğra'nın bilgisayarındaki
   Playwright MCP'si (Claude masaüstü eklentisi) ya da onun terminalinden çalışır.
@@ -37,7 +38,7 @@
   API'sini (:3100, `apps/api/test/e2e-server.ts`) ve web'ini (:5174) açar, `staj_e2e` veritabanını her seferinde sıfırlar
   (bir kez `createdb staj_e2e`; adı `_e2e` ile bitmeyen veritabanını reddeder). Sunucu saati testten ileri alınır:
   takvim onayı → başvuru → ön kontrol → komisyon → büro → imzalı EK-1 → defter → sicil → arşiv; ayrıca ısrar, mazeret,
-  eşzamanlı istekler, bozuk dosyalar ve her uç × rol yetki tablosu. LLM, e-posta, Telegram, Sheets deneme modundadır.
+  eşzamanlı istekler, bozuk dosyalar her uç × rol yetki tablosu ve parolalı giriş + yönetici paneli (`04-yonetici`). LLM, e-posta, Telegram, Sheets deneme modundadır.
   Yeni uç eklenince `03-yetkiler.spec.ts` tablosuna satır eklenir.
 - **Tam akış, elle** (veri yazar, canlıda yalnız Buğra onaylayınca): `/canli-test` skill'i adımları ve sahte belge
   üretimini anlatır. İlk tur 2026-12-20'de yapıldı; bulgular ve düzeltmeler PR'da.

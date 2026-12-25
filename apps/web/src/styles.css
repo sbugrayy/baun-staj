@@ -284,3 +284,19 @@ details.card summary { list-style-position: inside; }
 .evrak-group h2 { font-size: 1.05rem; margin-bottom: 0.4rem; }
 .evrak-dl { white-space: nowrap; }
 .evrak-dl small { display: block; }
+
+/* Giriş, parola ve yönetici paneli */
+.login-form { display: flex; flex-direction: column; gap: 0.8rem; text-align: left; }
+.login-form .btn.wide { margin-top: 0; }
+.login-form p { margin: 0; }
+.login-form.narrow { max-width: 26rem; }
+.login-form + .notice { margin-top: 1.2rem; }
+.who a { color: #fff; }
+.count-list { margin: 0; }
+.count-list div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+.count-list dd { margin: 0; font-weight: 600; }
+.admin-users { overflow-x: auto; }
+.admin-users .row-actions { justify-content: flex-end; }
+.admin-users .btn.small { white-space: nowrap; }
+.link-box { margin: 0.6rem 0; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.admin-users .notice { margin-bottom: 0.8rem; }
