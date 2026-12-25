@@ -29,6 +29,10 @@ Son güncelleme: 2026-12-25.
   bir deneme Sheets aktarımı (dosya modu). İstenirse silinebilir.
 - Eksik ortam değerleri: `TELEGRAM_BOT_TOKEN` ve `PUBLIC_URL` (Buğra @BotFather'dan alacak; adımlar `docs/kurulum.md` 5c), Google servis hesabı
   (`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`), Gmail SMTP (`SMTP_*`, `MAIL_FROM`, `STAJ_BUROSU_EMAIL`; adımlar 5b). Yokken ilgili modüller deneme modunda çalışır.
+- 2026-12-25 canlı deneme (sahte Elif kaydı, sonra silindi): silme, geri çekme, onay, süre uzatma, gerçek Evren ile ön kontrol
+  (4 dk 14 sn), defter (~30 sn) ve sicil fişi (~50 sn) incelemesi çalıştı. Üç kusur bulundu ve düzeltildi: ücretsiz stajda E07'nin
+  EK-2 yok diye "kontrol edilemedi" demesi, fiş defterden önce gelince E09'un kaçması, kaşe metni farklı bölününce D07/D13'ün
+  kopya günü kaçırması. E07 düzeltmesi (istem metni) gerçek modelle henüz denenmedi. Yedekten geri yükleme canlıda denenmedi.
 - PR #35 canlıya çıkınca kimse giremez; hemen `yonetici.js` çalıştırılmalı (`docs/kurulum.md` 6). HTTPS isteğe bağlı: 6b.
 - Evren anahtarı `.env`'de, şartlar onaylı, `LLM_PROVIDER=openai`. 2026-27 takvimi canlıda onaylandı.
 
