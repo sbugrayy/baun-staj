@@ -3,6 +3,12 @@
   "extraKnownMarketplaces": {
     "supermatt": {
       "source": { "source": "github", "repo": "svyatov/supermatt" }
+    },
+    "ui-ux-pro-max-skill": {
+      "source": { "source": "github", "repo": "nextlevelbuilder/ui-ux-pro-max-skill" }
+    },
+    "gsap-skills": {
+      "source": { "source": "github", "repo": "greensock/gsap-skills" }
     }
   },
   "enabledPlugins": {
@@ -10,7 +16,9 @@
     "mattpocock-skills@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
     "claude-md-management@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": true
+    "frontend-design@claude-plugins-official": true,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
+    "gsap-skills@gsap-skills": true
   },
   "hooks": {
     "SessionStart": [
