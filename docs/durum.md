@@ -36,8 +36,9 @@ Son güncelleme: 2026-12-25.
 
 Backend (2026-12-24 taraması, öncelik sırasıyla):
 
-1. **HTTPS'i açmak:** düzen hazır (`docker-compose.duckdns.yml`), DuckDNS adı ve anahtarı Buğra'dan. O zamana kadar
-   parolalar ağda şifresiz gider. Sertifika alma adımı gerçek DuckDNS anahtarıyla denenmedi.
+1. **HTTPS'i açmak:** düzen hazır (`docker-compose.tailscale.yml`, Tailscale Funnel; DuckDNS'in yerine geçti, çünkü kampüs
+   ağından DuckDNS açılmadı). Tailscale hesabı ve anahtarı Buğra'dan (`docs/kurulum.md` 6b). O zamana kadar parolalar ağda
+   şifresiz gider. Gerçek anahtarla ve kampüs ağından denenmedi.
 2. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
 
 Frontend aşamasına not: komisyonun başvuru listesi "Komisyon onayı bekliyor" süzgeciyle açılıyor; bu hâldeyken "Google
