@@ -12,7 +12,8 @@ function readOpen(): boolean {
   }
 }
 
-export function AssistantWidget() {
+/** closed: site rehberi açıkken panel kapanır, arkadaki sayfayı örtmesin. */
+export function AssistantWidget({ closed }: { closed: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(() => location.pathname === '/asistan' || readOpen());
@@ -20,6 +21,10 @@ export function AssistantWidget() {
   const [hasUnread, setHasUnread] = useState(false);
   const openRef = useRef(open);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (closed) setOpen(false);
+  }, [closed]);
 
   useEffect(() => {
     openRef.current = open;

@@ -15,6 +15,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import type { Theme } from '../theme';
 import type { CalendarDay, InternshipCalendar } from './internship-calendar';
 
 /**
@@ -23,8 +24,16 @@ import type { CalendarDay, InternshipCalendar } from './internship-calendar';
  * Yalnız bir şey değişirken çizer; ekranda değilken durur.
  */
 
-const COLORS = { is: '#ffffff', tatil: '#ffb3c7', sayilmaz: '#2c49d1', disarida: '#2c49d1' } as const;
-const INK = { is: '#1c35b4', tatil: '#8c1240', sayilmaz: '#8fa1ff', disarida: '#4d66e0' } as const;
+const PALETTE = {
+  light: {
+    box: { is: '#ffffff', tatil: '#ffb3c7', sayilmaz: '#2c49d1', disarida: '#2c49d1' },
+    ink: { is: '#1c35b4', tatil: '#8c1240', sayilmaz: '#8fa1ff', disarida: '#4d66e0' },
+  },
+  dark: {
+    box: { is: '#dfe5fb', tatil: '#ef9db5', sayilmaz: '#1d2a70', disarida: '#1d2a70' },
+    ink: { is: '#1c35b4', tatil: '#7a0f37', sayilmaz: '#8796e0', disarida: '#4c5cae' },
+  },
+} as const;
 const HEIGHT = { is: 0.62, tatil: 0.2, sayilmaz: 0.1, disarida: 0.06 } as const;
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
@@ -40,11 +49,11 @@ interface Tile {
   order: number;
 }
 
-function faceTexture(day: CalendarDay, first: boolean): CanvasTexture {
+function faceTexture(day: CalendarDay, first: boolean, ink: string): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 160;
   const g = c.getContext('2d')!;
-  g.fillStyle = INK[day.kind];
+  g.fillStyle = ink;
   g.textAlign = 'left';
   g.font = `750 74px "Archivo Variable", sans-serif`;
   const [, m, d] = day.date.split('-').map(Number) as [number, number, number];
@@ -62,7 +71,16 @@ function faceTexture(day: CalendarDay, first: boolean): CanvasTexture {
   return t;
 }
 
+/** Dar ekranda takvimin oturacağı yer: sahnenin içinde merkezinin yüksekliği ve genişliği (px). */
+export interface RestSlot {
+  centerY: number;
+  width: number;
+}
+
 export interface CalendarScene {
+  /** Dar ekran: takvim ilerleme 1 iken tam bu yere oturur. Geniş ekranda null. */
+  setRest(slot: RestSlot | null): void;
+  setTheme(theme: Theme): void;
   setCalendar(c: InternshipCalendar): void;
   setProgress(p: number): void;
   dispose(): void;
@@ -96,15 +114,18 @@ export function createCalendarScene(host: HTMLElement): CalendarScene {
   const boxGeometry = new RoundedBoxGeometry(0.92, 1, 0.92, 3, 0.05);
   const faceGeometry = new PlaneGeometry(0.88, 0.88);
   const materials = {
-    is: new MeshStandardMaterial({ color: COLORS.is, roughness: 0.85 }),
-    tatil: new MeshStandardMaterial({ color: COLORS.tatil, roughness: 0.85 }),
-    sayilmaz: new MeshStandardMaterial({ color: COLORS.sayilmaz, roughness: 0.9 }),
-    disarida: new MeshStandardMaterial({ color: COLORS.disarida, roughness: 0.9, transparent: true, opacity: 0.45 }),
+    is: new MeshStandardMaterial({ color: PALETTE.light.box.is, roughness: 0.85 }),
+    tatil: new MeshStandardMaterial({ color: PALETTE.light.box.tatil, roughness: 0.85 }),
+    sayilmaz: new MeshStandardMaterial({ color: PALETTE.light.box.sayilmaz, roughness: 0.9 }),
+    disarida: new MeshStandardMaterial({ color: PALETTE.light.box.disarida, roughness: 0.9, transparent: true, opacity: 0.45 }),
   };
 
+  let palette: (typeof PALETTE)[Theme] = PALETTE.light;
+  let calendar: InternshipCalendar | null = null;
   let tiles: Tile[] = [];
   let rows = 5;
   let target = 0;
+  let rest: RestSlot | null = null;
   let progress = 0;
   let bornAt = performance.now();
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -120,7 +141,7 @@ export function createCalendarScene(host: HTMLElement): CalendarScene {
     tiles = [];
   };
 
-  const setCalendar = (c: InternshipCalendar) => {
+  const build = (c: InternshipCalendar) => {
     clearTiles();
     rows = c.days.length / 7;
     tiles = c.days.map((day, i) => {
@@ -129,14 +150,18 @@ export function createCalendarScene(host: HTMLElement): CalendarScene {
       const box = new Mesh(boxGeometry, materials[day.kind]);
       box.castShadow = day.kind === 'is' || day.kind === 'tatil';
       box.receiveShadow = true;
-      const face = new Mesh(faceGeometry, new MeshBasicMaterial({ map: faceTexture(day, i === 0), transparent: true, depthWrite: false }));
+      const face = new Mesh(faceGeometry, new MeshBasicMaterial({ map: faceTexture(day, i === 0, palette.ink[day.kind]), transparent: true, depthWrite: false }));
       face.rotation.x = -Math.PI / 2;
       group.add(box, face);
       board.add(group);
       return { group, box, face, height: HEIGHT[day.kind], order: day.nth ?? 0 };
     });
-    bornAt = performance.now();
     wake();
+  };
+  const setCalendar = (c: InternshipCalendar) => {
+    calendar = c;
+    bornAt = performance.now();
+    build(c);
   };
 
   const layout = (now: number) => {
@@ -153,11 +178,12 @@ export function createCalendarScene(host: HTMLElement): CalendarScene {
     const w = host.clientWidth;
     const h = host.clientHeight;
     const wide = w >= 900;
+    const flat = !wide && w > h; // yan tutulan telefon: takvim başlığın sağından ve altından başlar
     const p = progress * progress * (3 - 2 * progress);
     // Takvimin ekranda kaplayacağı genişlik (px) ve merkezinin ekrandaki yeri
-    const widthPx = wide ? lerp(w * 0.62, Math.min(w * 0.46, h * 0.92), p) : lerp(w * 1.35, w * 0.86, p);
-    const cx = wide ? lerp(0.36, 0.31, p) : 0.5;
-    const cy = wide ? lerp(0.86, 0.52, p) : lerp(0.96, 0.33, p);
+    const widthPx = wide ? lerp(w * 0.62, Math.min(w * 0.46, h * 0.92), p) : lerp(w * (flat ? 0.6 : 1.35), rest?.width ?? w * 0.86, p);
+    const cx = wide ? lerp(0.36, 0.31, p) : lerp(flat ? 0.86 : 0.5, 0.5, p);
+    const cy = wide ? lerp(0.86, 0.52, p) : lerp(flat ? 1 : 0.96, rest ? rest.centerY / h : 0.33, p);
     const tilt = lerp(0.42, 1.32, p); // yatayla açı (radyan)
     const turn = lerp(-0.5, 0, p) + pointer.x * 0.05;
     const visibleWidth = (7.2 * w) / widthPx;
@@ -172,7 +198,8 @@ export function createCalendarScene(host: HTMLElement): CalendarScene {
   const tick = (now: number) => {
     raf = 0;
     if (!visible) return;
-    progress += (target - progress) * 0.14;
+    // Dar ekranda takvim metnin üstünden geçer; hızlı kaydırmada geride kalmasın
+    progress += (target - progress) * (rest ? 0.4 : 0.14);
     pointer.x += (pointer.tx - pointer.x) * 0.07;
     pointer.y += (pointer.ty - pointer.y) * 0.07;
     const rising = layout(now);
@@ -207,7 +234,16 @@ export function createCalendarScene(host: HTMLElement): CalendarScene {
   resize();
 
   return {
+    setTheme(theme) {
+      palette = PALETTE[theme];
+      for (const [kind, m] of Object.entries(materials)) m.color.set(palette.box[kind as keyof typeof materials]);
+      if (calendar) build(calendar);
+    },
     setCalendar,
+    setRest(slot) {
+      rest = slot;
+      wake();
+    },
     setProgress(p) {
       target = clamp01(p);
       wake();

@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/src/assets/baun-ikon.png" />
+    <script>
+      // İlk boyamadan önce temayı koy (src/theme.ts ile aynı kural), koyu temada beyaz ekran parlamasın
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem('tema'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
     <title>BAÜ Bilgisayar Mühendisliği · Staj</title>
   </head>
   <body>

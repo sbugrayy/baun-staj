@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { api } from './api';
 import { Admin } from './pages/Admin';
@@ -18,12 +18,16 @@ import { Notifications } from './pages/Notifications';
 import { Account, SetPassword } from './pages/Password';
 import { SampleTemplates } from './pages/SampleTemplates';
 import { useSession } from './session';
+import { Tour, TourInvite } from './tour/Tour';
 import { useReloadOnNewVersion } from './version';
 
 export function App() {
   const { user, loading } = useSession();
   const { pathname } = useLocation();
   const [unread, setUnread] = useState(0);
+  const [touring, setTouring] = useState(false);
+  const startTour = useCallback(() => setTouring(true), []);
+  const endTour = useCallback(() => setTouring(false), []);
   useReloadOnNewVersion();
 
   useEffect(() => {
@@ -47,12 +51,13 @@ export function App() {
 
   return (
     <div className="shell">
-      <Nav unread={unread} />
+      <Nav unread={unread} onTour={startTour} />
       <main>
+        <TourInvite key={user.id} user={user} running={touring} onStart={startTour} />
         <Routes>
           <Route path="/" element={<Navigate to={user.isAdmin ? '/yonetim' : '/basvurular'} replace />} />
           {user.isAdmin && <Route path="/yonetim" element={<Admin />} />}
-          <Route path="/hesap" element={<Account />} />
+          <Route path="/hesap" element={<Account onTour={startTour} />} />
           <Route path="/basvurular" element={<ApplicationList />} />
           <Route path="/basvurular/yeni" element={user.role === 'ogrenci' ? <ApplicationEdit /> : <Navigate to="/basvurular" replace />} />
           <Route path="/basvurular/:id" element={<ApplicationDetail />} />
@@ -74,7 +79,8 @@ export function App() {
           <Route path="*" element={<p>Sayfa bulunamadı.</p>} />
         </Routes>
       </main>
-      <AssistantWidget />
+      <AssistantWidget closed={touring} />
+      {touring && <Tour user={user} onClose={endTour} />}
     </div>
   );
 }
