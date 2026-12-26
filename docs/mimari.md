@@ -28,6 +28,14 @@ LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
 - **Hareket:** yalnız açılış sayfasında. three.js takvimi (`calendar-scene.ts`) ve GSAP ScrollTrigger (`effects.ts`) giriş
   formundan sonra ayrı paket olarak iner. "Hareketi azalt" açıksa hiç yüklenmez; WebGL yoksa düz takvim görünür. Takvimdeki
   günler `packages/shared`'in iş günü hesabından gelir.
+- **Açılış takvimi, dar ekran:** takvim, metnin üstünde ayrılmış gerçek bir boşluğa (`.calc-flat`) iner ve orada sayfayla
+  birlikte kayar (`effects.ts` `dockCalendar`). Yeri ekran yüksekliğine oranla verme: adres çubuğu açık telefonda yazıya biner.
+- **Tema:** açık/koyu renkler `styles.css` başındaki değişkenlerde (`:root` ve `:root[data-theme='dark']`); bileşende sabit renk
+  yazma. Seçim `theme.ts`'te (`localStorage` `tema`; yoksa cihazın ayarı), ilk boyamadan önce `index.html`'deki betik uygular.
+  3D takvimin renkleri `calendar-scene.ts` `PALETTE`.
+- **Site rehberi** (`src/tour/`): adımlar role göre `steps.ts`'te, hedefler CSS seçicisidir. Menüye sayfa eklenir ya da bir bölümün
+  sınıfı değişirse adımı da güncelle; `e2e/tema-rehber.spec.ts` yeri bulunamayan adımda düşer. Bildirimler sayfası bilerek
+  açılmaz, çünkü açılınca bildirimler okundu sayılır.
 - **Dışarıdan alınan parçalar** `components/ucuncu-taraf/` altında, kaynağı ve lisansı dosya başında: ScrollReveal (React
   Bits), Marquee (Magic UI).
 

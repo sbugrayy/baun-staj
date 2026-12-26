@@ -1,5 +1,7 @@
 import { gunAdi } from '@baun-staj/shared';
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { ThemeButton } from '../components/ThemeButton';
+import { useTheme } from '../theme';
 import { Logo } from '../components/Logo';
 import { Marquee } from '../components/ucuncu-taraf/Marquee';
 import ek1 from './belgeler/ek1.webp';
@@ -26,6 +28,7 @@ export function Landing({ login }: { login: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<CalendarScene | null>(null);
   const [animated, setAnimated] = useState(false);
+  const theme = useTheme();
   const [start, setStart] = useState(defaultStart);
   const [saturday, setSaturday] = useState(false);
 
@@ -54,12 +57,15 @@ export function Landing({ login }: { login: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => scene?.setTheme(theme), [scene, theme]);
   useEffect(() => scene?.setCalendar(calendar), [scene, calendar]);
 
   return (
     <div className="landing" ref={root}>
       <div className="stage">
-        <div className="stage-canvas" aria-hidden="true" />
+        <div className="stage-sky" aria-hidden="true">
+          <div className="stage-canvas" />
+        </div>
         <div className="stage-front">
           <div className="hero">
             <header className="hero-brand">
@@ -68,6 +74,7 @@ export function Landing({ login }: { login: ReactNode }) {
                 <strong>Staj Sistemi</strong>
                 <small>Balıkesir Üniversitesi Bilgisayar Mühendisliği</small>
               </span>
+              <ThemeButton className="hero-theme" />
             </header>
             <div className="hero-text">
               <h1>Zorunlu stajınız, tek dosyada.</h1>
@@ -80,7 +87,7 @@ export function Landing({ login }: { login: ReactNode }) {
 
           <section className="calc" aria-labelledby="calc-title">
             <div className="calc-sticky">
-              <div className="calc-flat">
+              <div className="calc-flat" style={{ '--rows': calendar.days.length / 7 } as CSSProperties}>
                 <FlatCalendar days={calendar.days} />
               </div>
               <div className="calc-panel">

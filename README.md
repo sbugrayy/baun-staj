@@ -31,6 +31,8 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
 | E-posta ve parolayla giriş: tek kullanımlık parola bağlantısı, deneme sınırı, sunucuda biten oturumlar | ✅ |
 | Telefon, tablet ve bilgisayara uyan arayüz; 3D iş günü takvimli, kaydırdıkça canlanan açılış sayfası | ✅ |
+| Açık ve koyu tema (cihaza göre ya da elle seçilir) | ✅ |
+| Role göre adım adım site rehberi (ilk girişte önerilir, menüden yeniden açılır) | ✅ |
 | Yönetici paneli (tek yönetici): sistem özeti, hesap açma/kapatma, son işlemler; komisyonun bütün sayfaları da açık | ✅ |
 
 ## Teknoloji

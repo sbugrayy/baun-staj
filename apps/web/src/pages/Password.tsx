@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, errorText } from '../api';
 import { useSession } from '../session';
+import { setTheme, type ThemeChoice, useThemeChoice } from '../theme';
 import { LoginCard } from './Login';
 
 /** Yeni parola alanları; iki giriş aynı değilse gönderilemez. */
@@ -80,7 +81,14 @@ export function SetPassword() {
   );
 }
 
-export function Account() {
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: 'system', label: 'Cihaza göre' },
+  { value: 'light', label: 'Açık' },
+  { value: 'dark', label: 'Koyu' },
+];
+
+export function Account({ onTour }: { onTour: () => void }) {
+  const theme = useThemeChoice();
   const { user } = useSession();
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
@@ -132,6 +140,21 @@ export function Account() {
           Parolayı değiştir
         </button>
       </form>
+      <div className="card appearance">
+        <h2>Görünüm ve rehber</h2>
+        <fieldset className="theme-pick">
+          <legend>Tema</legend>
+          {THEMES.map((t) => (
+            <label key={t.value} className="check">
+              <input type="radio" name="tema" checked={theme === t.value} onChange={() => setTheme(t.value)} />
+              {t.label}
+            </label>
+          ))}
+        </fieldset>
+        <button type="button" className="btn" onClick={onTour}>
+          Site rehberini başlat
+        </button>
+      </div>
     </section>
   );
 }

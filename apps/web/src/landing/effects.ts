@@ -5,6 +5,46 @@ import { type CalendarScene, createCalendarScene } from './calendar-scene';
 gsap.registerPlugin(ScrollTrigger);
 
 /**
+ * Dar ekran: takvimin metnin üstünde kendi yeri (.calc-flat) var. Sahne oraya gelince yapışkanlığı biter ve metinle birlikte
+ * kayar; ekran (adres çubuğu, büyük yazı) ne kadar kısalırsa kısalsın takvim yazının altına girmez.
+ */
+function dockCalendar(scene: CalendarScene, q: <T extends HTMLElement>(s: string) => T): () => void {
+  const sky = q('.stage-sky');
+  const slot = q('.calc-flat');
+  const text = q('.calc-panel');
+  const stage = q('.stage');
+  let restTop = 0;
+  const trigger = ScrollTrigger.create({
+    trigger: stage,
+    start: 'top top',
+    end: () => `+=${Math.max(1, restTop)}`,
+    onUpdate: (s) => scene.setProgress(s.progress),
+    onRefresh: (s) => scene.setProgress(s.progress),
+  });
+  const place = () => {
+    const view = q('.stage-canvas').clientHeight;
+    const from = stage.getBoundingClientRect().top;
+    const box = slot.getBoundingClientRect();
+    const content = text.getBoundingClientRect().bottom - box.top;
+    const above = Math.max(24, (view - content) / 2);
+    const next = Math.round(box.top - from - above);
+    scene.setRest({ centerY: above + box.height / 2, width: box.width });
+    if (next === restTop) return;
+    restTop = next;
+    sky.style.height = `${restTop + view}px`;
+    trigger.refresh();
+  };
+  const sizes = new ResizeObserver(place);
+  [q('.hero'), slot, text, q('.stage-canvas')].forEach((el) => sizes.observe(el));
+  place();
+  return () => {
+    sizes.disconnect();
+    sky.style.height = '';
+    scene.setRest(null);
+  };
+}
+
+/**
  * Açılış sayfasının hareketleri. Sayfa bunlar olmadan da tam okunur: paket sonradan yüklenir, "hareketi azalt" açıksa hiç
  * çağrılmaz, WebGL yoksa düz takvim yerinde kalır.
  */
@@ -27,7 +67,8 @@ export async function startEffects(root: HTMLElement, cancelled: () => boolean):
   mm.add({ wide: '(min-width: 900px)', narrow: '(max-width: 899px)' }, (ctx) => {
     const wide = ctx.conditions!.wide!;
 
-    if (scene) {
+    const undock = scene && !wide ? dockCalendar(scene, q) : undefined;
+    if (scene && wide) {
       ScrollTrigger.create({
         trigger: '.stage',
         start: 'top top',
@@ -78,6 +119,7 @@ export async function startEffects(root: HTMLElement, cancelled: () => boolean):
         gsap.fromTo(art, { y: 34 }, { y: -34, ease: 'none', scrollTrigger: { trigger: art, start: 'top bottom', end: 'bottom top', scrub: 0.4 } });
       });
     }
+    return undock;
   });
 
   return {

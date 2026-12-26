@@ -1,13 +1,13 @@
 # Durum
 
 Her PR bu belgeyi günceller: biten işi "Tamam"a taşı, yeni açık işi ve VPS'e gereken adımı ekle.
-Son güncelleme: 2026-12-25.
+Son güncelleme: 2026-12-27.
 
 ## Açık PR'lar
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #38 | Sol üstte ve sekme simgesinde üniversitenin logosu | Elle adım yok |
+| #39 | Site rehberi, koyu tema, telefonda açılış takviminin yazıya binmesi | Elle adım yok; CI geçince birleşmesini Buğra onayladı (2026-12-26) |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -45,10 +45,7 @@ Backend (2026-12-24 taraması, öncelik sırasıyla):
    şifresiz gider. Gerçek anahtarla ve kampüs ağından denenmedi.
 2. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
 
-Frontend:
-
-- **Site içi rehber:** neyin nerede olduğunu adım adım gösteren tur. Buğra kararı (2026-12-25): ancak tasarım bitip
-  kendisi emin olduktan sonra yapılır.
+Frontend: tasarımı Buğra onayladı (2026-12-26); bilinen açık iş yok. Açılış takvimi gerçek telefonda düzeltmeden sonra denenmedi.
 
 Diğer:
 
@@ -83,4 +80,5 @@ E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 
 #35 parolalı giriş, yönetici paneli, isteğe bağlı HTTPS (göç `014_giris_ve_yonetici`) ·
 #36 aynı anda incelenen defterlerde kopya kontrolü (D13) ·
 #37 yeni tasarım (responsive arayüz, 3D açılış sayfası), tasarım skill'leri, Tailscale Funnel düzeni, Sheets aktarımı süzgeçten
-bağımsız, canlı denemede bulunan üç inceleme kusuru (E07, E09, D07/D13).
+bağımsız, canlı denemede bulunan üç inceleme kusuru (E07, E09, D07/D13) ·
+#38 sol üstte ve sekme simgesinde üniversitenin logosu.

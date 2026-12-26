@@ -5,6 +5,7 @@ import {
   BookOpenText,
   CalendarDays,
   CircleUserRound,
+  Compass,
   FilePlus2,
   Files,
   FolderDown,
@@ -20,6 +21,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { type User, useSession } from '../session';
 import { Logo } from './Logo';
+import { ThemeButton } from './ThemeButton';
 
 interface Item {
   to: string;
@@ -50,7 +52,7 @@ function items(user: User): Item[] {
 }
 
 /** Geniş ekranda solda sabit menü; telefonda üst çubuk, açılır menü ve başparmağın yetiştiği alt çubuk. */
-export function Nav({ unread }: { unread: number }) {
+export function Nav({ unread, onTour }: { unread: number; onTour: () => void }) {
   const { user, logout } = useSession();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -99,6 +101,17 @@ export function Nav({ unread }: { unread: number }) {
                 <small>{user!.isAdmin ? 'Yönetici' : ROLE_LABELS[user!.role]}</small>
               </span>
             </Link>
+            <button
+              className="ghost"
+              onClick={() => {
+                setOpen(false);
+                onTour();
+              }}
+            >
+              <Compass aria-hidden />
+              Rehber
+            </button>
+            <ThemeButton className="ghost" />
             <button className="ghost" onClick={() => logout().then(() => navigate('/'))}>
               <LogOut aria-hidden />
               Çıkış

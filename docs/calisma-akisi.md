@@ -32,7 +32,9 @@
   canlıya bakar (canlıda parolalı giriş vardır: yönetici panelinden dört örnek hesaba aynı parola verilip `E2E_PAROLA`
   ile geçirilir, yoksa testler atlanır). Her rolle sayfaları gezer (5xx, konsol hatası, yanlış role açılan sayfa), staj bürosuna gidecek
   belgelerin diskte olduğunu ve asistanın defter son teslimini hesapladığını denetler. `e2e/responsive.spec.ts` sayfaların
-  360, 820 ve 1100 px'te yana taşmadığını, telefon menüsünü ve açılış sayfasındaki 20 iş günü hesabını denetler. Testler `e2e/`, ayar
+  360, 820 ve 1100 px'te yana taşmadığını, telefon menüsünü ve açılış sayfasındaki 20 iş günü hesabını denetler.
+  `e2e/tema-rehber.spec.ts` koyu ve açık temada yazı karşıtlığını, rehberin her rolde bütün adımlarını ve telefonda takvimin yazıya
+  binmediğini denetler. Testler `e2e/`, ayar
   `playwright.config.ts`. Bulut konteyner canlının :8080 portuna erişemez; canlı test Buğra'nın bilgisayarındaki
   Playwright MCP'si (Claude masaüstü eklentisi) ya da onun terminalinden çalışır.
 - **Tam akış, otomatik** (`pnpm e2e:akis`, ~25 sn, CI'da her PR'da): `e2e/akis/`, ayar `playwright.akis.config.ts`. Kendi

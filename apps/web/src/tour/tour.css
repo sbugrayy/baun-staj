@@ -1,0 +1,20 @@
+/* Site rehberi: anlatılan yer dışında sayfa kararır, kart hedefin yanına gelir */
+.tour { position: fixed; inset: 0; z-index: 1000; }
+.tour-light { position: fixed; border-radius: 12px; outline: 3px solid var(--copy-yellow); box-shadow: 0 0 0 200vmax rgba(8, 12, 40, 0.62); transition: top 0.22s var(--ease), left 0.22s var(--ease), width 0.22s var(--ease), height 0.22s var(--ease); }
+.tour-dim { position: fixed; inset: 0; background: rgba(8, 12, 40, 0.62); }
+.tour-card { position: fixed; width: min(23rem, calc(100vw - 1.5rem)); padding: 1.1rem 1.25rem; border-radius: var(--radius); background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 20px 50px -12px rgba(5, 9, 35, 0.6); }
+.tour-card:focus { outline: none; }
+.tour-card h2 { font-size: 1.25rem; font-weight: 720; margin: 0 2.5rem 0.4rem 0; }
+.tour-card p { margin: 0; }
+.tour-where { color: var(--muted); font-size: 0.9rem; margin: 0 2.5rem 0.15rem 0 !important; }
+.tour-close { position: absolute; top: 0.4rem; right: 0.4rem; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border: none; border-radius: 10px; background: none; color: var(--muted); }
+.tour-close:hover { background: var(--hover); color: var(--ink); }
+.tour-close svg { width: 1.25rem; height: 1.25rem; }
+.tour-foot { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; }
+.tour-foot span { margin-right: auto; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+
+.tour-invite { max-width: 72rem; margin: 0 auto 1.25rem; padding: 0.9rem 1.1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; border-radius: var(--radius); background: var(--copy-yellow); color: var(--on-yellow); }
+.tour-invite p { margin: 0; flex: 1 1 20rem; }
+.tour-invite div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+@media (prefers-reduced-motion: reduce) { .tour-light { transition: none; } }
