@@ -15,3 +15,13 @@ oyun.bugrayildirim.tr {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:4001
 }
+
+# Portfolyo (repo Portfolio, ~/portfolyo): web konteyneri site ile /api'yi birlikte sunar.
+bugrayildirim.tr {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4100
+}
+
+www.bugrayildirim.tr {
+	redir https://bugrayildirim.tr{uri} permanent
+}

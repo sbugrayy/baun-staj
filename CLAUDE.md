@@ -68,7 +68,7 @@ Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API mal
 
 - Canlı: `https://staj.bugrayildirim.tr`, Oracle sunucusu `130.162.62.55` (`~/baun-staj`, Docker Compose, yalnız `127.0.0.1:8080`;
   80/443 ortak Caddy'de). Aynı sunucuda game jam uygulaması da var (`~/jamhane`, `jam.` ve `oyun.bugrayildirim.tr`,
-  `127.0.0.1:4000/4001`; ayrı repo). **Oradaki Minecraft sunucusuna (25565) dokunma, sunucuyu yeniden başlatma.**
+  `127.0.0.1:4000/4001`; ayrı repo) ve portfolyo (`~/portfolyo`, `bugrayildirim.tr`, `127.0.0.1:4100`; ayrı repo). **Oradaki Minecraft sunucusuna (25565) dokunma, sunucuyu yeniden başlatma.**
 - Eski VPS `157.173.119.163`: staj API'si durdurulmuş, verisi yedek olarak duruyor. **API'yi yeniden açma (Telegram botu çakışır); 80
   (nginx) uygulamasına dokunma.** 443 yalnız eski game jam adreslerini yenisine yönlendirir.
 - Küçük işler (belge, metin, yorum) PR açılmadan doğrudan `main`'e commit edilir (Buğra, 2026-12-27). Davranışı değiştiren işler
