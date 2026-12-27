@@ -16,7 +16,7 @@ const envSchema = z.object({
   CHECKLIST_PATH: z.string().optional(),
 
   /**
-   * Staj bürosuna giden e-posta (yalnız toplu EK-3 listesi ve onaylı EK-1'ler).
+   * E-posta: staj bürosu gönderimi, öğrenciye imzalı EK-1, hesap e-postaları (kayıt, davet, parola).
    * SMTP_HOST boşsa e-posta gönderilmez; .eml dosyası STORAGE_DIR/outbox altına yazılır.
    */
   SMTP_HOST: z.string().optional(),
@@ -82,7 +82,7 @@ const envSchema = z.object({
   /** Bot mesajlarını getUpdates (long polling) ile dinle. Aynı anahtarla iki sunucu çalışıyorsa birinde false yapın. */
   TELEGRAM_POLLING: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   TELEGRAM_API_BASE: z.string().url().default('https://api.telegram.org'),
-  /** Bildirimdeki "Sistemde aç" bağlantısı için uygulamanın dış adresi (ör. http://157.173.119.163:8080). */
+  /** Uygulamanın dış adresi (ör. http://157.173.119.163:8080): bildirim ve hesap e-postası bağlantıları. Boşsa kayıt kapalıdır. */
   PUBLIC_URL: z.string().url().optional(),
 
   /**

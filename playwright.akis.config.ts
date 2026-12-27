@@ -35,6 +35,7 @@ export default defineConfig({
       timeout: 90_000,
       env: {
         PORT: String(API_PORT),
+        E2E_WEB_URL: `http://localhost:${WEB_PORT}`,
         E2E_DIR: process.env.E2E_DIR,
         E2E_DATABASE_URL: process.env.E2E_DATABASE_URL ?? 'postgres://staj:staj@localhost:5432/staj_e2e',
       },

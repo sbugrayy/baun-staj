@@ -29,6 +29,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
 | RAG sohbet asistanı (her sayfada sağ alttaki sohbet balonu; sayfa değişince sohbet kalır): yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
+| Öğrencinin okul e-postasıyla kendi kaydı, akademisyene e-postayla davet, "Parolamı unuttum" | ✅ (`PUBLIC_URL` ve SMTP ister) |
 | E-posta ve parolayla giriş: tek kullanımlık parola bağlantısı, deneme sınırı, sunucuda biten oturumlar | ✅ |
 | Telefon, tablet ve bilgisayara uyan arayüz; 3D iş günü takvimli, kaydırdıkça canlanan açılış sayfası | ✅ |
 | Açık ve koyu tema (cihaza göre ya da elle seçilir) | ✅ |
@@ -189,7 +190,7 @@ Buğra'nın göndereceği gerçek defter/form örnekleri gelince sahte belgeler 
 ## Telegram bildirimleri
 
 Her bildirim önce sistem içinde (Bildirimler sayfası) kaydedilir; kullanıcı Telegram'ını bağladıysa aynı kayıt
-bota da iletilir. E-posta yalnızca staj bürosuna ve öğrenciye imzalı EK-1 eki için gider.
+bota da iletilir. E-posta yalnızca staj bürosuna, öğrenciye imzalı EK-1 eki ve hesap işleri (kayıt, davet, parola) için gider.
 
 - **Bağlama:** Bildirimler → *Telegram'ı bağla* 15 dakika geçerli 8 haneli bir kod üretir. `t.me/<bot>?start=KOD`
   bağlantısına dokunmak ya da bota `/start KOD` yazmak hesabı bağlar. Kart birkaç saniyede bir yoklayıp kendiliğinden güncellenir.

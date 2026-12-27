@@ -1,11 +1,12 @@
-import { ROLES } from '@baun-staj/shared';
+import { ROLES, type Role } from '@baun-staj/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { requireAdmin } from '../auth.js';
 import type { Sql } from '../db.js';
-import { createPasswordLink, logAccount } from '../lib/accounts.js';
+import { createPasswordLink, logAccount, uniqueAccount } from '../lib/accounts.js';
 import { HttpError, notFound } from '../lib/http.js';
+import { AccountMailer } from '../mail/account-mail.js';
 import { unlink } from '../telegram/service.js';
 
 const fields = {
@@ -19,29 +20,32 @@ const fields = {
     .or(z.literal('').transform(() => null)),
 };
 
-/** Eşsizlik hatasını (e-posta / öğrenci no) anlaşılır 409'a çevirir. */
-async function unique<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (err) {
-    const e = err as { code?: string; constraint_name?: string };
-    if (e.code === '23505') {
-      throw new HttpError(409, e.constraint_name?.includes('student_no') ? 'Bu öğrenci numarası başka bir hesapta kayıtlı' : 'Bu e-posta başka bir hesapta kayıtlı');
-    }
-    throw err;
-  }
-}
-
 /** Yönetici paneli: özet, hesaplar ve bütün sistemdeki son işlemler. Yalnız is_admin hesabına açıktır. */
 export async function adminRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { sql } = deps;
+  const accountMail = new AccountMailer(deps.cfg, deps.mailer!);
   const params = z.object({ id: z.string().uuid() });
 
   const target = async (db: Sql, id: string) => {
-    const [row] = await db<{ id: string; role: string; isAdmin: boolean; active: boolean }[]>`
-      SELECT id, role, is_admin AS "isAdmin", active FROM users WHERE id = ${id}`;
+    const [row] = await db<{ id: string; email: string; fullName: string; role: Role; isAdmin: boolean; active: boolean }[]>`
+      SELECT id, email, full_name AS "fullName", role, is_admin AS "isAdmin", active FROM users WHERE id = ${id}`;
     if (!row) throw notFound('Kullanıcı');
     return row;
+  };
+
+  /** Yeni parola bağlantısı üretip kişiye e-postalar. Gönderilemezse bağlantı panelde kalır, yönetici elle iletir. */
+  const invite = async (user: { id: string; email: string; fullName: string; role: Role }, by: { actorId: string; ip: string }) => {
+    const link = await createPasswordLink(sql, user.id);
+    if (!accountMail.ready) return { link, mail: { status: 'kapali' as const } };
+    try {
+      await accountMail.invite(user, link.path);
+      await logAccount(sql, user.id, 'davet_gonderildi', by);
+      return { link, mail: { status: 'gonderildi' as const } };
+    } catch (err) {
+      app.log.error({ err }, 'Davet e-postası gönderilemedi');
+      await logAccount(sql, user.id, 'eposta_gonderilemedi', by);
+      return { link, mail: { status: 'hata' as const } };
+    }
   };
 
   app.get('/api/admin/overview', async (req) => {
@@ -78,14 +82,14 @@ export async function adminRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const admin = requireAdmin(req);
     const b = z.object({ ...fields, role: z.enum(ROLES) }).parse(req.body);
     if (b.role === 'ogrenci' && !b.studentNo) throw new HttpError(400, 'Öğrenci için öğrenci numarası gerekli');
-    const [row] = await unique(
+    const [row] = await uniqueAccount(
       () => sql<{ id: string }[]>`
         INSERT INTO users (email, full_name, role, student_no)
         VALUES (${b.email}, ${b.fullName}, ${b.role}, ${b.role === 'ogrenci' ? b.studentNo! : null}) RETURNING id`,
     );
     await logAccount(sql, row!.id, 'hesap_acildi', { actorId: admin.id, ip: req.ip });
-    const link = await createPasswordLink(sql, row!.id);
-    return reply.code(201).send({ id: row!.id, link });
+    const sent = await invite({ ...b, id: row!.id }, { actorId: admin.id, ip: req.ip });
+    return reply.code(201).send({ id: row!.id, ...sent });
   });
 
   // Rol sonradan değişmez: eski rolün kayıtları (başvuru, karar) yanlış kişiye bağlı görünürdü. Yanlış açılan hesap kapatılır.
@@ -95,13 +99,23 @@ export async function adminRoutes(app: FastifyInstance, deps: AppDeps): Promise<
     const b = z.object(fields).parse(req.body);
     const u = await target(sql, id);
     if (u.role === 'ogrenci' && !b.studentNo) throw new HttpError(400, 'Öğrenci için öğrenci numarası gerekli');
-    await unique(
+    await uniqueAccount(
       () => sql`
         UPDATE users SET email = ${b.email}, full_name = ${b.fullName}, student_no = ${u.role === 'ogrenci' ? b.studentNo! : null}
         WHERE id = ${id}`,
     );
+    // Yanlış yazılan adrese giden bağlantı artık işe yaramasın
+    if (b.email !== u.email.toLowerCase()) await sql`DELETE FROM password_links WHERE user_id = ${id}`;
     await logAccount(sql, id, 'hesap_duzenlendi', { actorId: admin.id, ip: req.ip });
     return { ok: true };
+  });
+
+  app.post('/api/admin/users/:id/invite', async (req) => {
+    const admin = requireAdmin(req);
+    const { id } = params.parse(req.params);
+    const u = await target(sql, id);
+    if (!u.active) throw new HttpError(409, 'Kapalı hesaba davet gönderilemez; önce hesabı açın');
+    return invite(u, { actorId: admin.id, ip: req.ip });
   });
 
   app.post('/api/admin/users/:id/link', async (req) => {

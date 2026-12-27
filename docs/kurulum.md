@@ -94,8 +94,9 @@ Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROV
 ## 5b. Staj bürosu e-postası (isteğe bağlı)
 
 Komisyon **Staj bürosu** ekranından onaylı başvuruları toplu gönderir: tek e-postada tüm öğrencileri içeren EK-3
-Excel listesi ve her öğrencinin onaylı EK-1/EK-1A formu. E-posta yalnızca staj bürosu adresine gider; öğrencilere
-sistem içi bildirim düşer.
+Excel listesi ve her öğrencinin onaylı EK-1/EK-1A formu. Aynı SMTP ayarı imzalı EK-1'i öğrenciye
+göndermek ve hesap e-postaları (öğrenci kaydı, akademisyen daveti, "Parolamı unuttum") için de kullanılır. Hesap e-postaları ayrıca
+`PUBLIC_URL` ister (sitenin dış adresi, ör. `http://157.173.119.163:8080`); biri eksikse giriş sayfasında kayıt ve parola yenileme görünmez.
 
 SMTP ayarlanmazsa e-posta gönderilmez, ekleriyle birlikte `.eml` dosyası olarak saklanır (ekrandan indirilebilir,
 Outlook/Thunderbird ile açılır). Gerçek gönderim için `.env`'e ekleyin ve `docker compose up -d api` çalıştırın:
@@ -242,8 +243,8 @@ docker compose exec api node dist/scripts/yonetici.js --eposta SIZIN_EPOSTANIZ -
 ```
 
 Bağlantı `http://SUNUCU_ADRESI/...` ile başlıyorsa `PUBLIC_URL` boştur; o kısmı sitenin adresiyle değiştirin. Parolayı
-unutursanız aynı komutu `--eposta` ve `--ad` olmadan çalıştırın. Diğer hesapları **Yönetim** sayfasından açar, her kişiye
-**Parola bağlantısı** üretip iletirsiniz. Örnek kişiler de (Ayşe, Mehmet, komisyon...) bağlantı verilene kadar giriş yapamaz.
+unutursanız aynı komutu `--eposta` ve `--ad` olmadan çalıştırın. Öğrenciler giriş sayfasından kendileri kaydolur;
+akademisyenleri **Yönetim → Davet et** ile çağırırsınız. E-posta ulaşmazsa **Parola bağlantısı** üretip elden iletirsiniz. Örnek kişiler de (Ayşe, Mehmet, komisyon...) bağlantı verilene kadar giriş yapamaz.
 Anahtar eklendiyse `llm` değeri `openai-compatible` olmalı; değilse `.env`'deki `LLM_PROVIDER` satırını kontrol edip
 `docker compose up -d api` çalıştırın.
 

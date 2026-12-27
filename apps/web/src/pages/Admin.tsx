@@ -27,6 +27,12 @@ interface Row {
   applications: number;
 }
 
+type MailStatus = 'gonderildi' | 'hata' | 'kapali';
+interface Invite {
+  link: PasswordLink;
+  mail: { status: MailStatus };
+}
+
 interface PasswordLink {
   path: string;
   expiresAt: string;
@@ -42,6 +48,10 @@ const ACCOUNT_LABELS: Record<string, string> = {
   hesap_kapatildi: 'Hesap kapatıldı',
   hesap_yeniden_acildi: 'Hesap yeniden açıldı',
   baglanti_uretildi: 'Parola bağlantısı üretildi',
+  kayit_oldu: 'Kendisi kaydoldu',
+  davet_gonderildi: 'Davet e-postası gönderildi',
+  parola_yenileme_istendi: 'Parola yenileme bağlantısı istedi',
+  eposta_gonderilemedi: 'Hesap e-postası gönderilemedi',
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
@@ -98,7 +108,7 @@ export function Admin() {
             <h2>Hesap hareketleri</h2>
             <ul className="timeline">
               {overview.accounts.map((e) => (
-                <li key={e.id} className={e.type === 'giris_basarisiz' ? 'warn' : ''}>
+                <li key={e.id} className={e.type === 'giris_basarisiz' || e.type === 'eposta_gonderilemedi' ? 'warn' : ''}>
                   <time>{when(e.createdAt)}</time>
                   {e.userName}: {ACCOUNT_LABELS[e.type] ?? e.type}
                   {e.ip && <span className="muted"> · {e.ip}</span>}
@@ -139,7 +149,7 @@ function Users({ rows, ready, reload }: { rows: Row[]; ready: number; reload: ()
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<Role | ''>('');
   const [editing, setEditing] = useState<Row | 'new' | null>(null);
-  const [link, setLink] = useState<{ name: string; url: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<{ name: string; url: string; expiresAt: string; mail?: MailStatus } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -155,7 +165,8 @@ function Users({ rows, ready, reload }: { rows: Row[]; ready: number; reload: ()
       setBusy(false);
     }
   };
-  const showLink = (name: string, l: PasswordLink) => setLink({ name, url: window.location.origin + l.path, expiresAt: l.expiresAt });
+  const showLink = (name: string, l: PasswordLink, mail?: MailStatus) => setLink({ name, url: window.location.origin + l.path, expiresAt: l.expiresAt, mail });
+  const showInvite = (name: string, i: Invite) => showLink(name, i.link, i.mail.status);
 
   const q = query.trim().toLocaleLowerCase('tr');
   const shown = rows.filter((r) => (!role || r.role === role) && (!q || `${r.fullName} ${r.email} ${r.studentNo ?? ''}`.toLocaleLowerCase('tr').includes(q)));
@@ -167,13 +178,24 @@ function Users({ rows, ready, reload }: { rows: Row[]; ready: number; reload: ()
           Kullanıcılar: {rows.length} <span className="muted">({ready} hesap giriş yapabilir)</span>
         </h2>
         <button className="btn primary small" onClick={() => setEditing('new')}>
-          Yeni kullanıcı
+          Davet et
         </button>
       </div>
       {error && <p className="error">{error}</p>}
       {link && (
         <div className="notice" role="status">
-          <strong>{link.name}</strong> için parola bağlantısı. Kişiye siz iletin: tek kullanımlıktır, {when(link.expiresAt)} tarihine kadar geçerlidir ve bir daha gösterilmez.
+          {link.mail === 'gonderildi' ? (
+            <>
+              <strong>{link.name}</strong> kişisine davet e-postası gönderildi; spam klasörüne düşebilir. Ulaşmazsa aşağıdaki bağlantıyı siz iletin.
+            </>
+          ) : (
+            <>
+              {link.mail === 'hata' && 'E-posta gönderilemedi. '}
+              {link.mail === 'kapali' && 'E-posta gönderimi ayarlı değil. '}
+              <strong>{link.name}</strong> için parola bağlantısı. Kişiye siz iletin.
+            </>
+          )}{' '}
+          Bağlantı tek kullanımlıktır, {when(link.expiresAt)} tarihine kadar geçerlidir ve bir daha gösterilmez.
           <input className="link-box" readOnly value={link.url} aria-label="Parola bağlantısı" onFocus={(e) => e.target.select()} />
           <button className="btn small" onClick={() => setLink(null)}>
             Kapat
@@ -188,7 +210,7 @@ function Users({ rows, ready, reload }: { rows: Row[]; ready: number; reload: ()
           onCancel={() => setEditing(null)}
           onSave={(body) =>
             run(async () => {
-              if (editing === 'new') showLink(body.fullName, (await api.post<{ link: PasswordLink }>('/api/admin/users', body)).link);
+              if (editing === 'new') showInvite(body.fullName, await api.post<Invite>('/api/admin/users', body));
               else await api.put(`/api/admin/users/${editing.id}`, body);
               setEditing(null);
             })
@@ -239,6 +261,11 @@ function Users({ rows, ready, reload }: { rows: Row[]; ready: number; reload: ()
                   <button className="btn small" disabled={busy} onClick={() => setEditing(u)}>
                     Düzenle
                   </button>
+                  {u.active && !u.isAdmin && !u.hasPassword && (
+                    <button className="btn small" disabled={busy} onClick={() => run(async () => showInvite(u.fullName, await api.post<Invite>(`/api/admin/users/${u.id}/invite`)))}>
+                      Davet gönder
+                    </button>
+                  )}
                   {u.active && !u.isAdmin && (
                     <button className="btn small" disabled={busy} onClick={() => run(async () => showLink(u.fullName, await api.post<PasswordLink>(`/api/admin/users/${u.id}/link`)))}>
                       Parola bağlantısı
@@ -268,7 +295,7 @@ interface UserBody {
 }
 
 function UserForm({ user, busy, onSave, onCancel }: { user: Row | null; busy: boolean; onSave: (b: UserBody) => void; onCancel: () => void }) {
-  const [form, setForm] = useState({ fullName: user?.fullName ?? '', email: user?.email ?? '', role: user?.role ?? ('ogrenci' as Role), studentNo: user?.studentNo ?? '' });
+  const [form, setForm] = useState({ fullName: user?.fullName ?? '', email: user?.email ?? '', role: user?.role ?? ('danisman' as Role), studentNo: user?.studentNo ?? '' });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -276,6 +303,7 @@ function UserForm({ user, busy, onSave, onCancel }: { user: Row | null; busy: bo
   };
   return (
     <form className="sub-card" onSubmit={submit}>
+      {!user && <p className="muted">Kişiye parolasını belirleyeceği bir davet e-postası gider. Öğrenciler giriş sayfasından kendileri kaydolur; öğrenciyi buradan yalnız gerekirse ekleyin.</p>}
       <div className="grid">
         <label>
           Ad soyad
@@ -306,7 +334,7 @@ function UserForm({ user, busy, onSave, onCancel }: { user: Row | null; busy: bo
       </div>
       <div className="actions">
         <button className="btn primary" disabled={busy}>
-          {user ? 'Kaydet' : 'Hesabı aç ve bağlantı üret'}
+          {user ? 'Kaydet' : 'Hesabı aç ve davet gönder'}
         </button>
         <button type="button" className="btn" onClick={onCancel}>
           Vazgeç

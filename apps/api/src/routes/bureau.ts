@@ -16,7 +16,6 @@ import {
   previewWorkbook,
   retryDispatch,
 } from '../mail/bureau.js';
-import { createMailer } from '../mail/mailer.js';
 import { uploadSignedEk1 } from '../mail/signed-ek1.js';
 
 const idParam = z.object({ id: z.string().uuid() });
@@ -26,7 +25,7 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 /** Komisyon onayından sonra staj bürosuna toplu gönderim. */
 export async function bureauRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { sql, cfg } = deps;
-  const mailer = deps.mailer ?? createMailer(cfg, (m) => app.log.info(m));
+  const mailer = deps.mailer!;
   const bd: BureauDeps = { sql, cfg, mailer, now: deps.now, log: (msg, err) => app.log.error({ err }, msg) };
 
   app.get('/api/bureau/pending', async (req) => {
