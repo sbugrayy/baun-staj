@@ -12,7 +12,7 @@ Son güncelleme: 2026-12-27.
 
 - 2026-12-27'de eski VPS'ten taşındı (`docs/kurulum.md` 8). Eski VPS'te API durduruldu, veriler duruyor.
 - Otomatik dağıtım Oracle'a çevrildi, 2026-12-27'de elle çalıştırılarak denendi (yeşil).
-- Buğra yeni adreste giriş yaptı ve yönetici parolasını yeniledi (2026-12-27). Kampüs ağından açılış henüz bildirilmedi.
+- Buğra yeni adreste giriş yaptı ve yönetici parolasını yeniledi (2026-12-27). Kampüs ağından açılış da denendi, çalışıyor.
 
 Eski sunucudan kalan notlar (kayıtlar yeni sunucuya aynen geçti):
 
