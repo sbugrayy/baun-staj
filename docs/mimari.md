@@ -36,6 +36,9 @@ LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
 - **Site rehberi** (`src/tour/`): adımlar role göre `steps.ts`'te, hedefler CSS seçicisidir. Menüye sayfa eklenir ya da bir bölümün
   sınıfı değişirse adımı da güncelle; `e2e/tema-rehber.spec.ts` yeri bulunamayan adımda düşer. Bildirimler sayfası bilerek
   açılmaz, çünkü açılınca bildirimler okundu sayılır.
+- **Staj asistanı** (`components/AssistantWidget.tsx`, `pages/Assistant.tsx`): soru mavi balonda, cevap doğrudan kâğıtta; sistemin
+  hesabı ve kaynaklar altında açılır. Yeni cevapta sohbet sorunun başına kayar. Telefonda panel bütün ekranı kaplar ve klavye
+  kendiliğinden açılmaz. Sohbeti temizlemek onay ister.
 - **Dışarıdan alınan parçalar** `components/ucuncu-taraf/` altında, kaynağı ve lisansı dosya başında: ScrollReveal (React
   Bits), Marquee (Magic UI).
 

@@ -1,8 +1,12 @@
+import { ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AssistantChat } from '../pages/Assistant';
+import { AssistantChat, showLastQuestion } from '../pages/Assistant';
 
 const STORAGE_KEY = 'asistan-acik';
+
+/** Telefonda klavye kendiliğinden açılıp örnek soruları örtmesin. */
+const canHover = window.matchMedia('(hover: hover)').matches;
 
 function readOpen(): boolean {
   try {
@@ -21,6 +25,7 @@ export function AssistantWidget({ closed }: { closed: boolean }) {
   const [hasUnread, setHasUnread] = useState(false);
   const openRef = useRef(open);
   const panelRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (closed) setOpen(false);
@@ -46,23 +51,28 @@ export function AssistantWidget({ closed }: { closed: boolean }) {
     }
   }, [location.pathname, navigate]);
 
+  // Kapanınca odak, paneli açan düğmeye döner (telefonda düğme ancak panel kapanınca görünür)
+  const handleClose = useCallback(() => {
+    setOpen(false);
+    requestAnimationFrame(() => launcherRef.current?.focus());
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     setHasUnread(false);
     const panel = panelRef.current;
     if (panel) {
-      const chat = panel.querySelector<HTMLElement>('.chat');
-      if (chat) chat.scrollTop = chat.scrollHeight;
-      panel.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+      showLastQuestion(panel);
+      if (canHover) panel.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+      else panel.focus();
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') handleClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, handleClose]);
 
-  const handleClose = useCallback(() => setOpen(false), []);
   const handleAnswer = useCallback(() => {
     if (!openRef.current) setHasUnread(true);
   }, []);
@@ -70,30 +80,32 @@ export function AssistantWidget({ closed }: { closed: boolean }) {
   return (
     <>
       <button
+        ref={launcherRef}
         type="button"
         className={`assistant-launcher${open ? ' is-open' : ''}`}
         aria-label={open ? 'Staj asistanını kapat' : 'Staj asistanını aç'}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <svg
-          width="26"
-          height="26"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-        </svg>
+        {open ? (
+          <ChevronDown aria-hidden />
+        ) : (
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true">
+            <path d="M8 4.5h16a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4h-8.5L9 28.5v-5H8a4 4 0 0 1-4-4v-11a4 4 0 0 1 4-4Z" />
+            <g fill="currentColor" stroke="none">
+              <rect x="8.6" y="9" width="3.8" height="3.8" rx="1" />
+              <rect x="14.1" y="9" width="3.8" height="3.8" rx="1" />
+              <rect x="19.6" y="9" width="3.8" height="3.8" rx="1" />
+              <rect x="8.6" y="15" width="3.8" height="3.8" rx="1" />
+              <rect className="launcher-day" x="14.1" y="15" width="3.8" height="3.8" rx="1" />
+            </g>
+          </svg>
+        )}
         {!open && busy && <span className="assistant-spinner" aria-hidden="true" />}
         {!open && hasUnread && <span className="assistant-badge" aria-hidden="true" />}
       </button>
 
-      <div ref={panelRef} className="assistant-panel" role="dialog" aria-label="Staj asistanı" hidden={!open}>
+      <div ref={panelRef} className="assistant-panel" role="dialog" aria-label="Staj asistanı" tabIndex={-1} hidden={!open}>
         <AssistantChat onClose={handleClose} onBusyChange={setBusy} onAnswer={handleAnswer} />
       </div>
     </>
