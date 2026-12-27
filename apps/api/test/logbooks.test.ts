@@ -233,6 +233,15 @@ describe('staj defteri ve sicil fişi', () => {
     const staff = (await app.inject({ method: 'GET', url: `/api/applications/${id}/logbook`, headers: { cookie: komisyon } })).json();
     expect(staff.evaluationForm).toMatchObject({ receivedVia: 'kapali_zarf', employerResult: 'olumlu', uploadedByName: 'Dr. Öğr. Üyesi Komisyon Üyesi' });
     expect(staff.evaluationForm.aiReport.warnings).toHaveLength(4);
+    // Danışman fişin yalnız alındığını görür; içeriği komisyon ve staj bürosuna açıktır
+    const danisman = await login(app, 'danisman@balikesir.edu.tr');
+    const adv = (await app.inject({ method: 'GET', url: `/api/applications/${id}/logbook`, headers: { cookie: danisman } })).json();
+    expect(adv.evaluationForm).toEqual({ receivedOn: '2026-08-31', receivedVia: 'kapali_zarf' });
+    const arsiv = (await app.inject({ method: 'GET', url: '/api/archive', headers: { cookie: danisman } })).json();
+    expect(arsiv.rows.length).toBeGreaterThan(0);
+    expect(arsiv.rows.every((r: { employerResult: string | null }) => r.employerResult === null)).toBe(true);
+    const defterler = (await app.inject({ method: 'GET', url: '/api/logbooks', headers: { cookie: danisman } })).json();
+    expect(defterler.every((r: { evaluationIssues: number }) => r.evaluationIssues === 0)).toBe(true);
 
     expect((await app.inject({ method: 'GET', url: `/api/applications/${id}/evaluation-form/file`, headers: { cookie: student } })).statusCode).toBe(403);
     const file = await app.inject({ method: 'GET', url: `/api/applications/${id}/evaluation-form/file`, headers: { cookie: buro } });

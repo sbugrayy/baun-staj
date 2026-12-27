@@ -16,6 +16,15 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # API kök kullanıcıyla çalışmaz; dosya biriminin sahibini her açılışta ona verir ve biter.
+  depo-izni:
+    image: pgvector/pgvector:pg16
+    entrypoint: ["chown", "-R", "1000:1000", "/storage"]
+    network_mode: none
+    volumes:
+      - storage:/storage
+    restart: "no"
+
   api:
     build: { context: ., target: api }
     env_file: .env
@@ -32,6 +41,12 @@ services:
       - storage:/data/storage
     depends_on:
       db: { condition: service_healthy }
+      depo-izni: { condition: service_completed_successfully }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Sunucudaki diğer uygulamalar etkilenmesin (8 GB RAM paylaşılıyor)
+    mem_limit: 3g
+    pids_limit: 512
     restart: unless-stopped
 
   web:

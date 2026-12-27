@@ -1,5 +1,7 @@
-import type { ApplicationForm } from '@baun-staj/shared';
+import { readFile } from 'node:fs/promises';
+import { type ApplicationForm, isValidIso, trDate } from '@baun-staj/shared';
 import ExcelJS from 'exceljs';
+import { openXlsx, type XlsxCell } from '../lib/xlsx.js';
 
 /** EK-3 "MF Staj ve Staj Ücretlerine İşsizlik Fonu Katkı Listesi" A–U sütunları. */
 export const EK3_COLUMNS = [
@@ -55,46 +57,67 @@ export function rowFromForm(form: ApplicationForm, department: string): Ek3Row {
   return row;
 }
 
-function cellValue(v: ExcelJS.CellValue): Ek3Cell {
+function cellValue(v: XlsxCell | undefined): Ek3Cell {
   if (v == null) return null;
-  if (v instanceof Date) return v;
-  if (typeof v === 'number' || typeof v === 'string') return typeof v === 'string' ? v.trim() || null : v;
   if (typeof v === 'boolean') return v ? 'E' : 'H';
-  if (typeof v === 'object') {
-    if ('result' in v) return cellValue((v as { result: ExcelJS.CellValue }).result);
-    if ('richText' in v) return (v as ExcelJS.CellRichTextValue).richText.map((r) => r.text).join('').trim() || null;
-    if ('text' in v) return String((v as { text: unknown }).text).trim() || null;
-  }
-  return String(v);
+  return typeof v === 'string' ? v.trim() || null : v;
 }
 
 const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 
-/**
- * Öğrencinin yüklediği EK-3 dosyasında kendi satırını bulur: öğrenci no ya da
- * T.C. kimlik no'nun geçtiği ilk satır. Satır A–U düzeninde değilse null döner.
- */
+/** Öğrencinin EK-3'ünde kendi satırı: öğrenci no ya da T.C. kimlik no'nun geçtiği, A–U düzenindeki ilk satır. */
+export function findEk3Row(rows: XlsxCell[][], form: ApplicationForm): Ek3Row | null {
+  const keys = [digits(form.studentNo), digits(form.nationalId)].filter((k) => k.length >= 5);
+  for (const r of rows) {
+    const cells = EK3_COLUMNS.map((_, i) => cellValue(r[i]));
+    // Şablona uygun satır: C (TC) ya da E (öğrenci no) eşleşmeli
+    if (!keys.includes(digits(cells[2])) && !keys.includes(digits(cells[4]))) continue;
+    if (cells.filter((x) => x !== null).length >= 10) return cells;
+  }
+  return null;
+}
+
+/** Öğrencinin yüklediği EK-3 dosyasındaki satırı; dosya okunamıyorsa ya da satır yoksa null. */
 export async function rowFromUploadedEk3(file: string, form: ApplicationForm): Promise<Ek3Row | null> {
-  const wb = new ExcelJS.Workbook();
   try {
-    await wb.xlsx.readFile(file);
+    return findEk3Row((await openXlsx(await readFile(file))).sheets[0]?.rows ?? [], form);
   } catch {
     return null;
   }
-  const ws = wb.worksheets[0];
-  if (!ws) return null;
-  const keys = [digits(form.studentNo), digits(form.nationalId)].filter((k) => k.length >= 5);
-  let found: Ek3Row | null = null;
-  ws.eachRow({ includeEmpty: false }, (row) => {
-    if (found) return;
-    const cells: Ek3Row = [];
-    for (let c = 1; c <= EK3_COLUMNS.length; c++) cells.push(cellValue(row.getCell(c).value));
-    // Şablona uygun satır: C (TC) ya da E (öğrenci no) eşleşmeli
-    if (keys.includes(digits(cells[2])) || keys.includes(digits(cells[4]))) {
-      if (cells.filter((x) => x !== null).length >= 10) found = cells;
-    }
-  });
-  return found;
+}
+
+/** Excel'deki tarih hücresi: gerçek tarih, YYYY-AA-GG ya da GG.AA.YYYY metni. Tanınmayan biçimde null. */
+function cellIso(v: Ek3Cell): string | null {
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  const s = String(v ?? '').trim();
+  const tr = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(s);
+  const iso = tr ? `${tr[3]}-${tr[2]!.padStart(2, '0')}-${tr[1]!.padStart(2, '0')}` : s.slice(0, 10);
+  return isValidIso(iso) ? iso : null;
+}
+
+/** EK-3 satırının başvuru formuyla tutmayan kimlik, tarih ve gün bilgileri. Boş ya da biçimi tanınmayan hücre atlanır. */
+export function ek3Mismatches(row: Ek3Row, form: ApplicationForm): string[] {
+  const out: string[] = [];
+  const compare = (label: string, inFile: string | null, inForm: string, show: (s: string) => string = (s) => s) => {
+    if (inFile && inFile !== inForm) out.push(`${label} (EK-3: ${show(inFile)}, form: ${show(inForm)})`);
+  };
+  compare('T.C. kimlik no', digits(row[2]), digits(form.nationalId));
+  compare('öğrenci no', digits(row[4]), digits(form.studentNo));
+  compare('başlama tarihi', cellIso(row[8] ?? null), form.startDate, trDate);
+  compare('bitiş tarihi', cellIso(row[9] ?? null), form.endDate, trDate);
+  compare('gün sayısı', /^\D*(\d{1,3})\D*$/.exec(String(row[10] ?? ''))?.[1] ?? null, String(form.declaredDays));
+  return out;
+}
+
+/** İşletme ayrıntılarının ilk sütunu (O, İşletme Adresi): formda yoktur, yalnız öğrencinin EK-3'ünden gelir. */
+const FIRST_COMPANY_COL = 14;
+
+/**
+ * Büroya giden satır: öğrenci, staj ve işletme adı komisyonun onayladığı formdan, işletme ayrıntıları
+ * öğrencinin EK-3'ünden alınır.
+ */
+export function bureauRow(form: ApplicationForm, department: string, uploaded: Ek3Row | null): Ek3Row {
+  return rowFromForm(form, department).map((v, i) => (i >= FIRST_COMPANY_COL ? (uploaded?.[i] ?? null) : v));
 }
 
 export interface SummaryRow {
@@ -157,11 +180,11 @@ export async function buildBureauWorkbook(rows: Ek3Row[], summary: SummaryRow[],
       r.internship,
       r.type,
       r.ek1File,
-      r.ek3Source === 'xlsx' ? 'Öğrencinin EK-3 dosyası' : 'Başvuru formu (EK-3 okunamadı)',
+      r.ek3Source === 'xlsx' ? 'Başvuru formu + öğrencinin EK-3 dosyası (işletme ayrıntıları)' : 'Başvuru formu (EK-3 okunamadı)',
       r.note,
     ]);
   }
-  s.columns.forEach((col, i) => (col.width = [8, 14, 22, 8, 10, 44, 30, 40][i] ?? 14));
+  s.columns.forEach((col, i) => (col.width = [8, 14, 22, 8, 10, 44, 44, 60][i] ?? 14));
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import {
   type ApplicationForm,
   checkPersonName,
@@ -32,7 +33,8 @@ import {
   YAZ_STAJ_DONEMLERI,
   YAZ_STAJI_IS_GUNU,
 } from '@baun-staj/shared';
-import { readXlsx } from '../lib/documents.js';
+import { openXlsx } from '../lib/xlsx.js';
+import { ek3Mismatches, findEk3Row } from '../mail/ek3.js';
 import type { PdfInspection } from '../lib/pdf-inspect.js';
 
 export interface CalendarEvent {
@@ -494,8 +496,11 @@ export const RULES: Record<string, Rule> = {
     const doc = ctx.documents.find((d) => d.kind === 'ek3');
     if (!doc) return { status: 'uygulanmaz' };
     try {
-      const x = await readXlsx(doc.path);
-      if (x.rows.length < 2) return bad('EK-3 Excel dosyasında başlık ve öğrenci satırı bulunamadı.');
+      const rows = (await openXlsx(await readFile(doc.path))).sheets[0]?.rows ?? [];
+      if (rows.length < 2) return bad('EK-3 Excel dosyasında başlık ve öğrenci satırı bulunamadı.');
+      const row = findEk3Row(rows, ctx.form);
+      const differs = row ? ek3Mismatches(row, ctx.form) : [];
+      if (differs.length) return bad(`EK-3 satırınız başvuru formuyla tutmuyor: ${differs.join(', ')}. Excel'i ya da formu düzeltin.`);
       return ok();
     } catch {
       return bad('EK-3 dosyası açılamadı; şablondaki .xlsx dosyasını bozmadan doldurup yükleyin.');

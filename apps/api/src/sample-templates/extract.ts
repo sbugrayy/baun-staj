@@ -1,16 +1,13 @@
-import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import ExcelJS from 'exceljs';
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { pdfToImages } from '../lib/documents.js';
 import { HttpError } from '../lib/http.js';
+import { runPoppler } from '../lib/poppler.js';
+import { openOfficeZip, openXlsx, type XlsxCell, type XlsxContent } from '../lib/xlsx.js';
 import { fakeSampleForLabel } from '../llm/mock.js';
 import type { LlmProvider, SampleKind, TemplateStructure } from '../llm/types.js';
-
-const run = promisify(execFile);
 
 export const SAMPLE_KINDS = ['ek1', 'ek1a', 'ek3', 'defter', 'sicil', 'diger'] as const;
 
@@ -42,10 +39,11 @@ export async function detectTemplateMime(buffer: Buffer): Promise<TemplateSource
   if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') return TEMPLATE_MIME.PDF;
   if (isZipHeader(buffer)) {
     try {
-      const zip = await JSZip.loadAsync(buffer);
+      const zip = await openOfficeZip(buffer);
       if (zip.file('word/document.xml')) return TEMPLATE_MIME.DOCX;
       if (zip.file('xl/workbook.xml')) return TEMPLATE_MIME.XLSX;
-    } catch {
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
       throw new HttpError(415, UNSUPPORTED_FILE_MSG);
     }
   }
@@ -219,7 +217,7 @@ async function extractPdfText(buffer: Buffer, llm?: LlmProvider): Promise<string
     await writeFile(file, buffer);
     let text = '';
     try {
-      const { stdout } = await run('pdftotext', ['-layout', '-enc', 'UTF-8', file, '-'], {
+      const { stdout } = await runPoppler('pdftotext', ['-layout', '-enc', 'UTF-8', file, '-'], {
         maxBuffer: 20 * 1024 * 1024,
         timeout: 60_000,
       });
@@ -249,8 +247,9 @@ async function extractPdfText(buffer: Buffer, llm?: LlmProvider): Promise<string
 async function extractDocxText(buffer: Buffer): Promise<string> {
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(buffer);
-  } catch {
+    zip = await openOfficeZip(buffer);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw new HttpError(415, 'Geçersiz DOCX dosyası.');
   }
   const docFile = zip.file('word/document.xml');
@@ -259,41 +258,28 @@ async function extractDocxText(buffer: Buffer): Promise<string> {
   return parseDocxXml(xml);
 }
 
-function xlsxCellText(v: ExcelJS.CellValue): string {
+function xlsxCellText(v: XlsxCell): string {
   if (v == null) return '';
   if (v instanceof Date) {
     const dd = String(v.getUTCDate()).padStart(2, '0');
     const mm = String(v.getUTCMonth() + 1).padStart(2, '0');
     return `${dd}.${mm}.${v.getUTCFullYear()}`;
   }
-  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return String(v).trim();
-  if (typeof v === 'object') {
-    if ('result' in v) return xlsxCellText((v as { result: ExcelJS.CellValue }).result);
-    if ('richText' in v) return (v as ExcelJS.CellRichTextValue).richText.map((r) => r.text).join('').trim();
-    if ('text' in v) return String((v as { text: unknown }).text).trim();
-  }
-  return String(v).trim();
+  return String(v).replace(/\s+/g, ' ').trim();
 }
 
 async function extractXlsxText(buffer: Buffer): Promise<string> {
-  const wb = new ExcelJS.Workbook();
+  let wb: XlsxContent;
   try {
-    await wb.xlsx.load(new Uint8Array(buffer).buffer);
-  } catch {
+    wb = await openXlsx(buffer);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw new HttpError(415, 'Geçersiz XLSX dosyası.');
   }
-  const lines: string[] = [];
-  for (const ws of wb.worksheets) {
-    ws.eachRow({ includeEmpty: false }, (row) => {
-      const cells: string[] = [];
-      row.eachCell({ includeEmpty: false }, (cell) => {
-        const s = xlsxCellText(cell.value).replace(/\s+/g, ' ').trim();
-        if (s) cells.push(s);
-      });
-      if (cells.length) lines.push(cells.join(' | '));
-    });
-  }
-  return lines.join('\n');
+  return wb.sheets
+    .flatMap((ws) => ws.rows.map((row) => row.map(xlsxCellText).filter(Boolean).join(' | ')))
+    .filter(Boolean)
+    .join('\n');
 }
 
 /** PDF, DOCX veya XLSX tamponundan satır satır düz metin çıkarır. */

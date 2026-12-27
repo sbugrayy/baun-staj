@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Açık/koyu tema. Kişi seçmediyse cihazın ayarı izlenir; seçim bu tarayıcıda kalır. Sayfa ilk boyanmadan önce aynı kuralı
- * index.html'deki küçük betik uygular (anahtar ve değerler orada da yazılı).
+ * public/tema.js uygular (anahtar ve değerler orada da yazılı).
  */
 export type Theme = 'light' | 'dark';
 export type ThemeChoice = Theme | 'system';

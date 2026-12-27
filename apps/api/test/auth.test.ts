@@ -93,6 +93,18 @@ describe('parolalı giriş', () => {
     expect(other.statusCode).toBe(200);
   });
 
+  it('birçok adresten denenen hesap kilitlenir, daha önce giriş yapılan adres etkilenmez', async () => {
+    await start();
+    await setPassword(AYSE);
+    const from = (ip: string, password: string) => post('/api/auth/login', { email: AYSE, password }, '', { 'x-forwarded-for': ip });
+    expect((await from('203.0.113.7', PAROLA)).statusCode).toBe(200);
+    const tries = [];
+    for (let i = 0; i < 52; i++) tries.push((await from(`198.51.100.${i}`, 'yanlış-parola')).statusCode);
+    expect(tries.filter((c) => c === 401)).toHaveLength(50);
+    expect((await from('198.51.100.200', PAROLA)).statusCode).toBe(429);
+    expect((await from('203.0.113.7', PAROLA)).statusCode).toBe(200);
+  });
+
   it('parola bağlantısı tek kullanımlık, süreli; yenisi eskisini geçersiz kılar', async () => {
     await start();
     const [u] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${AYSE}`;

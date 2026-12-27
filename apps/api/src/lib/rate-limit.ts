@@ -1,5 +1,7 @@
 import { HttpError } from './http.js';
 
+const waitText = (ms: number) => (ms > 90 * 60_000 ? `${Math.ceil(ms / 3_600_000)} saat` : `${Math.ceil(ms / 60_000)} dakika`);
+
 /**
  * Bellekte tutulan deneme sayacı (API tek süreçtir; yeniden başlayınca sıfırlanır). Deneme, parola
  * hesaplanmadan ÖNCE sayılır; böylece aynı anda gönderilen istekler sınırı aşamaz.
@@ -10,6 +12,8 @@ export class AttemptLimiter {
   constructor(
     private readonly max: number,
     private readonly windowMs: number,
+    /** Sınır dolunca gösterilen cümle; ardından ne zaman yeniden denenebileceği yazılır. */
+    private readonly message = 'Çok fazla deneme yapıldı.',
   ) {}
 
   /** Sınır dolduysa 429 verir, değilse denemeyi sayar. */
@@ -22,7 +26,7 @@ export class AttemptLimiter {
       return;
     }
     if (cur.count >= this.max) {
-      throw new HttpError(429, `Çok fazla deneme yapıldı. ${Math.ceil((cur.resetAt - now) / 60_000)} dakika sonra yeniden deneyin.`);
+      throw new HttpError(429, `${this.message} ${waitText(cur.resetAt - now)} sonra yeniden deneyin.`);
     }
     cur.count++;
   }

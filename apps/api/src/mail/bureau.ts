@@ -6,7 +6,7 @@ import type { Sql } from '../db.js';
 import { fileExists } from '../lib/files.js';
 import { HttpError } from '../lib/http.js';
 import { notify, notifyRole } from '../lib/notify.js';
-import { buildBureauWorkbook, type Ek3Row, rowFromForm, rowFromUploadedEk3, type SummaryRow } from './ek3.js';
+import { buildBureauWorkbook, bureauRow, ek3Mismatches, type Ek3Row, rowFromUploadedEk3, type SummaryRow } from './ek3.js';
 import type { MailAttachment, Mailer } from './mailer.js';
 
 export interface BureauDeps {
@@ -86,8 +86,8 @@ async function build(apps: PendingApplication[]): Promise<Built> {
   for (const [i, a] of apps.entries()) {
     const rowNo = i + 1;
     const fromXlsx = a.ek3Path ? await rowFromUploadedEk3(a.ek3Path, a.form) : null;
-    const row = fromXlsx ?? rowFromForm(a.form, a.department);
-    out.rows.push(row);
+    out.rows.push(bureauRow(a.form, a.department, fromXlsx));
+    const differs = fromXlsx ? ek3Mismatches(fromXlsx, a.form) : [];
     const label = a.ek1Kind === 'ek1a' ? 'EK-1A' : 'EK-1';
     const ek1File = a.ek1Path ? `${String(rowNo).padStart(2, '0')}_${a.form.studentNo}_${fileSafe(a.form.fullName)}_${label}.${EXT[a.ek1Mime ?? ''] ?? 'pdf'}` : '';
     if (a.ek1Path) out.attachments.push({ filename: ek1File, path: a.ek1Path, contentType: a.ek1Mime ?? undefined });
@@ -99,7 +99,7 @@ async function build(apps: PendingApplication[]): Promise<Built> {
       type: a.form.internshipType === 'yaz' ? 'Yaz' : 'Dönem içi',
       ek1File,
       ek3Source: fromXlsx ? 'xlsx' : 'form',
-      note: [a.insisted ? 'AI ön kontrol bulgusuna rağmen komisyon onayladı' : '', a.form.isPaid ? 'Ücretli staj' : '', a.form.isAbroad ? 'Yurt dışı' : '']
+      note: [a.insisted ? 'AI ön kontrol bulgusuna rağmen komisyon onayladı' : '', a.form.isPaid ? 'Ücretli staj' : '', a.form.isAbroad ? 'Yurt dışı' : '', differs.length ? `Öğrencinin EK-3'ünde farklı yazılmış, onaylanan form kullanıldı: ${differs.join(', ')}` : '']
         .filter(Boolean)
         .join('; '),
     });

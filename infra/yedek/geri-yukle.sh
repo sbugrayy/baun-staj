@@ -46,4 +46,6 @@ tar -C "$yeni" -xzf "$kaynak/dosyalar.tar.gz"
 find "$DEPO_DIR" -mindepth 1 -maxdepth 1 ! -name '.geri-*' -exec mv -t "$eski" {} +
 find "$yeni" -mindepth 1 -maxdepth 1 -exec mv -t "$DEPO_DIR" {} +
 rm -rf "$yeni" "$eski"
+# Yedekteki dosyalar eski bir sahiple gelebilir; API birimin sahibiyle çalışır
+chown -R --reference="$DEPO_DIR" "$DEPO_DIR"
 echo "Geri yüklendi: $ad. Şimdi: docker compose start api"

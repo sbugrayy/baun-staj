@@ -1,16 +1,16 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
-
-const run = promisify(execFile);
+import { parsePageSizes, runPoppler } from './poppler.js';
 
 /** Sayfanın bu oranından fazlasını kaplayan resim, taranmış sayfanın kendisidir. */
 const FULL_PAGE_COVERAGE = 0.6;
 /** Daha küçük resimler (çizgi, nokta, maske artığı) dikkate alınmaz. */
 const MIN_OVERLAY_PX = 24;
+/** Bundan çok ya da büyük resim taşıyan PDF'te resimler diske çıkarılmaz (yalnız kopya resim karşılaştırması yapılmaz). */
+const MAX_EXTRACT_IMAGES = 200;
+const MAX_EXTRACT_PIXELS = 300_000_000;
 
 export interface PdfImageInfo {
   page: number;
@@ -35,14 +35,6 @@ export interface PdfInspection {
   overlayImages: PdfImageInfo[];
   /** overlayImages içinden başka başvurularda birebir bulunanlar (sha256 → başvuru sayısı). */
   duplicates: { sha256: string; otherApplications: number }[];
-}
-
-function parsePageSizes(info: string): Map<number, { w: number; h: number }> {
-  const sizes = new Map<number, { w: number; h: number }>();
-  for (const m of info.matchAll(/^Page\s+(\d+)\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts/gm)) {
-    sizes.set(Number(m[1]), { w: Number(m[2]), h: Number(m[3]) });
-  }
-  return sizes;
 }
 
 interface ListRow {
@@ -79,20 +71,22 @@ export async function inspectPdf(file: string, maxPages = 3): Promise<Omit<PdfIn
   let info: string;
   let list: string;
   try {
-    info = (await run('pdfinfo', ['-f', '1', '-l', String(maxPages), file], { timeout: 15_000 })).stdout;
-    list = (await run('pdfimages', ['-list', '-f', '1', '-l', String(maxPages), file], { timeout: 15_000 })).stdout;
+    info = (await runPoppler('pdfinfo', ['-f', '1', '-l', String(maxPages), file], { timeout: 15_000 })).stdout;
+    list = (await runPoppler('pdfimages', ['-list', '-f', '1', '-l', String(maxPages), file], { timeout: 15_000 })).stdout;
   } catch {
     return null;
   }
   const pages = Math.min(Number(/^Pages:\s+(\d+)/m.exec(info)?.[1] ?? 0), maxPages);
   const sizes = parsePageSizes(info);
-  const rows = parseImageList(list).filter((r) => r.type === 'image');
+  const all = parseImageList(list);
+  const rows = all.filter((r) => r.type === 'image');
 
   const dir = await mkdtemp(path.join(tmpdir(), 'staj-img-'));
   const hashes = new Map<number, string>();
   try {
-    if (rows.length) {
-      await run('pdfimages', ['-png', '-f', '1', '-l', String(maxPages), file, path.join(dir, 'i')], { timeout: 30_000 });
+    const pixels = all.reduce((n, r) => n + r.width * r.height, 0);
+    if (rows.length && all.length <= MAX_EXTRACT_IMAGES && pixels <= MAX_EXTRACT_PIXELS) {
+      await runPoppler('pdfimages', ['-png', '-f', '1', '-l', String(maxPages), file, path.join(dir, 'i')], { timeout: 30_000 });
       for (const r of rows) {
         try {
           const buf = await readFile(path.join(dir, `i-${String(r.num).padStart(3, '0')}.png`));

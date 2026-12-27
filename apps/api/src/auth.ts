@@ -47,7 +47,10 @@ const password = z.string().min(1).max(PASSWORD_MAX);
 
 export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config): Promise<void> {
   const perAccount = new AttemptLimiter(8, WINDOW_MS);
-  const perIp = new AttemptLimiter(40, WINDOW_MS);
+  // Geniş: kampüste bütün bölüm aynı adresten çıkabilir
+  const perIp = new AttemptLimiter(150, WINDOW_MS);
+  // Adresten bağımsız: hesabın daha önce giriş yaptığı adresler buna sayılmaz, gerçek kullanıcı dışarıda kalmaz
+  const perEmail = new AttemptLimiter(50, WINDOW_MS);
 
   app.decorateRequest('user', null);
 
@@ -104,8 +107,11 @@ export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config):
     const account = `${req.ip}|${body.email}`;
     perIp.take(req.ip);
     perAccount.take(account);
-    const [user] = await sql<{ id: string; hash: string | null; active: boolean }[]>`
-      SELECT id, password_hash AS hash, active FROM users WHERE lower(email) = ${body.email}`;
+    const [user] = await sql<{ id: string; hash: string | null; active: boolean; knownAddress: boolean }[]>`
+      SELECT id, password_hash AS hash, active,
+             EXISTS (SELECT 1 FROM account_events e WHERE e.user_id = users.id AND e.type = 'giris' AND e.ip = ${req.ip}) AS "knownAddress"
+      FROM users WHERE lower(email) = ${body.email}`;
+    if (!user?.knownAddress) perEmail.take(body.email);
     const ok = await verifyPassword(body.password, user?.hash ?? null);
     if (!user || !ok || !user.active) {
       if (user) await logAccount(sql, user.id, 'giris_basarisiz', { ip: req.ip });
@@ -113,6 +119,7 @@ export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config):
     }
     perIp.release(req.ip);
     perAccount.reset(account);
+    if (!user.knownAddress) perEmail.release(body.email);
     await startSession(req, reply, user.id);
     await logAccount(sql, user.id, 'giris', { ip: req.ip });
     return { ok: true };

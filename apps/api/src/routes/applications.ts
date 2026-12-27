@@ -17,6 +17,8 @@ import { requireUser, type SessionUser } from '../auth.js';
 import type { AppDeps } from '../app.js';
 import { ALLOWED_MIME, sniffMime } from '../lib/documents.js';
 import { HttpError, notFound } from '../lib/http.js';
+import { AttemptLimiter } from '../lib/rate-limit.js';
+import { openOfficeZip } from '../lib/xlsx.js';
 import { storedFileStream, storeFile } from '../lib/files.js';
 import { notify, notifyRole } from '../lib/notify.js';
 import { deleteBlock, deleteByCommission, deleteOwnApplication, removalState, withdrawApplication, withdrawBlock } from '../lib/remove-application.js';
@@ -49,6 +51,9 @@ function decisionText(decision: 'onayla' | 'reddet' | 'duzeltme', note?: string)
 
 const EDITABLE: ApplicationStatus[] = ['taslak', 'on_kontrol_hatasi', 'ai_geri_cevirdi', 'duzeltme_istendi'];
 
+/** Öğrencinin aynı anda açık tutabileceği, komisyona henüz ulaşmamış başvuru sayısı. */
+const MAX_OPEN_APPLICATIONS = 5;
+
 /** Kayıtlı eski formlar da okunabilsin diye tarih sırası ortak şemada değil, yazma uçlarında denetlenir. */
 const formInput = applicationFormSchema.superRefine((f, ctx) => {
   if (!isValidIso(f.startDate) || !isValidIso(f.endDate)) return; // geçersiz tarihi şemanın kendisi bildirir
@@ -61,6 +66,7 @@ const idParam = z.object({ id: z.string().uuid() });
 
 export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { sql, cfg } = deps;
+  const dailyChecks = new AttemptLimiter(cfg.STUDENT_DAILY_CHECKS, 24 * 60 * 60_000, 'Bugünkü ön kontrol hakkınız doldu.');
 
   async function load(id: string, user: SessionUser): Promise<ApplicationRow> {
     const [row] = await sql<ApplicationRow[]>`
@@ -98,10 +104,20 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
   app.post('/api/applications', async (req, reply) => {
     const user = requireUser(req, 'ogrenci');
     const { form } = createSchema.parse(req.body);
-    const [row] = await sql<{ id: string }[]>`
-      INSERT INTO applications (student_id, form, internship_type, start_date, end_date, kvkk_consent_at)
-      VALUES (${user.id}, ${sql.json(form)}, ${form.internshipType}, ${form.startDate}, ${form.endDate}, now())
-      RETURNING id`;
+    const row = await sql.begin(async (tx) => {
+      // Kullanıcı satırı kilitlenir: aynı anda gelen istekler sınırı birlikte aşamaz
+      await tx`SELECT 1 FROM users WHERE id = ${user.id} FOR UPDATE`;
+      const [open] = await tx<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM applications WHERE student_id = ${user.id} AND status IN ${tx([...EDITABLE, 'on_kontrolde'])}`;
+      if (open!.count >= MAX_OPEN_APPLICATIONS) {
+        throw new HttpError(409, `Tamamlanmamış ${MAX_OPEN_APPLICATIONS} başvurunuz var. Yeni başvuru için birini tamamlayın ya da silin.`);
+      }
+      const [created] = await tx<{ id: string }[]>`
+        INSERT INTO applications (student_id, form, internship_type, start_date, end_date, kvkk_consent_at)
+        VALUES (${user.id}, ${tx.json(form)}, ${form.internshipType}, ${form.startDate}, ${form.endDate}, now())
+        RETURNING id`;
+      return created;
+    });
     await event(row!.id, user.id, 'olusturuldu');
     reply.code(201);
     return { id: row!.id };
@@ -182,6 +198,12 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const mime = sniffMime(buf);
     if (!mime) throw new HttpError(415, 'Yalnızca PDF, PNG, JPEG veya XLSX yüklenebilir');
     if (kind === 'ek3' && ALLOWED_MIME[mime] !== 'xlsx') throw new HttpError(415, 'EK-3 Excel (.xlsx) olmalı');
+    if (kind === 'ek3') {
+      // Bozuk dosyayı ön kontrol (E07) açıklamasıyla geri çevirir; burada yalnız aşırı büyük dosya durdurulur
+      await openOfficeZip(buf).catch((err) => {
+        if (err instanceof HttpError) throw err;
+      });
+    }
     if (kind !== 'ek3' && ALLOWED_MIME[mime] === 'xlsx') throw new HttpError(415, 'Bu belge PDF ya da görüntü olmalı');
 
     const storagePath = path.resolve(cfg.STORAGE_DIR, 'applications', id, `${kind}-${randomUUID()}.${ALLOWED_MIME[mime]}`);
@@ -236,11 +258,15 @@ export async function applicationRoutes(app: FastifyInstance, deps: AppDeps): Pr
     const row = await load(id, user);
     if (row.status === 'on_kontrolde') throw new HttpError(409, 'Başvurunuz zaten ön değerlendirmede');
     if (!EDITABLE.includes(row.status)) throw new HttpError(409, 'Başvuru zaten gönderildi');
+    dailyChecks.take(user.id);
     const [queued] = await sql`
       UPDATE applications SET status = 'on_kontrolde', check_requested_at = now(), check_started_at = NULL,
         check_attempts = 0, check_error = NULL, updated_at = now()
       WHERE id = ${id} AND status IN ${sql(EDITABLE)} RETURNING id`;
-    if (!queued) throw new HttpError(409, 'Başvuru zaten gönderildi');
+    if (!queued) {
+      dailyChecks.release(user.id);
+      throw new HttpError(409, 'Başvuru zaten gönderildi');
+    }
     await event(id, user.id, 'on_kontrole_gonderildi');
     app.checks.kick();
     reply.code(202);

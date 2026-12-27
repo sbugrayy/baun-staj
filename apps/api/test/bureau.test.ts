@@ -148,7 +148,7 @@ describe('staj bürosuna toplu gönderim', () => {
     expect((ws.getCell(4, 9).value as Date).toISOString().slice(0, 10)).toBe('2026-08-03');
     const ozet = wb.getWorksheet('Gönderim özeti')!;
     expect(ozet.getCell(2, 7).value).toContain('Başvuru formu');
-    expect(ozet.getCell(3, 7).value).toBe('Öğrencinin EK-3 dosyası');
+    expect(ozet.getCell(3, 7).value).toBe('Başvuru formu + öğrencinin EK-3 dosyası (işletme ayrıntıları)');
     expect(msg.text).toContain('Mehmet Kaya (202113709002)');
   });
 

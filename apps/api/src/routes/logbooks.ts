@@ -26,6 +26,7 @@ import { HttpError, notFound } from '../lib/http.js';
 import { fileExists, LOST_FILE, storedFileStream, storeFile } from '../lib/files.js';
 import { csvCell } from '../lib/csv.js';
 import { notify } from '../lib/notify.js';
+import { AttemptLimiter } from '../lib/rate-limit.js';
 import { readUpload } from '../lib/upload.js';
 import { effectiveDeadline, enabledOptionalRules, logbookDeadlineSetting } from '../logbook/evaluation.js';
 
@@ -88,6 +89,14 @@ const archiveQuery = z.object({
   state: z.string().optional(),
 });
 
+/** Fişin içeriğini (işyeri görüşü, not, AI raporu) dosyayı açabilenler görür: komisyon ve staj bürosu. */
+const seesEvaluation = (user: SessionUser) => user.role === 'komisyon' || user.role === 'staj_burosu';
+
+function visibleEvaluation(user: SessionUser, ev: Record<string, unknown>) {
+  if (user.role === 'ogrenci') return { receivedOn: ev.receivedOn };
+  return seesEvaluation(user) ? ev : { receivedOn: ev.receivedOn, receivedVia: ev.receivedVia };
+}
+
 function decisionText(d: 'kabul' | 'duzeltme' | 'ret', declared: number, accepted: number | undefined, note?: string): string {
   const base =
     d === 'kabul'
@@ -102,6 +111,7 @@ function decisionText(d: 'kabul' | 'duzeltme' | 'ret', declared: number, accepte
 
 export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { sql, cfg } = deps;
+  const dailyUploads = new AttemptLimiter(cfg.STUDENT_DAILY_CHECKS, 24 * 60 * 60_000, 'Bugünkü defter yükleme hakkınız doldu.');
   const today = () => toIso(deps.now());
 
   async function loadApp(id: string, user: SessionUser): Promise<AppRow> {
@@ -177,7 +187,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       review: review && isStudent
         ? { ...review, analysis: { ...review.analysis, warnings: review.analysis.warnings.map(({ related: _r, ...w }) => w) } }
         : review,
-      evaluationForm: ev ? (isStudent ? { receivedOn: ev.receivedOn } : ev) : null,
+      evaluationForm: ev ? visibleEvaluation(user, ev) : null,
     };
   });
 
@@ -196,6 +206,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
     const { buf, filename } = await readUpload(req, cfg.LOGBOOK_MAX_MB);
     if (sniffMime(buf) !== 'application/pdf') throw new HttpError(415, 'Staj defteri PDF olmalı');
+    dailyUploads.take(user.id);
 
     const storagePath = path.resolve(cfg.STORAGE_DIR, 'logbooks', id, `defter-${randomUUID()}.pdf`);
     const originalName = path.basename(filename || 'staj-defteri.pdf').slice(0, 200);
@@ -301,7 +312,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
   // Defter kuyruğu (komisyon)
   app.get('/api/logbooks', async (req) => {
-    requireUser(req, 'komisyon', 'danisman');
+    const user = requireUser(req, 'komisyon', 'danisman');
     const { status } = z.object({ status: z.enum(['komisyon_bekliyor', 'duzeltme_istendi', 'kabul', 'ret', 'yuklenmedi']).optional() }).parse(req.query);
     if (status === 'yuklenmedi') {
       const mmdd = await logbookDeadlineSetting(sql);
@@ -317,7 +328,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
         return { ...r, deadline, overdue: t > deadline };
       });
     }
-    return sql`
+    const list = await sql`
       SELECT a.id AS "applicationId", a.form, u.full_name AS "studentName", u.student_no AS "studentNo",
              l.status, l.version, l.uploaded_at AS "uploadedAt", l.accepted_days AS "acceptedDays", l.page_count AS "pageCount",
              l.review_requested_at IS NOT NULL AS "reviewPending", r.report IS NOT NULL AS "reviewed",
@@ -334,6 +345,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       LEFT JOIN LATERAL (SELECT report FROM logbook_reviews WHERE logbook_id = l.id AND version = l.version ORDER BY created_at DESC LIMIT 1) r ON true
       ${status ? sql`WHERE l.status = ${status}` : sql``}
       ORDER BY l.uploaded_at`;
+    return seesEvaluation(user) ? list : list.map((r) => ({ ...r, evaluationIssues: 0 }));
   });
 
   // Sicil fişi: işyerinden gelen formu komisyon ya da staj bürosu tarayıp yükler
@@ -448,7 +460,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
   });
 
   // Arşiv: onaylı stajların kapanış durumu (defter + sicil fişi)
-  async function archiveRows(query: unknown) {
+  async function archiveRows(user: SessionUser, query: unknown) {
     const q = archiveQuery.parse(query);
     const like = q.q ? `%${q.q.replace(/[%_\\]/g, '\\$&')}%` : null;
     const rows = await sql<
@@ -485,14 +497,13 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
       const deadline = effectiveDeadline(r.endDate, mmdd, r.extendedTo);
       let state = closingState(r.endDate, t, r.logbookStatus, !!r.evaluationReceivedOn, mmdd, r.form.startDate);
       if (state === 'defter_suresi_gecti' && t <= deadline) state = 'defter_bekleniyor';
-      return { ...r, deadline, state };
+      return { ...r, employerResult: seesEvaluation(user) ? r.employerResult : null, deadline, state };
     });
     return q.state ? out.filter((r) => r.state === q.state) : out;
   }
 
   app.get('/api/archive', async (req) => {
-    requireUser(req, ...STAFF);
-    const rows = await archiveRows(req.query);
+    const rows = await archiveRows(requireUser(req, ...STAFF), req.query);
     const [years] = await sql<{ years: number[] }[]>`
       SELECT coalesce(array_agg(DISTINCT extract(year FROM start_date)::int ORDER BY extract(year FROM start_date)::int DESC), '{}') AS years
       FROM applications WHERE status = 'komisyon_onayladi'`;
@@ -500,8 +511,7 @@ export async function logbookRoutes(app: FastifyInstance, deps: AppDeps): Promis
   });
 
   app.get('/api/archive.csv', async (req, reply) => {
-    requireUser(req, ...STAFF);
-    const rows = await archiveRows(req.query);
+    const rows = await archiveRows(requireUser(req, ...STAFF), req.query);
     const head = ['Öğrenci No', 'Ad Soyad', 'Staj', 'Tür', 'İşyeri', 'Başlangıç', 'Bitiş', 'Beyan edilen gün', 'Kabul edilen gün', 'Defter', 'Sicil fişi', 'İşyeri değerlendirmesi', 'Durum'];
     const lines = rows.map((r) =>
       [
