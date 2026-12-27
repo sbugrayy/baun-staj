@@ -45,9 +45,7 @@ Eski sunucudan kalan notlar (kayıtlar yeni sunucuya aynen geçti):
 
 Backend (2026-12-24 taraması, öncelik sırasıyla):
 
-1. **Game jam uygulamasını Oracle'a taşımak** (`jam.bugrayildirim.tr`; Buğra: sonra yapılacak): kendi reposunda; burada yalnız `infra/kapi/Caddyfile`'daki
-   blok açılır. `jam` DNS kaydı 2026-12-27'de henüz yayında değildi.
-2. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
+1. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
 
 Frontend: tasarımı Buğra onayladı (2026-12-26); bilinen açık iş yok. Açılış takvimi gerçek telefonda düzeltmeden sonra denenmedi.
 

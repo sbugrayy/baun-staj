@@ -375,7 +375,7 @@ bakıp temizleyin (`.env` git'te olmadığından etkilenmez).
 Uygulama 2026-12-27'de `157.173.119.163:8080`'den bu adımlarla Oracle sunucusuna (`130.162.62.55`, Ubuntu 24.04, ARM, kullanıcı
 `ubuntu`) taşındı: kesinti 86 sn, 30 tablonun sayıları ve 26 dosya birebir aynı. Adımlar yeniden taşıma ya da felaket
 kurtarma için duruyor. 80 ve 443 bu projenin değil, sunucuya kurulu ortak bir Caddy'nindir (`infra/kapi/Caddyfile`); game jam uygulaması da
-sonra `jam.bugrayildirim.tr` adıyla oraya gelecek. Uygulama yalnız `127.0.0.1:8080`'i dinler.
+2026-12-27'de oraya taşındı (`jam.` ve `oyun.bugrayildirim.tr`, `127.0.0.1:4000/4001`, kendi reposunda). Uygulama yalnız `127.0.0.1:8080`'i dinler.
 
 **25565'teki Minecraft (`minecraft.service`) çalışmaya devam etmeli:** durdurmayın, sunucuyu yeniden başlatmayın, güvenlik duvarı
 kurallarını topluca silip yeniden yüklemeyin (`iptables -F`, `iptables-restore`, `ufw enable`). Minecraft 8 GB'a, API 3 GB'a
