@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Kendi alan adında HTTPS düzeni ve Oracle'a taşıma adımları | Taşıma elle: `docs/kurulum.md` 8 |
+| #44 | Kendi alan adında HTTPS düzeni ve Oracle'a taşıma adımları | Taşıma elle: `docs/kurulum.md` 8 |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
