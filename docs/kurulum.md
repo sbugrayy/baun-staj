@@ -380,8 +380,9 @@ Oracle sunucusu (2026-12-27): Ubuntu 24.04, ARM (`aarch64`), 11 GB bellek (8,3 G
 kullanıcı `ubuntu`. **25565'teki Minecraft (`java`) çalışmaya devam etmeli:** durdurmayın, sunucuyu yeniden başlatmayın,
 güvenlik duvarı kurallarını topluca silip yeniden yüklemeyin (`iptables -F`, `iptables-restore`, `ufw enable`).
 
-Yedekle taşıma ve ortak Caddy düzeni aynı makinede iki Compose projesiyle denendi; Oracle'da, ARM'da ve gerçek sertifikayla
-denenmedi. Komutlarda `<yedek adı>` 5. adımın çıktısıdır.
+Hazır olanlar (2026-12-27): genel IP `130.162.62.55`, Docker ve Caddy kurulu, 3. adım yapıldı, 4 GB takas alanı eklendi (Minecraft 8 GB'a,
+API 3 GB'a çıkabilir), kod `~/baun-staj`'da ve imajlar ARM'da derlendi. Kalanlar: 1, 2 ve 5-10. Yedekle taşıma ve ortak Caddy
+düzeni aynı makinede iki Compose projesiyle denendi; Oracle'da ve gerçek sertifikayla denenmedi. Komutlarda `<yedek adı>` 5. adımın çıktısıdır.
 
 1. **Oracle ağı** (panel). *Subnet → Security List → Add Ingress Rules*: kaynak `0.0.0.0/0`, TCP, hedef port `80,443`. Var olan
    kuralları silmeyin. Sunucunun genel IP'si *Reserved* değilse sunucu durdurulup açılınca değişebilir.
@@ -412,7 +413,7 @@ denenmedi. Komutlarda `<yedek adı>` 5. adımın çıktısıdır.
    MobaXterm'in dosya paneliyle (gizli `.env` de gitmeli). İçinde anahtarlar ve kişisel veri var; repoya, sohbete ya da buluta koymayın.
 6. **Geri yükleyip başlatın** (Oracle):
    ```bash
-   cd ~/baun-staj && cp ~/tasima/.env .env && chmod 600 .env
+   cd ~/baun-staj && git pull && cp ~/tasima/.env .env && chmod 600 .env
    sed -i -E '/^(COMPOSE_FILE|HTTPS_ADRESI|HTTP_PORT|SITE_ADDRESS)=/d' .env
    printf '\nCOMPOSE_FILE=docker-compose.yml:docker-compose.https.yml\nHTTPS_ADRESI=staj.bugrayildirim.tr\nHTTP_PORT=8080\n' >> .env
    docker compose up -d db yedek
