@@ -82,8 +82,8 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
   kapsar, panel uçları `requireAdmin` kullanır. Yöneticiyi yalnız `dist/scripts/yonetici.js` açar; ikinci yöneticiyi
   veritabanı reddeder. `AUTH_MODE=mock` (parolasız kullanıcı seçimi) yalnız geliştirme ve testtedir, `NODE_ENV=production`
   iken sunucu açılmaz; Compose her zaman `production` + `password` verir. Yalnız `active` kullanıcılar girer ve bildirim alır.
-- **Kayıt, davet, parola yenileme** (göç `015_ogrenci_kaydi`, `auth.ts`, `mail/account-mail.ts`): kayıt adresi numaradan kurulur,
-  istekten alınmaz. `registrations` yalnız anahtar özeti + numara tutar, `users` satırı bağlantı kullanılınca açılır. Yanıt, numara
+- **Kayıt, davet, parola yenileme** (göç `015_ogrenci_kaydi`, `016_her_epostayla_kayit`, `auth.ts`, `mail/account-mail.ts`): `numara@baun.edu.tr` adresinde
+  numara adresten alınır, başka adreste son adımda istenir. `registrations` anahtar özeti + adres (+ biliniyorsa numara) tutar, `users` satırı bağlantı kullanılınca açılır. Yanıt, numara
   ya da e-posta kayıtlı olsun olmasın aynıdır. Bağlantılar yalnız `PUBLIC_URL`'den kurulur (Host başlığına güvenilmez); `PUBLIC_URL`
   ya da üretimde SMTP yoksa bu uçlar 503 verir, giriş ekranı düğmeleri göstermez (`/api/auth/config` → `email`). Sınırlar: adres başına
   saatte 3, IP başına saatte 100 (kampüs tek IP olabilir), toplam günde 300 (Gmail ~500; staj bürosuna pay kalsın). Hesabın

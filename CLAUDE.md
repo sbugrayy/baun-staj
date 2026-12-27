@@ -19,7 +19,7 @@ Buğra rahatsız edilmek istemiyor: yalnız kararı onun olan soruları sor, ger
 - **E-posta** yalnız staj bürosuna (toplu EK-3 + onaylı EK-1/1A), öğrenciye imzalı EK-1/1A eki ve hesap işleri (kayıt, davet,
   parola yenileme) için gider.
   Diğer bildirimler sistem içi + Telegram.
-- **Giriş:** e-posta + parola. Öğrenci okul e-postasıyla (`numara@baun.edu.tr`) kendisi kaydolur; akademisyen ve staj bürosu
+- **Giriş:** e-posta + parola. Öğrenci okul (`numara@baun.edu.tr`) ya da kendi e-postasıyla kendisi kaydolur; akademisyen ve staj bürosu
   yalnız yöneticinin (Buğra, tek kişi) davetiyle girer, rol kayıt formundan seçilemez. Yönetici komisyonun her yetkisine sahiptir.
   Yöneticinin bilgisi ve parola bağlantıları repoya, PR'a, CI/deploy günlüğüne yazılmaz (repo public).
 - **Veri:** tüm örnek kişiler ve numaralar sahtedir; gerçek kişisel veri, anahtar ya da `.env` repoya girmez.

@@ -29,7 +29,7 @@ listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son
 | Google Sheets'e aktarma | ✅ (servis hesabı yoksa deneme kaydı) |
 | RAG sohbet asistanı (her sayfada sağ alttaki sohbet balonu; sayfa değişince sohbet kalır): yönerge, bölüm kuralları, evrak, SSS ve kontrol listesi üzerinde pgvector + metin araması; tarih soruları iş günü/tatil ve onaylı takvimle hesaplanır; komisyon SSS ekler, cevapsız soruları görür | ✅ (anahtar yoksa yerel mod) |
 | Telegram bildirimi: hesap bağlama (/start KOD), AI ret gerekçesi, komisyon kararı, staj bürosuna iletim | ✅ (anahtar yoksa deneme kaydı) |
-| Öğrencinin okul e-postasıyla kendi kaydı, akademisyene e-postayla davet, "Parolamı unuttum" | ✅ (`PUBLIC_URL` ve SMTP ister) |
+| Öğrencinin okul ya da kendi e-postasıyla kaydı, akademisyene e-postayla davet, "Parolamı unuttum" | ✅ (`PUBLIC_URL` ve SMTP ister) |
 | E-posta ve parolayla giriş: tek kullanımlık parola bağlantısı, deneme sınırı, sunucuda biten oturumlar | ✅ |
 | Telefon, tablet ve bilgisayara uyan arayüz; 3D iş günü takvimli, kaydırdıkça canlanan açılış sayfası | ✅ |
 | Açık ve koyu tema (cihaza göre ya da elle seçilir) | ✅ |

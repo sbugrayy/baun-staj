@@ -24,7 +24,7 @@ export class AccountMailer {
   registration(to: string, path: string) {
     return this.send(to, 'Staj Sistemi kaydınızı tamamlayın', [
       'Merhaba,',
-      `Bu öğrenci numarasıyla BAÜ Bilgisayar Mühendisliği Staj Sistemi'ne kayıt istendi. Parolanızı belirleyip kaydı tamamlamak için ${REGISTRATION_HOURS} saat içinde açın:`,
+      `Bu e-posta adresiyle BAÜ Bilgisayar Mühendisliği Staj Sistemi'ne kayıt istendi. Parolanızı belirleyip kaydı tamamlamak için ${REGISTRATION_HOURS} saat içinde açın:`,
       this.base + path,
       'Bu isteği siz yapmadıysanız bir şey yapmanız gerekmez; hesap açılmaz.',
     ]);
@@ -33,7 +33,7 @@ export class AccountMailer {
   registrationRefused(to: string) {
     return this.send(to, 'Staj Sistemi kaydınız açılamadı', [
       'Merhaba,',
-      'Bu öğrenci numarası için Staj Sistemi\'nde zaten bir kayıt var, ama bu e-posta adresiyle kullanılamıyor (başka bir adresle açılmış ya da kapatılmış).',
+      'Bu adres ya da öğrenci numaranız için Staj Sistemi\'nde zaten bir kayıt var, ama bu adresle kullanılamıyor (başka bir adresle açılmış ya da kapatılmış).',
       'Kaydı daha önce başka bir adresle açtırdıysanız o adresle girin. Değilse Staj Komisyonu\'na başvurun.',
     ]);
   }

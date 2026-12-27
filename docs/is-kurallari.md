@@ -13,10 +13,13 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 - Giriş: e-posta ve parola. Okul hesabıyla girişten vazgeçildi (Buğra, 2026-12-24). Yönetici
   kimsenin parolasını görmez.
 - Hesap açma (Buğra, 2026-12-27; önceden her hesabı yönetici açıp bağlantıyı elden iletiyordu):
-  - **Öğrenci kendisi kaydolur**, yönetici onayı yoktur. Yalnız numarasını yazar; tek kullanımlık bağlantı (24 saat)
-    `numara@baun.edu.tr` adresine gider (alan adı Buğra'dan). Adını ve parolasını bağlantıyı açınca girer; hesap o anda oluşur.
-    Numara, başvuru formundaki denetimle aynı kurala uymalıdır (YYYY13709NNN), yani yalnız bölüm öğrencisi kaydolur.
-    Bu düzene uymayan öğrenciyi (ör. yatay geçiş) yönetici ekler.
+  - **Öğrenci kendisi kaydolur**, yönetici onayı yoktur. Okul e-postasını (`numara@baun.edu.tr`)
+    ya da kendi e-postasını (ör. Gmail) yazar (ikincisi Buğra'nın isteği, 2026-12-27); adrese tek kullanımlık bağlantı (24 saat)
+    gider. Adını ve parolasını bağlantıyı açınca girer; hesap o anda oluşur.
+    Okul adresinde numara adresten alınır, yani doğrulanmıştır. Başka adreste numarayı öğrenci yazar ve **doğrulanmaz**; aynı
+    numarayla ikinci hesap açılamaz. Biri başkasının numarasını almışsa yönetici o hesabı düzenler.
+    Numara, başvuru formundaki denetimle aynı kurala uymalıdır (YYYY13709NNN). Başka bölüm kodu eklenmez (Buğra, 2026-12-27).
+    `@balikesir.edu.tr` (personel) adresiyle öğrenci kaydı açılmaz, çünkü hesabın rolü sonradan değişmez.
   - **Akademisyen ve staj bürosu davetle girer:** yönetici ad, e-posta ve rolü yazar, davet e-postası (72 saat) kendiliğinden
     gider. Rol kayıt formundan seçilemez, çünkü komisyon rolü öğrenci belgelerini açar.
   - **"Parolamı unuttum"** herkese açıktır (yönetici dahil); bağlantı 1 saat geçerlidir.
