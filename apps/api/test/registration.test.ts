@@ -58,7 +58,7 @@ async function admin() {
 describe('öğrenci kaydı', () => {
   it('okul e-postasına giden bağlantıyla hesap açılır; rol her zaman öğrencidir', async () => {
     await start();
-    expect((await post('/api/auth/register', { studentNo: ` ${NO} `, email: 'baska@ornek.com' })).json()).toEqual({ email: EPOSTA });
+    expect((await post('/api/auth/register', { email: ` ${EPOSTA.toUpperCase()} `, studentNo: '202413709999' })).json()).toEqual({ email: EPOSTA });
     expect(sent[0]).toMatchObject({ to: EPOSTA });
     // Bağlantıya tıklanmadan hesap yoktur
     expect(await sql`SELECT 1 FROM users WHERE student_no = ${NO}`).toHaveLength(0);
@@ -72,24 +72,50 @@ describe('öğrenci kaydı', () => {
     expect((await post('/api/auth/login', { email: EPOSTA, password: PAROLA })).statusCode).toBe(200);
   });
 
-  it('yalnız bölümün öğrenci numarası kabul edilir: başka adrese e-posta gönderilemez', async () => {
+  it('geçersiz adres, başka bölümün numarası ve okulun personel adresi kabul edilmez', async () => {
     await start();
-    for (const studentNo of ['', '12', 'ali@ornek.com', `${NO},x@ornek.com`, `${NO}\n1`, 'ayse.yilmaz', '202412345001', '203013709001']) {
-      expect((await post('/api/auth/register', { studentNo })).statusCode, studentNo).toBe(400);
+    for (const email of ['', NO, `${EPOSTA},x@ornek.com`, `${EPOSTA}\nBcc: x@ornek.com`, '202412345001@baun.edu.tr', '203013709001@baun.edu.tr', 'hoca@balikesir.edu.tr']) {
+      expect((await post('/api/auth/register', { email })).statusCode, email).toBe(400);
     }
     expect(sent).toHaveLength(0);
   });
 
+  it('normal e-postayla da kaydolunur; numara son adımda yazılır, kurala uymalı ve başka hesapta olmamalıdır', async () => {
+    await start();
+    const email = 'deniz.ornek@gmail.com';
+    expect((await post('/api/auth/register', { email })).json()).toEqual({ email });
+    const { token } = link();
+    expect((await post('/api/auth/register/verify', { token })).json()).toEqual({ email, studentNo: null });
+    const tamamla = (studentNo?: string) => post('/api/auth/register/complete', { token, fullName: 'Deniz Örnek', password: PAROLA, studentNo });
+    expect((await tamamla()).statusCode).toBe(400);
+    expect((await tamamla('202412345001')).statusCode).toBe(400);
+    expect((await tamamla('202113709001')).statusCode).toBe(409);
+    // Hatalı denemeler bağlantıyı harcamaz
+    const res = await tamamla(NO);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await me(res)).toMatchObject({ email, studentNo: NO, role: 'ogrenci' });
+
+    await post('/api/auth/register', { email });
+    expect(link().path).toBe('/parola');
+  });
+
+  it('okul e-postasıyla kaydolan başka numara yazamaz', async () => {
+    await start();
+    await post('/api/auth/register', { email: EPOSTA });
+    const res = await post('/api/auth/register/complete', { token: link().token, fullName: 'Deniz Örnek', password: PAROLA, studentNo: '202413709999' });
+    expect((await me(res)).studentNo).toBe(NO);
+  });
+
   it('bağlantı bir kez kullanılır, süresi dolar; zayıf parola ve boş ad onu harcamaz', async () => {
     await start();
-    await post('/api/auth/register', { studentNo: NO });
+    await post('/api/auth/register', { email: EPOSTA });
     const { token } = link();
     expect((await post('/api/auth/register/complete', { token, fullName: 'Deniz Örnek', password: NO })).statusCode).toBe(400);
     expect((await post('/api/auth/register/complete', { token, fullName: 'Deniz', password: PAROLA })).statusCode).toBe(400);
     const twice = await Promise.all([1, 2].map(() => post('/api/auth/register/complete', { token, fullName: 'Deniz Örnek', password: PAROLA })));
     expect(twice.map((r) => r.statusCode).sort()).toEqual([200, 410]);
 
-    await post('/api/auth/register', { studentNo: '202413709912' });
+    await post('/api/auth/register', { email: '202413709912@baun.edu.tr' });
     await sql`UPDATE registrations SET expires_at = now() - interval '1 minute'`;
     expect((await post('/api/auth/register/verify', { token: link().token })).statusCode).toBe(410);
     expect((await post('/api/auth/register/verify', { token: 'uydurma' })).statusCode).toBe(410);
@@ -97,9 +123,9 @@ describe('öğrenci kaydı', () => {
 
   it('yeniden istenen bağlantı öncekini bozmaz; biri kullanılınca diğeri düşer', async () => {
     await start();
-    await post('/api/auth/register', { studentNo: NO });
+    await post('/api/auth/register', { email: EPOSTA });
     const ilk = link().token;
-    await post('/api/auth/register', { studentNo: NO });
+    await post('/api/auth/register', { email: EPOSTA });
     const ikinci = link().token;
     expect((await post('/api/auth/register/complete', { token: ilk, fullName: 'Deniz Örnek', password: PAROLA })).statusCode).toBe(200);
     expect((await post('/api/auth/register/complete', { token: ikinci, fullName: 'Başka Biri', password: PAROLA })).statusCode).toBe(410);
@@ -108,34 +134,34 @@ describe('öğrenci kaydı', () => {
   it('kayıtlı numarada yanıt aynıdır; hesap sahibine parola bağlantısı, kapalı ya da başka e-postalı hesaba açıklama gider', async () => {
     await start();
     await sql`INSERT INTO users (email, full_name, role, student_no) VALUES (${EPOSTA}, 'Deniz Örnek', 'ogrenci', ${NO})`;
-    const res = await post('/api/auth/register', { studentNo: NO });
+    const res = await post('/api/auth/register', { email: EPOSTA });
     expect([res.statusCode, res.json()]).toEqual([200, { email: EPOSTA }]);
     expect(link().path).toBe('/parola');
     expect((await post('/api/auth/password-link', { token: link().token })).json()).toEqual({ email: EPOSTA, fullName: 'Deniz Örnek' });
 
     // Ayşe'nin numarası başka bir adresle kayıtlı
-    expect((await post('/api/auth/register', { studentNo: '202113709001' })).json()).toEqual({ email: '202113709001@baun.edu.tr' });
+    expect((await post('/api/auth/register', { email: '202113709001@baun.edu.tr' })).json()).toEqual({ email: '202113709001@baun.edu.tr' });
     expect(sent.at(-1)!.text).not.toContain('#');
     expect(sent.at(-1)!.text).not.toContain(AYSE);
 
     await sql`UPDATE users SET active = false WHERE student_no = ${NO}`;
-    await post('/api/auth/register', { studentNo: NO });
+    await post('/api/auth/register', { email: EPOSTA });
     expect(sent).toHaveLength(3);
     expect(sent.at(-1)!.text).not.toContain('#');
   });
 
   it('aynı numaraya saatte en çok 3 e-posta gider; gönderilemeyen e-posta söylenir', async () => {
     await start();
-    for (let i = 0; i < 3; i++) expect((await post('/api/auth/register', { studentNo: NO })).statusCode).toBe(200);
-    expect((await post('/api/auth/register', { studentNo: NO }, '', { 'x-forwarded-for': '203.0.113.7' })).statusCode).toBe(429);
+    for (let i = 0; i < 3; i++) expect((await post('/api/auth/register', { email: EPOSTA })).statusCode).toBe(200);
+    expect((await post('/api/auth/register', { email: EPOSTA }, '', { 'x-forwarded-for': '203.0.113.7' })).statusCode).toBe(429);
     expect(sent).toHaveLength(3);
     broken = true;
-    expect((await post('/api/auth/register', { studentNo: '202413709912' })).statusCode).toBe(502);
+    expect((await post('/api/auth/register', { email: '202413709912@baun.edu.tr' })).statusCode).toBe(502);
   });
 
   it('kampüs ağından (tek IP) kalabalık bir sınıf kaydolabilir', async () => {
     await start();
-    const all = await Promise.all(Array.from({ length: 60 }, (_, i) => post('/api/auth/register', { studentNo: String(202413709500 + i) })));
+    const all = await Promise.all(Array.from({ length: 60 }, (_, i) => post('/api/auth/register', { email: `${202413709500 + i}@baun.edu.tr` })));
     expect(all.every((r) => r.statusCode === 200)).toBe(true);
   });
 
@@ -146,7 +172,7 @@ describe('öğrenci kaydı', () => {
     await sql.end();
     await start({ PUBLIC_URL: '' });
     expect((await app.inject('/api/auth/config')).json()).toEqual({ mode: 'password', email: false });
-    expect((await post('/api/auth/register', { studentNo: NO })).statusCode).toBe(503);
+    expect((await post('/api/auth/register', { email: EPOSTA })).statusCode).toBe(503);
     expect((await post('/api/auth/forgot', { email: AYSE })).statusCode).toBe(503);
   });
 });

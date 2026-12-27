@@ -42,13 +42,13 @@ export async function createPasswordLink(sql: Sql, userId: string, hours = PASSW
   return { path: `/parola#${token}`, expiresAt: row!.expiresAt };
 }
 
-/** Öğrenci numarası için tek kullanımlık kayıt bağlantısı. Öncekiler de geçerli kalır: numarayı bilen biri öğrencinin bağlantısını bozamasın. */
-export async function createRegistration(sql: Sql, studentNo: string): Promise<{ path: string }> {
+/** Adres için tek kullanımlık kayıt bağlantısı; `studentNo` yalnız adresten belliyse doludur. Öncekiler de geçerli kalır: adresi bilen biri öğrencinin bağlantısını bozamasın. */
+export async function createRegistration(sql: Sql, email: string, studentNo: string | null): Promise<{ path: string }> {
   const token = newToken();
   await sql`DELETE FROM registrations WHERE expires_at <= now()`;
   await sql`
-    INSERT INTO registrations (token_hash, student_no, expires_at)
-    VALUES (${tokenHash(token)}, ${studentNo}, now() + ${REGISTRATION_HOURS} * interval '1 hour')`;
+    INSERT INTO registrations (token_hash, email, student_no, expires_at)
+    VALUES (${tokenHash(token)}, ${email}, ${studentNo}, now() + ${REGISTRATION_HOURS} * interval '1 hour')`;
   return { path: `/kayit#${token}` };
 }
 

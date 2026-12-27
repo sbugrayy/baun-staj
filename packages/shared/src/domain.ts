@@ -13,7 +13,11 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 /** Okulun öğrenci e-postası: öğrenci numarası + bu alan adı (Buğra, 2026-12-27). */
 export const STUDENT_EMAIL_DOMAIN = 'baun.edu.tr';
-export const studentEmail = (studentNo: string): string => `${studentNo}@${STUDENT_EMAIL_DOMAIN}`;
+/** Okul adresindeki öğrenci numarası; adres `rakamlar@baun.edu.tr` değilse null. */
+export const studentNoOf = (email: string): string | null => {
+  const [local, domain] = email.split('@');
+  return domain === STUDENT_EMAIL_DOMAIN && /^\d+$/.test(local!) ? local! : null;
+};
 
 export const APPLICATION_STATUSES = [
   'taslak',

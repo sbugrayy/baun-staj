@@ -1,4 +1,4 @@
-import { checkPersonName, checkStudentNo, type Role, studentEmail } from '@baun-staj/shared';
+import { checkPersonName, checkStudentNo, type Role, studentNoOf } from '@baun-staj/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from './app.js';
@@ -180,20 +180,26 @@ export async function registerAuth(app: FastifyInstance, deps: AppDeps): Promise
     mailPerAddress.take(address);
   };
 
-  // Öğrenci kaydı. Adres numaradan kurulur, istekten alınmaz: bağlantı yalnız o numaranın sahibine gider.
+  const requireStudentNo = (no: string) => {
+    const valid = checkStudentNo(no, deps.now().getFullYear());
+    if (!valid.ok) throw new HttpError(400, `Öğrenci numarası geçerli değil: ${valid.reason}`);
+  };
+
+  // Öğrenci kaydı. Okul adresinde numara adresten alınır, yani doğrulanmıştır; başka adreste öğrenci son adımda beyan eder.
   app.post('/api/auth/register', async (req) => {
-    const { studentNo } = z.object({ studentNo: z.string().trim().max(20) }).parse(req.body);
-    const valid = checkStudentNo(studentNo, deps.now().getFullYear());
-    if (!valid.ok || !/^\d+$/.test(studentNo)) throw new HttpError(400, `Öğrenci numarası geçerli değil: ${valid.ok ? 'yalnızca rakamdan oluşmalı' : valid.reason}`);
-    const email = studentEmail(studentNo);
+    const { email } = z.object({ email: z.string().trim().toLowerCase().email('Geçerli bir e-posta girin').max(200) }).parse(req.body);
+    // Öğrenci olarak açılan hesabın rolü değişmez; hoca yanlışlıkla kaydolursa davet edilemezdi
+    if (email.endsWith('@balikesir.edu.tr')) throw new HttpError(400, 'Akademisyen ve personel hesapları yönetici davetiyle açılır');
+    const studentNo = studentNoOf(email);
+    if (studentNo) requireStudentNo(studentNo);
     takeMail(req, email);
     mailPerDay.take('hepsi');
     const [user] = await sql<{ id: string; email: string; fullName: string; active: boolean }[]>`
       SELECT id, email, full_name AS "fullName", active FROM users WHERE student_no = ${studentNo} OR lower(email) = ${email}
       ORDER BY lower(email) = ${email} DESC LIMIT 1`;
     try {
-      // Yanıt her durumda aynıdır; numaranın kayıtlı olduğunu yalnız e-postanın sahibi öğrenir
-      if (!user) await accountMail.registration(email, (await createRegistration(sql, studentNo)).path);
+      // Yanıt her durumda aynıdır; adresin kayıtlı olduğunu yalnız e-postanın sahibi öğrenir
+      if (!user) await accountMail.registration(email, (await createRegistration(sql, email, studentNo)).path);
       else if (user.active && user.email.toLowerCase() === email) await accountMail.reset(user, (await createPasswordLink(sql, user.id, RESET_LINK_HOURS)).path);
       else await accountMail.registrationRefused(email);
     } catch (err) {
@@ -205,10 +211,10 @@ export async function registerAuth(app: FastifyInstance, deps: AppDeps): Promise
   });
 
   const registrant = async (t: string) => {
-    const [row] = await sql<{ studentNo: string }[]>`
-      SELECT student_no AS "studentNo" FROM registrations WHERE token_hash = ${tokenHash(t)} AND expires_at > now()`;
+    const [row] = await sql<{ email: string; studentNo: string | null }[]>`
+      SELECT email, student_no AS "studentNo" FROM registrations WHERE token_hash = ${tokenHash(t)} AND expires_at > now()`;
     if (!row) throw new HttpError(410, 'Kayıt bağlantısı geçersiz, kullanılmış ya da süresi dolmuş. Giriş sayfasından yeniden kaydolun.');
-    return { studentNo: row.studentNo, email: studentEmail(row.studentNo) };
+    return row;
   };
 
   app.post('/api/auth/register/verify', async (req) => {
@@ -220,10 +226,12 @@ export async function registerAuth(app: FastifyInstance, deps: AppDeps): Promise
   });
 
   app.post('/api/auth/register/complete', async (req, reply) => {
-    const body = z.object({ token, password, fullName: z.string().trim().max(120) }).parse(req.body);
+    const body = z.object({ token, password, fullName: z.string().trim().max(120), studentNo: z.string().trim().max(20).nullish() }).parse(req.body);
     perIp.take(req.ip);
-    const { email, studentNo } = await registrant(body.token);
+    const { email, studentNo: verifiedNo } = await registrant(body.token);
     perIp.release(req.ip);
+    const studentNo = verifiedNo ?? body.studentNo ?? '';
+    requireStudentNo(studentNo);
     const name = checkPersonName(body.fullName);
     if (!name.ok) throw new HttpError(400, `Ad soyad geçerli değil: ${name.reason}`);
     const problem = passwordProblem(body.password, { email, studentNo });
@@ -233,7 +241,7 @@ export async function registerAuth(app: FastifyInstance, deps: AppDeps): Promise
       sql.begin(async (tx) => {
         const used = await tx`DELETE FROM registrations WHERE token_hash = ${tokenHash(body.token)} RETURNING 1`;
         if (!used.length) throw new HttpError(410, 'Bağlantı daha önce kullanılmış');
-        await tx`DELETE FROM registrations WHERE student_no = ${studentNo}`;
+        await tx`DELETE FROM registrations WHERE email = ${email}`;
         const [row] = await tx<{ id: string }[]>`
           INSERT INTO users (email, full_name, role, student_no, password_hash, password_set_at)
           VALUES (${email}, ${body.fullName.replace(/\s+/g, ' ')}, 'ogrenci', ${studentNo}, ${hash}, now()) RETURNING id`;

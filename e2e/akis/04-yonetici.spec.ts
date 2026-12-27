@@ -78,17 +78,16 @@ test('yönetici bağlantıyla parola belirler, paneli görür, hesap açar; kiş
   await expect(uye.getByRole('alert')).toContainText('Bağlantı geçersiz');
 });
 
-test('öğrenci numarasıyla kaydolur, parolasını unutunca e-postayla yeniler', async ({ browser }) => {
+test('öğrenci okul e-postasıyla kaydolur, parolasını unutunca e-postayla yeniler', async ({ browser }) => {
   const no = '202413709911';
   const eposta = `${no}@baun.edu.tr`;
   const page = await (await browser.newContext()).newPage();
   await page.goto('/');
   await page.getByRole('button', { name: 'Öğrenci kaydı' }).click();
-  await page.getByLabel('Öğrenci numarası').fill('202412345001');
+  await page.getByLabel('E-posta').fill('202412345001@baun.edu.tr');
   await page.getByRole('button', { name: 'Kayıt bağlantısı gönder' }).click();
   await expect(page.getByRole('alert')).toContainText('13709');
-  await page.getByLabel('Öğrenci numarası').fill(no);
-  await expect(page.locator('.login-card')).toContainText(eposta);
+  await page.getByLabel('E-posta').fill(eposta);
   await page.getByRole('button', { name: 'Kayıt bağlantısı gönder' }).click();
   await expect(page.getByRole('status')).toContainText('spam');
 
@@ -112,6 +111,26 @@ test('öğrenci numarasıyla kaydolur, parolasını unutunca e-postayla yeniler'
 
   await page.goto(kayit);
   await expect(page.getByRole('alert')).toContainText('geçersiz');
+});
+
+test('öğrenci kendi e-postasıyla kaydolur, numarasını son adımda yazar', async ({ browser }) => {
+  const eposta = 'kendi.adresi@ornek.com';
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Öğrenci kaydı' }).click();
+  await page.getByLabel('E-posta').fill(eposta);
+  await page.getByRole('button', { name: 'Kayıt bağlantısı gönder' }).click();
+  await expect(page.getByRole('status')).toContainText(eposta);
+  await page.goto(await epostadakiBaglanti(eposta));
+  await page.getByLabel('Ad soyad').fill('Ece Örnek');
+  await page.getByLabel('Öğrenci numarası').fill('202113709001');
+  await page.getByLabel('Yeni parola', { exact: true }).fill(PAROLA);
+  await page.getByLabel('Yeni parola (tekrar)').fill(PAROLA);
+  await page.getByRole('button', { name: 'Kaydı tamamla ve gir' }).click();
+  await expect(page.getByRole('alert')).toContainText('başka bir hesapta kayıtlı');
+  await page.getByLabel('Öğrenci numarası').fill('202413709912');
+  await page.getByRole('button', { name: 'Kaydı tamamla ve gir' }).click();
+  await expect(page.getByRole('link', { name: 'Ece Örnek' })).toBeVisible();
 });
 
 test('oturum anahtarı başka tarayıcıda da kullanılamaz hale gelir: çıkış sunucuda biter', async ({ browser }) => {

@@ -1,12 +1,10 @@
-import { STUDENT_EMAIL_DOMAIN, studentEmail } from '@baun-staj/shared';
+import { STUDENT_EMAIL_DOMAIN } from '@baun-staj/shared';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, errorText } from '../api';
 import { useSession } from '../session';
 import { LoginCard } from './Login';
 import { NewPassword } from './Password';
-
-const NUMBER = /^\d{12}$/;
 
 /** Giriş kartında e-postayla bağlantı isteme: form, ardından "e-postanıza bakın" ekranı. */
 function LinkRequest({ title, intro, sent, onSubmit, onBack, button, children }: {
@@ -63,23 +61,22 @@ function LinkRequest({ title, intro, sent, onSubmit, onBack, button, children }:
 }
 
 export function RegisterRequest({ onBack }: { onBack: () => void }) {
-  const [studentNo, setStudentNo] = useState('');
   const [email, setEmail] = useState('');
-  const no = studentNo.trim();
+  const [sent, setSent] = useState('');
   return (
     <LinkRequest
       title="Öğrenci kaydı"
-      intro="Numaranızı yazın; okul e-postanıza kaydı tamamlayacağınız bir bağlantı gönderelim."
+      intro="E-postanızı yazın; kaydı tamamlayacağınız bir bağlantı gönderelim."
       button="Kayıt bağlantısı gönder"
-      sent={email && <><strong>{email}</strong> adresine bir bağlantı gönderdik. Bağlantıyı açıp adınızı ve parolanızı girince kaydınız tamamlanır.</>}
-      onSubmit={async () => setEmail((await api.post<{ email: string }>('/api/auth/register', { studentNo: no })).email)}
+      sent={sent && <><strong>{sent}</strong> adresine bir bağlantı gönderdik. Bağlantıyı açıp bilgilerinizi ve parolanızı girince kaydınız tamamlanır.</>}
+      onSubmit={async () => setSent((await api.post<{ email: string }>('/api/auth/register', { email })).email)}
       onBack={onBack}
     >
       <label>
-        Öğrenci numarası
-        <input inputMode="numeric" autoComplete="off" pattern="\s*\d{12}\s*" title="12 haneli öğrenci numaranız" value={studentNo} onChange={(e) => setStudentNo(e.target.value)} required autoFocus />
+        E-posta
+        <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
       </label>
-      <p className="muted small-print">Bağlantının gideceği adres: {NUMBER.test(no) ? <strong>{studentEmail(no)}</strong> : `numaranız@${STUDENT_EMAIL_DOMAIN}`}</p>
+      <p className="muted small-print">Okul e-postanız (numaranız@{STUDENT_EMAIL_DOMAIN}) ya da kendi e-postanız olabilir. Girişte bu adresi kullanırsınız.</p>
       <p className="muted small-print">Akademisyenler ve staj bürosu kaydolmaz; hesapları yönetici davetiyle açılır.</p>
     </LinkRequest>
   );
@@ -108,12 +105,13 @@ export function ForgotPassword({ initial, onBack }: { initial: string; onBack: (
   );
 }
 
-/** Öğrencinin okul e-postasına giden tek kullanımlık bağlantı: /kayit#ANAHTAR */
+/** Öğrencinin e-postasına giden tek kullanımlık bağlantı: /kayit#ANAHTAR */
 export function CompleteRegistration() {
   const { refresh } = useSession();
   const navigate = useNavigate();
   const [token] = useState(() => window.location.hash.slice(1));
-  const [owner, setOwner] = useState<{ email: string; studentNo: string } | null>(null);
+  const [owner, setOwner] = useState<{ email: string; studentNo: string | null } | null>(null);
+  const [studentNo, setStudentNo] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
@@ -125,7 +123,7 @@ export function CompleteRegistration() {
       setError('Bağlantı eksik. E-postadaki bağlantının tamamını açın.');
       return;
     }
-    api.post<{ email: string; studentNo: string }>('/api/auth/register/verify', { token }).then(setOwner).catch((e) => setError(errorText(e)));
+    api.post<{ email: string; studentNo: string | null }>('/api/auth/register/verify', { token }).then(setOwner).catch((e) => setError(errorText(e)));
   }, [token]);
 
   const submit = async (e: FormEvent) => {
@@ -133,7 +131,7 @@ export function CompleteRegistration() {
     setBusy(true);
     setError('');
     try {
-      await api.post('/api/auth/register/complete', { token, fullName, password });
+      await api.post('/api/auth/register/complete', { token, fullName, password, studentNo: owner?.studentNo ?? studentNo.trim() });
       navigate('/', { replace: true });
       await refresh();
     } catch (err) {
@@ -147,7 +145,13 @@ export function CompleteRegistration() {
       {owner && (
         <form className="login-form" onSubmit={submit}>
           <p>
-            <strong>{owner.studentNo}</strong> numarası için kaydınızı tamamlayın.
+            {owner.studentNo ? (
+              <>
+                <strong>{owner.studentNo}</strong> numarası için kaydınızı tamamlayın.
+              </>
+            ) : (
+              'Kaydınızı tamamlayın.'
+            )}
           </p>
           {/* Parola yöneticisi parolayı doğru hesapla kaydetsin */}
           <input type="email" autoComplete="username" value={owner.email} readOnly aria-label="E-posta" />
@@ -155,6 +159,12 @@ export function CompleteRegistration() {
             Ad soyad
             <input autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={120} required autoFocus />
           </label>
+          {!owner.studentNo && (
+            <label>
+              Öğrenci numarası
+              <input inputMode="numeric" autoComplete="off" pattern="\s*\d{12}\s*" title="12 haneli öğrenci numaranız" value={studentNo} onChange={(e) => setStudentNo(e.target.value)} required />
+            </label>
+          )}
           <NewPassword value={password} repeat={repeat} onValue={setPassword} onRepeat={setRepeat} />
           <button className="btn primary wide" disabled={busy || !password || password !== repeat}>
             Kaydı tamamla ve gir
