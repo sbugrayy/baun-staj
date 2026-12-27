@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| (bu PR) | Belgeler yeni sunucuya göre güncellendi | Önce GitHub secret'ları Oracle'a çevrilmeli (`docs/kurulum.md` 7) |
+| #45 | Belgeler yeni sunucuya göre güncellendi | Önce GitHub secret'ları Oracle'a çevrilmeli (`docs/kurulum.md` 7) |
 
 ## Canlı (https://staj.bugrayildirim.tr, Oracle `130.162.62.55`, `~/baun-staj`)
 
