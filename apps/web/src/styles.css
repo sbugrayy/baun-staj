@@ -529,6 +529,9 @@ details.card summary { list-style-position: inside; }
 .login-form .btn.wide { margin-top: 0; }
 .login-form p { margin: 0; }
 .login-form.narrow { max-width: 26rem; }
+.login-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; }
+.link-button { background: none; border: 0; padding: 0.4rem 0; font: inherit; color: var(--pen); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
+.login-back { margin-top: 0.6rem; }
 .login-form + .notice { margin-top: 1.2rem; }
 .count-list { margin: 0; }
 .count-list div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }

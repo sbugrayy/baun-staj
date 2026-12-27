@@ -4,6 +4,7 @@ import { api, errorText } from '../api';
 import { Logo } from '../components/Logo';
 import { Landing } from '../landing/Landing';
 import { useSession } from '../session';
+import { ForgotPassword, RegisterRequest } from './Registration';
 
 /** Telefonda klavye kendiliğinden açılıp sayfayı örtmesin. */
 const canHover = window.matchMedia('(hover: hover)').matches;
@@ -37,6 +38,8 @@ export function Login() {
   const { refresh } = useSession();
   const [users, setUsers] = useState<MockUser[]>([]);
   const [mode, setMode] = useState('');
+  const [canMail, setCanMail] = useState(false);
+  const [view, setView] = useState<'giris' | 'kayit' | 'unuttum'>('giris');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,9 +47,10 @@ export function Login() {
 
   useEffect(() => {
     api
-      .get<{ mode: string }>('/api/auth/config')
+      .get<{ mode: string; email: boolean }>('/api/auth/config')
       .then(async (c) => {
         setMode(c.mode);
+        setCanMail(c.email);
         if (c.mode === 'mock') setUsers(await api.get<MockUser[]>('/api/auth/mock-users'));
       })
       .catch((e) => setError(errorText(e)));
@@ -68,6 +72,14 @@ export function Login() {
     e.preventDefault();
     void enter('/api/auth/login', { email, password });
   };
+
+  const back = () => {
+    setView('giris');
+    setError('');
+  };
+  if (view !== 'giris') {
+    return <Landing login={view === 'kayit' ? <RegisterRequest onBack={back} /> : <ForgotPassword initial={email} onBack={back} />} />;
+  }
 
   return (
     <Landing
@@ -92,7 +104,18 @@ export function Login() {
               <button className="btn primary wide" disabled={busy}>
                 {busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
               </button>
-              <p className="muted small-print">Hesabınız yoksa ya da parolanızı unuttuysanız sistem yöneticisinden parola bağlantısı isteyin.</p>
+              {canMail ? (
+                <div className="login-links">
+                  <button type="button" className="link-button" onClick={() => setView('unuttum')}>
+                    Parolamı unuttum
+                  </button>
+                  <button type="button" className="link-button" onClick={() => setView('kayit')}>
+                    Öğrenci kaydı
+                  </button>
+                </div>
+              ) : (
+                <p className="muted small-print">Hesabınız yoksa ya da parolanızı unuttuysanız sistem yöneticisinden parola bağlantısı isteyin.</p>
+              )}
             </form>
           )}
           {mode === 'mock' && (

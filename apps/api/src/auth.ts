@@ -1,12 +1,12 @@
-import type { Role } from '@baun-staj/shared';
+import { checkPersonName, checkStudentNo, type Role, studentEmail } from '@baun-staj/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { Config } from './config.js';
-import type { Sql } from './db.js';
-import { logAccount } from './lib/accounts.js';
+import type { AppDeps } from './app.js';
+import { createPasswordLink, createRegistration, logAccount, RESET_LINK_HOURS, uniqueAccount } from './lib/accounts.js';
 import { forbidden, HttpError } from './lib/http.js';
 import { hashPassword, newToken, PASSWORD_MAX, passwordProblem, tokenHash, verifyPassword } from './lib/password.js';
 import { AttemptLimiter } from './lib/rate-limit.js';
+import { AccountMailer } from './mail/account-mail.js';
 
 export interface SessionUser {
   id: string;
@@ -28,6 +28,7 @@ declare module 'fastify' {
 const COOKIE = 'staj_sid';
 const SESSION_HOURS = 12;
 const WINDOW_MS = 15 * 60_000;
+const HOUR_MS = 60 * 60_000;
 const BAD_LOGIN = 'E-posta ya da parola hatalı';
 
 export function requireUser(req: FastifyRequest, ...roles: Role[]): SessionUser {
@@ -45,9 +46,17 @@ export function requireAdmin(req: FastifyRequest): SessionUser {
 
 const password = z.string().min(1).max(PASSWORD_MAX);
 
-export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config): Promise<void> {
+export async function registerAuth(app: FastifyInstance, deps: AppDeps): Promise<void> {
+  const { sql, cfg } = deps;
+  const accountMail = new AccountMailer(cfg, deps.mailer!);
   const perAccount = new AttemptLimiter(8, WINDOW_MS);
   const perIp = new AttemptLimiter(40, WINDOW_MS);
+
+  // Herkese açık e-posta istekleri. IP sınırı geniş: kampüste bütün sınıf aynı adresten çıkar.
+  const mailPerAddress = new AttemptLimiter(3, HOUR_MS);
+  const mailPerIp = new AttemptLimiter(100, HOUR_MS);
+  // Gmail günde ~500 e-posta gönderir; kayıt istekleri staj bürosu gönderiminin payını tüketmesin
+  const mailPerDay = new AttemptLimiter(300, 24 * HOUR_MS);
 
   app.decorateRequest('user', null);
 
@@ -97,7 +106,7 @@ export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config):
     return { ok: true };
   });
 
-  app.get('/api/auth/config', async () => ({ mode: cfg.AUTH_MODE }));
+  app.get('/api/auth/config', async () => ({ mode: cfg.AUTH_MODE, email: accountMail.ready }));
 
   app.post('/api/auth/login', async (req, reply) => {
     const body = z.object({ email: z.string().trim().toLowerCase().max(200), password }).parse(req.body);
@@ -123,7 +132,7 @@ export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config):
       SELECT u.id, u.email, u.full_name AS "fullName", u.student_no AS "studentNo"
       FROM password_links l JOIN users u ON u.id = l.user_id
       WHERE l.token_hash = ${tokenHash(token)} AND l.expires_at > now() AND u.active`;
-    if (!row) throw new HttpError(410, 'Bağlantı geçersiz, kullanılmış ya da süresi dolmuş. Yöneticiden yeni bağlantı isteyin.');
+    if (!row) throw new HttpError(410, 'Bağlantı geçersiz, kullanılmış ya da süresi dolmuş. Giriş sayfasındaki "Parolamı unuttum" ile yenisini isteyin.');
     return row;
   };
   const token = z.string().min(1).max(200);
@@ -154,6 +163,99 @@ export async function registerAuth(app: FastifyInstance, sql: Sql, cfg: Config):
     });
     await logAccount(sql, user.id, 'parola_belirlendi', { ip: req.ip });
     await startSession(req, reply, user.id);
+    return { ok: true };
+  });
+
+  /** Herkese açık uçlardan e-posta istenmeden önce: kapalıysa 503, sınır dolduysa 429. */
+  const takeMail = (req: FastifyRequest, address: string) => {
+    if (!accountMail.ready) throw new HttpError(503, 'E-posta gönderimi şu an kapalı; sistem yöneticisine başvurun');
+    mailPerIp.take(req.ip);
+    mailPerAddress.take(address);
+  };
+
+  // Öğrenci kaydı. Adres numaradan kurulur, istekten alınmaz: bağlantı yalnız o numaranın sahibine gider.
+  app.post('/api/auth/register', async (req) => {
+    const { studentNo } = z.object({ studentNo: z.string().trim().max(20) }).parse(req.body);
+    const valid = checkStudentNo(studentNo, deps.now().getFullYear());
+    if (!valid.ok || !/^\d+$/.test(studentNo)) throw new HttpError(400, `Öğrenci numarası geçerli değil: ${valid.ok ? 'yalnızca rakamdan oluşmalı' : valid.reason}`);
+    const email = studentEmail(studentNo);
+    takeMail(req, email);
+    mailPerDay.take('hepsi');
+    const [user] = await sql<{ id: string; email: string; fullName: string; active: boolean }[]>`
+      SELECT id, email, full_name AS "fullName", active FROM users WHERE student_no = ${studentNo} OR lower(email) = ${email}
+      ORDER BY lower(email) = ${email} DESC LIMIT 1`;
+    try {
+      // Yanıt her durumda aynıdır; numaranın kayıtlı olduğunu yalnız e-postanın sahibi öğrenir
+      if (!user) await accountMail.registration(email, (await createRegistration(sql, studentNo)).path);
+      else if (user.active && user.email.toLowerCase() === email) await accountMail.reset(user, (await createPasswordLink(sql, user.id, RESET_LINK_HOURS)).path);
+      else await accountMail.registrationRefused(email);
+    } catch (err) {
+      req.log.error({ err }, 'Kayıt e-postası gönderilemedi');
+      mailPerAddress.release(email);
+      throw new HttpError(502, 'E-posta gönderilemedi. Biraz sonra yeniden deneyin.');
+    }
+    return { email };
+  });
+
+  const registrant = async (t: string) => {
+    const [row] = await sql<{ studentNo: string }[]>`
+      SELECT student_no AS "studentNo" FROM registrations WHERE token_hash = ${tokenHash(t)} AND expires_at > now()`;
+    if (!row) throw new HttpError(410, 'Kayıt bağlantısı geçersiz, kullanılmış ya da süresi dolmuş. Giriş sayfasından yeniden kaydolun.');
+    return { studentNo: row.studentNo, email: studentEmail(row.studentNo) };
+  };
+
+  app.post('/api/auth/register/verify', async (req) => {
+    const body = z.object({ token }).parse(req.body);
+    perIp.take(req.ip);
+    const found = await registrant(body.token);
+    perIp.release(req.ip);
+    return found;
+  });
+
+  app.post('/api/auth/register/complete', async (req, reply) => {
+    const body = z.object({ token, password, fullName: z.string().trim().max(120) }).parse(req.body);
+    perIp.take(req.ip);
+    const { email, studentNo } = await registrant(body.token);
+    perIp.release(req.ip);
+    const name = checkPersonName(body.fullName);
+    if (!name.ok) throw new HttpError(400, `Ad soyad geçerli değil: ${name.reason}`);
+    const problem = passwordProblem(body.password, { email, studentNo });
+    if (problem) throw new HttpError(400, problem);
+    const hash = await hashPassword(body.password);
+    const id = await uniqueAccount(() =>
+      sql.begin(async (tx) => {
+        const used = await tx`DELETE FROM registrations WHERE token_hash = ${tokenHash(body.token)} RETURNING 1`;
+        if (!used.length) throw new HttpError(410, 'Bağlantı daha önce kullanılmış');
+        await tx`DELETE FROM registrations WHERE student_no = ${studentNo}`;
+        const [row] = await tx<{ id: string }[]>`
+          INSERT INTO users (email, full_name, role, student_no, password_hash, password_set_at)
+          VALUES (${email}, ${body.fullName.replace(/\s+/g, ' ')}, 'ogrenci', ${studentNo}, ${hash}, now()) RETURNING id`;
+        return row!.id;
+      }),
+    );
+    await logAccount(sql, id, 'kayit_oldu', { ip: req.ip });
+    await startSession(req, reply, id);
+    return { ok: true };
+  });
+
+  app.post('/api/auth/forgot', async (req) => {
+    const { email } = z.object({ email: z.string().trim().toLowerCase().email('Geçerli bir e-posta girin').max(200) }).parse(req.body);
+    takeMail(req, email);
+    // Yanıt beklemeden döner: ne içeriği ne süresi e-postanın kayıtlı olup olmadığını belli eder
+    const send = async () => {
+      const [user] = await sql<{ id: string; email: string; fullName: string }[]>`
+        SELECT id, email, full_name AS "fullName" FROM users WHERE lower(email) = ${email} AND active`;
+      if (!user) return;
+      try {
+        mailPerDay.take('hepsi');
+        await accountMail.reset(user, (await createPasswordLink(sql, user.id, RESET_LINK_HOURS)).path);
+        await logAccount(sql, user.id, 'parola_yenileme_istendi', { ip: req.ip });
+      } catch (err) {
+        req.log.error({ err }, 'Parola e-postası gönderilemedi');
+        await logAccount(sql, user.id, 'eposta_gonderilemedi', { ip: req.ip });
+      }
+    };
+    void send().catch((err) => req.log.error({ err }, 'Parola yenileme isteği işlenemedi'));
     return { ok: true };
   });
 

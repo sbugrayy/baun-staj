@@ -53,6 +53,7 @@ const UCLAR: [method: string, url: string, izinli: Kisi[]][] = [
   ['POST', '/api/admin/users', []],
   ['PUT', `/api/admin/users/${X}`, []],
   ['POST', `/api/admin/users/${X}/link`, []],
+  ['POST', `/api/admin/users/${X}/invite`, []],
   ['POST', `/api/admin/users/${X}/active`, []],
   ['POST', '/api/auth/password', HEPSI],
   ['GET', '/api/notifications', HEPSI],

@@ -9,7 +9,7 @@ import type { Config } from './config.js';
 import type { Sql } from './db.js';
 import { HttpError } from './lib/http.js';
 import type { LlmProvider } from './llm/types.js';
-import type { Mailer } from './mail/mailer.js';
+import { createMailer, type Mailer } from './mail/mailer.js';
 import type { Embedder, Reranker } from './assistant/embeddings.js';
 import { adminRoutes } from './routes/admin.js';
 import { applicationRoutes } from './routes/applications.js';
@@ -42,7 +42,7 @@ export interface AppDeps {
   now: () => Date;
   /** Dış istekler (takvim sayfası); testlerde sahtesi verilir. */
   fetchImpl?: typeof fetch;
-  /** Staj bürosu e-postası; verilmezse SMTP ayarına göre seçilir (testlerde sahtesi). */
+  /** E-posta gönderici; verilmezse SMTP ayarına göre seçilir (testlerde sahtesi). */
   mailer?: Mailer;
   /** Telegram istemcisi; verilmezse TELEGRAM_BOT_TOKEN'a göre seçilir (testlerde sahtesi). */
   telegram?: TelegramClient;
@@ -62,6 +62,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // API yalnız öndeki Caddy (geliştirmede Vite) üzerinden erişilir: istemci IP'si ve HTTPS bilgisi ondan alınır
     trustProxy: (_address, hop) => hop < 1,
   });
+
+  deps.mailer ??= createMailer(deps.cfg, (m) => app.log.info(m));
 
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: deps.cfg.MAX_UPLOAD_MB * 1024 * 1024, files: 1 } });
@@ -101,7 +103,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await Promise.all([checks.stop(), reviews.stop()]);
   });
 
-  await registerAuth(app, deps.sql, deps.cfg);
+  await registerAuth(app, deps);
   await metaRoutes(app, deps);
   await applicationRoutes(app, deps);
   await calendarRoutes(app, deps);

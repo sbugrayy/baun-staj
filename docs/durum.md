@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #40 | Asistan arayüzü yeni tasarımda, "Girişe dön" en üste çıkar, sekme başlığı "Baun Ceng Staj" | Elle adım yok; birleşmesini Buğra onayladı (2026-12-27) |
+| #41 | Öğrencinin kendi kaydı, akademisyen daveti, "Parolamı unuttum" (göç `015_ogrenci_kaydi`) | VPS `.env`'inde `PUBLIC_URL` dolu olmalı; gerçek `@baun.edu.tr` kutusuna ulaşma denenmedi |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -82,4 +82,5 @@ E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 
 #37 yeni tasarım (responsive arayüz, 3D açılış sayfası), tasarım skill'leri, Tailscale Funnel düzeni, Sheets aktarımı süzgeçten
 bağımsız, canlı denemede bulunan üç inceleme kusuru (E07, E09, D07/D13) ·
 #38 sol üstte ve sekme simgesinde üniversitenin logosu ·
-#39 site rehberi, koyu tema, telefonda açılış takviminin yazıya binmesi.
+#39 site rehberi, koyu tema, telefonda açılış takviminin yazıya binmesi ·
+#40 asistan arayüzü yeni tasarımda, "Girişe dön" en üste çıkar, sekme başlığı "Baun Ceng Staj".

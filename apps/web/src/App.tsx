@@ -16,6 +16,7 @@ import { Login } from './pages/Login';
 import { Logbooks } from './pages/Logbooks';
 import { Notifications } from './pages/Notifications';
 import { Account, SetPassword } from './pages/Password';
+import { CompleteRegistration } from './pages/Registration';
 import { SampleTemplates } from './pages/SampleTemplates';
 import { useSession } from './session';
 import { Tour, TourInvite } from './tour/Tour';
@@ -47,6 +48,7 @@ export function App() {
   if (loading) return <div className="center muted">Yükleniyor…</div>;
   // Bağlantı başka biri için olabilir: açık oturum varken de parola belirleme ekranı gelir
   if (pathname === '/parola') return <SetPassword />;
+  if (pathname === '/kayit') return <CompleteRegistration />;
   if (!user) return <Login />;
 
   return (
