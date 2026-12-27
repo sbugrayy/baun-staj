@@ -1,8 +1,16 @@
-# Alan adı + otomatik HTTPS (Caddy / Let's Encrypt). 80 ve 443 boş olmalı.
-# Kullanım: SITE_ADDRESS=staj.ornekalan.com ve COOKIE_SECURE boş, sonra
-#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+# Kendi alan adında HTTPS. Sertifika ve 80/443 sunucudaki ortak Caddy'dedir (infra/kapi/Caddyfile), böylece aynı
+# sunucuda başka uygulamalar da kendi alt adıyla çalışır. Bu uygulama yalnız sunucunun içinden erişilir.
+# Açmak için .env'e yazın (docs/kurulum.md → 8); otomatik dağıtım da bu ayarı kullanır:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
+#   HTTPS_ADRESI=staj.ornekalan.com
+#   HTTP_PORT=8080
 services:
+  api:
+    environment:
+      COOKIE_SECURE: "true"
+      PUBLIC_URL: https://${HTTPS_ADRESI:?HTTPS_ADRESI .env dosyasinda ayarlanmali}
   web:
+    # 8081: ziyaretçinin gerçek IP'sini önündeki Caddy'nin başlıklarından alan adres (infra/Caddyfile).
+    # 127.0.0.1 şart: port dışarı açılırsa bu başlıklar uydurulabilir.
     ports: !override
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:${HTTP_PORT:-8080}:8081"

@@ -60,9 +60,8 @@ Sonra adrese göre **birini** seçin:
   sed -i "s|^HTTP_PORT=.*|HTTP_PORT=8080|" .env
   ```
   Uygulama `http://SUNUCU_IP:8080` adresinden açılır.
-- **Alan adı varsa ve 80/443 boşsa:** DNS'te A kaydını VPS IP'sine yönlendirin,
-  `sed -i "s|^SITE_ADDRESS=.*|SITE_ADDRESS=staj.ornekalan.com|" .env` yazın ve 6. adımda komutlara
-  `-f docker-compose.yml -f docker-compose.https.yml` ekleyin. Caddy sertifikayı kendisi alır.
+- **Kendi alan adınızla (HTTPS, önerilen):** sunucudaki ortak Caddy 80 ve 443'ü alır, uygulama yalnız içeriden 8080'i dinler.
+  Kurulumu 8. bölümde (3, 4 ve 7. adımlar).
 
 ## 5. Evren API anahtarı
 
@@ -370,3 +369,79 @@ satır sonları kendiliğinden düzeltilir. İş günlüğündeki "Anahtar parma
 Anahtarı iptal etmek için `~/.ssh/authorized_keys`'ten `github-deploy-baun-staj` satırını silin.
 Sunucudaki çalışma kopyasında elle değişiklik varsa `git merge --ff-only` durur ve iş kırmızı biter; `git status` ile
 bakıp temizleyin (`.env` git'te olmadığından etkilenmez).
+
+## 8. Oracle'a taşıma ve `staj.bugrayildirim.tr`
+
+Karar (Buğra, 2026-12-27): uygulama `157.173.119.163`'ten Oracle sunucusuna taşınır ve `https://staj.bugrayildirim.tr`
+adresinden açılır. Game jam uygulaması da sonra aynı sunucuya, `jam.bugrayildirim.tr`'ye taşınacak; bu yüzden 80 ve 443 bu
+projenin değil, sunucuya kurulu ortak bir Caddy'nindir (`infra/kapi/Caddyfile`). Uygulama yalnız `127.0.0.1:8080`'i dinler.
+
+Oracle sunucusu (2026-12-27): Ubuntu 24.04, ARM (`aarch64`), 11 GB bellek (8,3 GB kullanılabilir), 89 GB boş disk, 80 ve 443 boş,
+kullanıcı `ubuntu`. **25565'teki Minecraft (`java`) çalışmaya devam etmeli:** durdurmayın, sunucuyu yeniden başlatmayın,
+güvenlik duvarı kurallarını topluca silip yeniden yüklemeyin (`iptables -F`, `iptables-restore`, `ufw enable`).
+
+Yedekle taşıma ve ortak Caddy düzeni aynı makinede iki Compose projesiyle denendi; Oracle'da, ARM'da ve gerçek sertifikayla
+denenmedi. Komutlarda `<yedek adı>` 5. adımın çıktısıdır.
+
+1. **Oracle ağı** (panel). *Subnet → Security List → Add Ingress Rules*: kaynak `0.0.0.0/0`, TCP, hedef port `80,443`. Var olan
+   kuralları silmeyin. Sunucunun genel IP'si *Reserved* değilse sunucu durdurulup açılınca değişebilir.
+2. **DNS** (METUnic, alan adı aktif olunca). *Alan Adlarım → DNS → DNS Kayıtları*: ad `staj`, tür `A`, değer Oracle'ın genel
+   IP'si. `getent hosts staj.bugrayildirim.tr` bu IP'yi yazmadan 7. adıma geçmeyin; sertifika alınamaz.
+3. **Sunucunun güvenlik duvarı** (Oracle). Oracle'ın Ubuntu imajı SSH dışındaki portları kapatır. İlk komut kuralı hemen, ikincisi
+   yeniden başlatmalar için dosyaya ekler:
+   ```bash
+   sudo iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -j ACCEPT
+   sudo cp /etc/iptables/rules.v4 /etc/iptables/rules.v4.yedek
+   sudo sed -i '0,/^-A INPUT/s//-A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT\n-A INPUT/' /etc/iptables/rules.v4
+   sudo iptables-restore --test < /etc/iptables/rules.v4 && grep -n 'dports 80,443' /etc/iptables/rules.v4
+   ```
+4. **Docker ve kod** (Oracle). Docker yoksa 1. bölümdeki gibi kurup oturumu yenileyin, sonra:
+   ```bash
+   git clone https://github.com/sbugrayy/baun-staj.git ~/baun-staj
+   ```
+5. **Eski sunucuyu durdurup yedek alın** (eski sunucu). Bundan sonra yazılan veri taşınmaz ve iki sunucu aynı Telegram botunu
+   dinleyemez; bu yüzden API kapalı kalır. Taşıma bitene kadar `main`'e PR birleştirmeyin, dağıtım eski API'yi yeniden açar.
+   ```bash
+   cd ~/baun-staj && docker compose stop api
+   docker compose exec yedek bash /yedek/yedekle.sh          # "Yedek alındı: <yedek adı>"
+   mkdir -m 700 ~/tasima
+   docker compose cp "yedek:/yedekler/<yedek adı>" ~/tasima/
+   cp .env ~/tasima/.env && chmod 600 ~/tasima/.env
+   ```
+   `~/tasima` klasörünü Oracle'da `~/tasima`'ya kopyalayın: Oracle'dan `scp -r ESKI_KULLANICI@157.173.119.163:tasima ~/` ya da
+   MobaXterm'in dosya paneliyle (gizli `.env` de gitmeli). İçinde anahtarlar ve kişisel veri var; repoya, sohbete ya da buluta koymayın.
+6. **Geri yükleyip başlatın** (Oracle):
+   ```bash
+   cd ~/baun-staj && cp ~/tasima/.env .env && chmod 600 .env
+   sed -i -E '/^(COMPOSE_FILE|HTTPS_ADRESI|HTTP_PORT|SITE_ADDRESS)=/d' .env
+   printf '\nCOMPOSE_FILE=docker-compose.yml:docker-compose.https.yml\nHTTPS_ADRESI=staj.bugrayildirim.tr\nHTTP_PORT=8080\n' >> .env
+   docker compose up -d db yedek
+   docker compose cp ~/tasima/<yedek adı> yedek:/yedekler/
+   docker compose run --rm geri-yukle <yedek adı> --yedeksiz   # yeni veritabanı boş; "Geri yüklendi" yazmalı
+   docker compose up -d --build
+   curl -s http://localhost:8080/api/health                    # {"ok":true,"llm":"openai-compatible",...}
+   ```
+   `geri-yukle` "bağlı istemci var" derse ilk otomatik yedek sürüyordur; birkaç saniye sonra yineleyin. `PUBLIC_URL` ve güvenli
+   çerez `HTTPS_ADRESI`'nden ayarlanır; `.env`'deki eski `PUBLIC_URL` satırı etkisizdir.
+7. **HTTPS kapısı** (Oracle). Caddy'yi [resmi apt deposundan](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) kurun, sonra
+   `~/baun-staj` içinde:
+   ```bash
+   sudo cp infra/kapi/Caddyfile /etc/caddy/Caddyfile
+   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+   sudo journalctl -u caddy --since -5min | grep -iE "certificate obtained|error"
+   curl -s https://staj.bugrayildirim.tr/api/health
+   ```
+   Dağıtım bu dosyayı kopyalamaz; değişirse komutları yineleyin.
+8. **Deneyin:** kampüs ağından ve telefon internetinden açın; giriş yapın, eski bir belgeyi indirin, "Parolamı unuttum"
+   e-postasındaki bağlantının `https://staj.bugrayildirim.tr` ile başladığına bakın. Sonra yönetici parolasını yenileyin
+   (eski adreste ağdan şifresiz geçti).
+9. **Otomatik dağıtımı çevirin:** 7. bölümdeki anahtar adımını Oracle'da yapıp (`ssh-keyscan`'e Oracle'ın IP'siyle) `VPS_HOST`,
+   `VPS_USER` (`ubuntu`), `VPS_SSH_KEY` ve varsa `VPS_KNOWN_HOSTS` secret'larını yenileyin; **Actions → Deploy → Run workflow** ile deneyin.
+10. **Temizlik:** iki sunucudaki `~/tasima` klasörünü silin. Eski sunucuda birkaç gün sonra `docker compose down` yeter
+    (`-v` eklemeyin: eski veri, taşımanın sorunsuz olduğundan emin olana kadar dursun). Oradaki diğer projelere dokunmayın.
+
+Geri dönmek için: Oracle'da `docker compose stop api`, eski sunucuda `docker compose start api`; site yine
+`http://157.173.119.163:8080`'dedir. Oracle'da o arada yazılan veri eski sunucuya geçmez.
+
+Site dışarıdan açılmıyorsa ama Oracle'ın içinden `curl -sI -H 'Host: staj.bugrayildirim.tr' http://localhost/` 308 dönüyorsa 1. adımdaki
+ağ kuralına ve 3. adımdaki güvenlik duvarına bakın.

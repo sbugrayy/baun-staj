@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #43 | Öğrenci okul e-postası dışındaki adreslerle de kaydolur (göç `016_her_epostayla_kayit`) | Elle adım yok |
+| (bu PR) | Kendi alan adında HTTPS düzeni ve Oracle'a taşıma adımları | Taşıma elle: `docs/kurulum.md` 8 |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -40,9 +40,10 @@ Son güncelleme: 2026-12-27.
 
 Backend (2026-12-24 taraması, öncelik sırasıyla):
 
-1. **HTTPS'i açmak:** düzen hazır (`docker-compose.tailscale.yml`, Tailscale Funnel; DuckDNS'in yerine geçti, çünkü kampüs
-   ağından DuckDNS açılmadı). Tailscale hesabı ve anahtarı Buğra'dan (`docs/kurulum.md` 6b). O zamana kadar parolalar ağda
-   şifresiz gider. Gerçek anahtarla ve kampüs ağından denenmedi.
+1. **Oracle'a taşıma ve HTTPS** (Buğra kararı, 2026-12-27): uygulama Oracle sunucusunda `https://staj.bugrayildirim.tr`
+   adresinden açılacak; adımlar `docs/kurulum.md` 8. Sunucu uygun (ARM, 80/443 boş).
+   Bekleyen: alan adının aktifleşmesi. Game jam uygulaması da oraya taşınacak; 80/443 ortak Caddy'de (`infra/kapi/Caddyfile`).
+   Taşınana kadar parolalar ağda şifresiz gider. Tailscale Funnel düzeni (6b) kullanılmadı, yedek seçenek olarak duruyor.
 2. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
 
 Frontend: tasarımı Buğra onayladı (2026-12-26); bilinen açık iş yok. Açılış takvimi gerçek telefonda düzeltmeden sonra denenmedi.
@@ -87,4 +88,5 @@ bağımsız, canlı denemede bulunan üç inceleme kusuru (E07, E09, D07/D13) ·
 #41 öğrencinin kendi kaydı, akademisyen daveti, "Parolamı unuttum" (göç `015_ogrenci_kaydi`; VPS `.env`'inde `PUBLIC_URL` dolu olmalı,
 kayıt e-postası gerçek `@baun.edu.tr` kutusuna ulaştı, spam'e düşmedi, 2026-12-27) ·
 #42 güvenlik sıkılaştırması: dosya okuma sınırları, öğrenci kotaları, EK-3 ile form karşılaştırması, giriş sınırı, nodemailer 10,
-API kök olmayan kullanıcıda, CSP (canlıda sahte bir belge ve test e-postası denenmeli).
+API kök olmayan kullanıcıda, CSP (canlıda sahte bir belge ve test e-postası denenmeli) ·
+#43 öğrenci okul e-postası dışındaki adreslerle de kaydolur (göç `016_her_epostayla_kayit`).
