@@ -1,4 +1,21 @@
-import { ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import {
+  ArrowUp,
+  BookOpen,
+  Calculator,
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  ChevronRight,
+  Eraser,
+  FileText,
+  type LucideIcon,
+  MailCheck,
+  NotebookPen,
+  ThumbsDown,
+  ThumbsUp,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { trDate } from '@baun-staj/shared';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -40,14 +57,38 @@ interface Msg {
   createdAt: string;
 }
 
-const EXAMPLES = [
-  'Yaz stajı başvuruları ne zaman?',
-  "6 Temmuz 2027'de başlarsam 20 iş günü ne zaman biter?",
-  'İşyeri Cumartesi çalışıyor, Cumartesi sayılır mı?',
-  'Ücretli stajda hangi evraklar gerekir?',
-  'Sicil fişini kim doldurur?',
-  'Staj defterine neler yazılmalı?',
+const EXAMPLES: [LucideIcon, string][] = [
+  [CalendarClock, 'Yaz stajı başvuruları ne zaman?'],
+  [CalendarCheck, "6 Temmuz 2027'de başlarsam 20 iş günü ne zaman biter?"],
+  [CalendarDays, 'İşyeri Cumartesi çalışıyor, Cumartesi sayılır mı?'],
+  [FileText, 'Ücretli stajda hangi evraklar gerekir?'],
+  [MailCheck, 'Sicil fişini kim doldurur?'],
+  [NotebookPen, 'Staj defterine neler yazılmalı?'],
 ];
+
+/** Uzun cevap ortasından değil, sorusundan başlayarak okunur. */
+export function showLastQuestion(root: HTMLElement, behavior: ScrollBehavior = 'instant') {
+  [...root.querySelectorAll('.bubble.me')].at(-1)?.scrollIntoView({ behavior, block: 'start' });
+}
+
+/** Süs: açılış sayfasındaki takvimin küçüğü. Beş hafta, ikinci haftada bir resmi tatil, sarı kutu 20. iş günü. */
+const HOLIDAY = 9;
+const LAST_DAY = 28;
+function DayTiles() {
+  return (
+    <div className="day-tiles" aria-hidden="true">
+      {Array.from({ length: 35 }, (_, i) => {
+        const off = i % 7 > 4 || i > LAST_DAY;
+        const kind = i === HOLIDAY ? 'holiday' : i === LAST_DAY ? 'last' : off ? 'off' : 'work';
+        return (
+          <span key={i} className={kind} style={{ animationDelay: `${i * 14}ms` }}>
+            {kind === 'last' && '20'}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
 
 /** **kalın** ve [1] kaynak işaretlerini React düğümlerine çevirir (HTML enjekte etmeden). */
 function inline(text: string, onCite: (n: number) => void): ReactNode[] {
@@ -99,20 +140,32 @@ function Answer({ text, onCite }: { text: string; onCite: (n: number) => void })
   );
 }
 
+/** "Başlangıç: 5 Temmuz 2027" gibi satırlarda sonucu etiketinden ayırır; uzun cümleler olduğu gibi kalır. */
+function HesapSatiri({ text }: { text: string }) {
+  const at = text.indexOf(': ');
+  if (at < 1 || at > 70) return <li>{text}</li>;
+  return (
+    <li>
+      {text.slice(0, at + 1)} <strong>{text.slice(at + 2)}</strong>
+    </li>
+  );
+}
+
 function HesapCard({ h }: { h: Hesap }) {
   return (
-    <div className={`hesap ${h.uyarilar.length ? 'has-warn' : ''}`}>
-      <strong>{h.baslik}</strong>
+    <div className="hesap">
+      <h3>{h.baslik}</h3>
       <ul>
         {h.satirlar.map((s, i) => (
-          <li key={i}>{s}</li>
-        ))}
-        {h.uyarilar.map((u, i) => (
-          <li key={`u${i}`} className="warn">
-            ⚠ {u}
-          </li>
+          <HesapSatiri key={i} text={s} />
         ))}
       </ul>
+      {h.uyarilar.map((u, i) => (
+        <p key={i} className="hesap-warn">
+          <TriangleAlert aria-label="Uyarı" />
+          <span>{u}</span>
+        </p>
+      ))}
     </div>
   );
 }
@@ -134,7 +187,11 @@ function AssistantMessage({ m, onFeedback }: { m: Msg; onFeedback: (v: -1 | 0 | 
       )}
       {m.meta.mode === 'llm' && hesaplar.length > 0 && (
         <details className="hesaplar" open={!!m.meta.unverifiedDates?.length}>
-          <summary>Sistemin hesabı ({hesaplar.length})</summary>
+          <summary>
+            <Calculator aria-hidden />
+            Sistemin hesabı ({hesaplar.length})
+            <ChevronRight className="chevron" aria-hidden />
+          </summary>
           {hesaplar.map((h, i) => (
             <HesapCard key={i} h={h} />
           ))}
@@ -142,10 +199,10 @@ function AssistantMessage({ m, onFeedback }: { m: Msg; onFeedback: (v: -1 | 0 | 
       )}
       {sources.length > 0 && !m.meta.unanswered && (
         <div className="sources">
-          <span className="muted">Kaynaklar:</span>
+          <span className="muted">Kaynaklar</span>
           {sources.map((s) => (
-            <button key={s.n} type="button" className={`source ${open === s.n ? 'active' : ''}`} onClick={() => cite(s.n)}>
-              {s.n}. {s.heading}
+            <button key={s.n} type="button" className={`source ${open === s.n ? 'active' : ''}`} aria-expanded={open === s.n} onClick={() => cite(s.n)}>
+              <b>{s.n}</b> <span>{s.heading}</span>
             </button>
           ))}
         </div>
@@ -170,10 +227,10 @@ function AssistantMessage({ m, onFeedback }: { m: Msg; onFeedback: (v: -1 | 0 | 
           {new Date(m.createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
         </small>
         <span className="fb">
-          <button type="button" className={m.feedback === 1 ? 'on' : ''} onClick={() => onFeedback(m.feedback === 1 ? 0 : 1)} title="İşe yaradı">
+          <button type="button" className={m.feedback === 1 ? 'on' : ''} onClick={() => onFeedback(m.feedback === 1 ? 0 : 1)} aria-pressed={m.feedback === 1} title="İşe yaradı">
             <ThumbsUp aria-label="İşe yaradı" />
           </button>
-          <button type="button" className={m.feedback === -1 ? 'on' : ''} onClick={() => onFeedback(m.feedback === -1 ? 0 : -1)} title="İşe yaramadı">
+          <button type="button" className={m.feedback === -1 ? 'on' : ''} onClick={() => onFeedback(m.feedback === -1 ? 0 : -1)} aria-pressed={m.feedback === -1} title="İşe yaramadı">
             <ThumbsDown aria-label="İşe yaramadı" />
           </button>
         </span>
@@ -195,7 +252,8 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [err, setErr] = useState<string | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const [confirming, setConfirming] = useState(false);
+  const chatRef = useRef<HTMLDivElement>(null);
   const onAnswerRef = useRef(onAnswer);
 
   useEffect(() => {
@@ -224,7 +282,7 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
   }, []);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (chatRef.current) showLastQuestion(chatRef.current, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
   }, [msgs, busy]);
 
   const send = async (text: string) => {
@@ -242,7 +300,7 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
     } catch (e) {
       setErr(errorText(e));
       setMsgs((m) => (m ?? []).filter((x) => x.id !== temp.id));
-      setQ(question);
+      setQ((draft) => draft || question);
     } finally {
       setBusy(false);
     }
@@ -258,6 +316,7 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
   };
 
   const clear = async () => {
+    setConfirming(false);
     try {
       await api.post('/api/assistant/clear');
       setMsgs([]);
@@ -270,39 +329,61 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
     <section className="assistant-chat">
       <div className="assistant-head">
         <h2>Staj asistanı</h2>
-        <div className="assistant-head-actions">
-          {user?.role === 'komisyon' && (
-            <Link className="btn small" to="/asistan/bilgi-tabani">
-              Bilgi tabanı
-            </Link>
-          )}
-          {!!msgs?.length && (
-            <button type="button" className="btn small" disabled={busy} onClick={() => void clear()}>
-              Sohbeti temizle
-            </button>
-          )}
-          <button type="button" className="assistant-close" onClick={onClose} aria-label="Kapat" title="Kapat">
-            <X aria-hidden />
+        {user?.role === 'komisyon' && (
+          <Link
+            className="head-btn"
+            to="/asistan/bilgi-tabani"
+            // Telefonda panel bütün ekranı kaplar; açılan sayfa altında kalmasın
+            onClick={() => window.matchMedia('(max-width: 640px)').matches && onClose()}
+          >
+            <BookOpen aria-hidden />
+            Bilgi tabanı
+          </Link>
+        )}
+        {!!msgs?.length && (
+          <button type="button" className="head-btn" disabled={busy} onClick={() => setConfirming(true)} aria-label="Sohbeti temizle" title="Sohbeti temizle">
+            <Eraser aria-hidden />
+          </button>
+        )}
+        <button type="button" className="head-btn" onClick={onClose} aria-label="Kapat" title="Kapat">
+          <X aria-hidden />
+        </button>
+      </div>
+      {confirming && (
+        <div className="assistant-confirm" role="alert">
+          <span>Bu sohbet silinsin mi?</span>
+          <button type="button" className="btn small danger" onClick={() => void clear()}>
+            Sil
+          </button>
+          <button type="button" className="btn small" autoFocus onClick={() => setConfirming(false)}>
+            Vazgeç
           </button>
         </div>
-      </div>
+      )}
 
-      <div className="chat">
+      <div className="chat" ref={chatRef}>
         {msgs === null && !err && <p className="muted">Yükleniyor…</p>}
         {msgs?.length === 0 && (
           <div className="chat-empty">
-            <p className="chat-disclaimer">
+            <div className="chat-hero">
+              <p>Stajınızla ilgili ne bilmek istersiniz?</p>
+              <DayTiles />
+            </div>
+            <ul className="examples" aria-label="Örnek sorular">
+              {EXAMPLES.map(([Icon, text]) => (
+                <li key={text}>
+                  <button type="button" onClick={() => void send(text)}>
+                    <Icon aria-hidden />
+                    <span>{text}</span>
+                    <ChevronRight className="chevron" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="chat-disclaimer muted">
               Staj yönergesi, bölüm kuralları, evrak ve SSS'ye dayanarak cevap verir. Tarihleri resmi tatil tablosu ve komisyonun onayladığı
               akademik takvimle hesaplar. Cevaplar resmi karar değildir; kesin karar staj komisyonunundur.
             </p>
-            <p>Örnek sorular:</p>
-            <div className="examples">
-              {EXAMPLES.map((e) => (
-                <button key={e} type="button" className="btn small" onClick={() => void send(e)}>
-                  {e}
-                </button>
-              ))}
-            </div>
           </div>
         )}
         {msgs?.map((m) =>
@@ -317,7 +398,9 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
         {busy && (
           <div className="bubble bot typing" role="status" aria-live="polite">
             <div className="typing-row">
-              <span className="typing-dots" aria-hidden="true">
+              <span className="typing-days" aria-hidden="true">
+                <span />
+                <span />
                 <span />
                 <span />
                 <span />
@@ -329,11 +412,14 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
             )}
           </div>
         )}
-        <div ref={endRef} />
       </div>
 
       <div className="assistant-foot">
-        {err && <p className="error">{err}</p>}
+        {err && (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        )}
         <form
           className="ask"
           onSubmit={(e) => {
@@ -344,9 +430,9 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
           <textarea
             value={q}
             maxLength={1000}
-            rows={2}
-            disabled={busy}
-            placeholder="Sorunuzu yazın. Ör. 5 Temmuz'da başlarsam Cumartesi dahil ne zaman biter?"
+            rows={1}
+            aria-label="Sorunuz"
+            placeholder="Sorunuzu yazın"
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -355,8 +441,8 @@ export function AssistantChat({ onClose, onBusyChange, onAnswer }: AssistantChat
               }
             }}
           />
-          <button type="submit" className="btn primary" disabled={busy || !q.trim()}>
-            Sor
+          <button type="submit" disabled={busy || !q.trim()} aria-label="Sor" title="Sor">
+            <ArrowUp aria-hidden />
           </button>
         </form>
         <p className="small-print muted">

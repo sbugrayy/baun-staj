@@ -72,6 +72,20 @@ for (const size of SIZES) {
   }
 }
 
+for (const size of [SIZES[0]!, SIZES[2]!]) {
+  test(`${size.name}: açılış sayfasında "Girişe dön" en üste çıkarır`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await expect(page).toHaveTitle('Baun Ceng Staj');
+    // Hareket paketi sayfayı uzatır; düğme o kurulduktan sonra da en üste götürmeli
+    await expect(page.locator('.landing.has-fx')).toBeVisible();
+    await page.getByRole('button', { name: 'Girişe dön' }).click();
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  });
+}
+
 test('telefon: menü açılır, sayfa seçilince kapanır', async ({ page }) => {
   await page.setViewportSize(SIZES[0]!);
   await login(page, 'komisyon@balikesir.edu.tr');

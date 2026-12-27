@@ -84,6 +84,25 @@ const problems = (page: Page) =>
     return [...new Set(found)];
   });
 
+/** Her parçası dolu örnek sohbet (AI cevabı deneme modunda gelmez). */
+const SOHBET = [
+  { id: 's', role: 'user', content: '6 Temmuz 2027 başlarsam ne zaman biter?', meta: {}, feedback: null, createdAt: '2026-12-27T09:00:00Z' },
+  {
+    id: 'c',
+    role: 'assistant',
+    content: 'Stajınız **3 Ağustos 2027** günü biter [1].\n\n- 15 Temmuz sayılmaz.',
+    meta: {
+      mode: 'llm',
+      model: 'örnek-model',
+      unverifiedDates: [],
+      hesaplar: [{ tur: 'bitis', baslik: '20 iş günü stajın bitişi', satirlar: ['Başlangıç: 6 Temmuz 2027 Salı'], uyarilar: ['Staj Pazartesi başlamalıdır.'] }],
+      sources: [{ n: 1, title: 'Bölüm kuralları', heading: 'Staj süresi', url: 'https://example.com', kind: 'dosya', excerpt: 'Bir staj tam 20 iş günüdür.' }],
+    },
+    feedback: 1,
+    createdAt: '2026-12-27T09:01:00Z',
+  },
+];
+
 for (const colorScheme of ['dark', 'light'] as const) {
   for (const [email, pages] of Object.entries(ROLES)) {
     test(`${colorScheme === 'dark' ? 'koyu' : 'açık'} tema: ${email.split('@')[0]} sayfaları okunur`, async ({ page }) => {
@@ -117,6 +136,13 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await page.goto('/evrak');
       await page.getByRole('button', { name: 'Staj asistanını aç' }).click();
       await check('asistan');
+      await page.route('**/api/assistant/messages', (r) => r.fulfill({ json: SOHBET }));
+      await page.reload();
+      await page.locator('.hesaplar summary').click();
+      await page.locator('.source').first().click();
+      await page.getByRole('button', { name: 'Sohbeti temizle' }).click();
+      await expect(page.getByText('Bu sohbet silinsin mi?')).toBeVisible();
+      await check('asistan cevabı');
     });
   }
 }

@@ -23,6 +23,13 @@ const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Sayfa çok uzun ve yolda sabitlenen bölümler var: kaydırarak değil, doğrudan en üste döner. */
+const backToTop = () => {
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  // Telefonda klavye kendiliğinden açılmasın
+  if (window.matchMedia('(hover: hover)').matches) document.querySelector<HTMLInputElement>('.login-card input')?.focus({ preventScroll: true });
+};
+
 /** Giriş yapmamış kişinin gördüğü sayfa. Giriş formu ilk ekrandadır; aşağısı sürecin nasıl işlediğini gösterir. */
 export function Landing({ login }: { login: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
@@ -80,7 +87,7 @@ export function Landing({ login }: { login: ReactNode }) {
               <h1>Zorunlu stajınız, tek dosyada.</h1>
               <p>Başvurudan sicil fişine kadar bütün evrak, tarih ve kararlar burada yürür.</p>
             </div>
-            <div className="login-card" id="giris">
+            <div className="login-card">
               {login}
             </div>
           </div>
@@ -241,9 +248,9 @@ export function Landing({ login }: { login: ReactNode }) {
         </Marquee>
         <div className="foot-row">
           <p>Hesabınızı bölümün sistem yöneticisi açar.</p>
-          <a className="btn" href="#giris">
+          <button type="button" className="btn" onClick={backToTop}>
             Girişe dön
-          </a>
+          </button>
         </div>
       </footer>
     </div>
