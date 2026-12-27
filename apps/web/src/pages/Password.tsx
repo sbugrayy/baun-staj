@@ -6,7 +6,7 @@ import { setTheme, type ThemeChoice, useThemeChoice } from '../theme';
 import { LoginCard } from './Login';
 
 /** Yeni parola alanları; iki giriş aynı değilse gönderilemez. */
-function NewPassword({ value, repeat, onValue, onRepeat }: { value: string; repeat: string; onValue: (v: string) => void; onRepeat: (v: string) => void }) {
+export function NewPassword({ value, repeat, onValue, onRepeat }: { value: string; repeat: string; onValue: (v: string) => void; onRepeat: (v: string) => void }) {
   return (
     <>
       <label>
@@ -23,7 +23,7 @@ function NewPassword({ value, repeat, onValue, onRepeat }: { value: string; repe
   );
 }
 
-/** Yöneticinin verdiği tek kullanımlık bağlantı: /parola#ANAHTAR */
+/** Davet, parola yenileme ya da yöneticinin elle verdiği tek kullanımlık bağlantı: /parola#ANAHTAR */
 export function SetPassword() {
   const { refresh } = useSession();
   const navigate = useNavigate();

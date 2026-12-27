@@ -1,8 +1,26 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
-import { belge, KISI, oturum } from './ortak';
+import { belge, KISI, oturum, storage } from './ortak';
 
 const PAROLA = 'mavi-kapı-1937-deniz';
+
+/** Deneme modunda diske yazılan e-postalardan bu kişiye giden sonuncusundaki bağlantı. */
+async function epostadakiBaglanti(alici: string): Promise<string> {
+  let url = '';
+  await expect
+    .poll(async () => {
+      const dosyalar = (await readdir(storage('outbox')).catch(() => [])).filter((f) => f.endsWith('.eml')).sort();
+      for (const f of dosyalar) {
+        const eml = await readFile(storage('outbox', f), 'utf8');
+        if (!eml.includes(`To: ${alici}`)) continue;
+        const metin = eml.replace(/=\r?\n/g, '').replace(/=3D/g, '=');
+        url = metin.match(/http:\/\/localhost:\d+\/(?:kayit|parola)#[\w-]+/)?.[0] ?? url;
+      }
+      return url;
+    })
+    .not.toBe('');
+  return url;
+}
 
 async function parolaBelirle(page: Page, url: string) {
   await page.goto(url);
@@ -25,12 +43,14 @@ test('yönetici bağlantıyla parola belirler, paneli görür, hesap açar; kiş
   }
 
   await yonetici.goto('/yonetim');
-  await yonetici.getByRole('button', { name: 'Yeni kullanıcı' }).click();
+  await yonetici.getByRole('button', { name: 'Davet et' }).click();
   await yonetici.getByLabel('Ad soyad').fill('Yeni Komisyon Üyesi');
   await yonetici.getByLabel('E-posta').fill('yeni.uye@ornek.com');
   await yonetici.locator('form').getByLabel('Rol').selectOption('komisyon');
-  await yonetici.getByRole('button', { name: 'Hesabı aç ve bağlantı üret' }).click();
+  await yonetici.getByRole('button', { name: 'Hesabı aç ve davet gönder' }).click();
+  await expect(yonetici.getByRole('status')).toContainText('davet e-postası gönderildi');
   const baglanti = await yonetici.getByLabel('Parola bağlantısı').inputValue();
+  expect(await epostadakiBaglanti('yeni.uye@ornek.com')).toBe(baglanti);
 
   const uye = await (await browser.newContext()).newPage();
   await parolaBelirle(uye, baglanti);
@@ -56,6 +76,42 @@ test('yönetici bağlantıyla parola belirler, paneli görür, hesap açar; kiş
   // Kullanılmış bağlantı bir daha açılmaz
   await uye.goto(baglanti);
   await expect(uye.getByRole('alert')).toContainText('Bağlantı geçersiz');
+});
+
+test('öğrenci numarasıyla kaydolur, parolasını unutunca e-postayla yeniler', async ({ browser }) => {
+  const no = '202413709911';
+  const eposta = `${no}@baun.edu.tr`;
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Öğrenci kaydı' }).click();
+  await page.getByLabel('Öğrenci numarası').fill('202412345001');
+  await page.getByRole('button', { name: 'Kayıt bağlantısı gönder' }).click();
+  await expect(page.getByRole('alert')).toContainText('13709');
+  await page.getByLabel('Öğrenci numarası').fill(no);
+  await expect(page.locator('.login-card')).toContainText(eposta);
+  await page.getByRole('button', { name: 'Kayıt bağlantısı gönder' }).click();
+  await expect(page.getByRole('status')).toContainText('spam');
+
+  const kayit = await epostadakiBaglanti(eposta);
+  await page.goto(kayit);
+  await page.getByLabel('Ad soyad').fill('Deniz Örnek');
+  await page.getByLabel('Yeni parola', { exact: true }).fill(PAROLA);
+  await page.getByLabel('Yeni parola (tekrar)').fill(PAROLA);
+  await page.getByRole('button', { name: 'Kaydı tamamla ve gir' }).click();
+  await expect(page.getByRole('link', { name: 'Deniz Örnek' })).toBeVisible();
+  await expect(page).toHaveURL(/\/basvurular$/);
+
+  await page.getByRole('button', { name: 'Çıkış' }).click();
+  await page.getByLabel('E-posta').fill(eposta);
+  await page.getByRole('button', { name: 'Parolamı unuttum' }).click();
+  await expect(page.getByLabel('E-posta')).toHaveValue(eposta);
+  await page.getByRole('button', { name: 'Parola bağlantısı gönder' }).click();
+  await expect(page.getByRole('status')).toContainText('1 saat');
+  await expect.poll(() => epostadakiBaglanti(eposta)).toContain('/parola#');
+  await parolaBelirle(page, await epostadakiBaglanti(eposta));
+
+  await page.goto(kayit);
+  await expect(page.getByRole('alert')).toContainText('geçersiz');
 });
 
 test('oturum anahtarı başka tarayıcıda da kullanılamaz hale gelir: çıkış sunucuda biter', async ({ browser }) => {

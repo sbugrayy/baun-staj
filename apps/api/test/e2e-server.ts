@@ -35,7 +35,7 @@ await rm(storage, { recursive: true, force: true });
 await mkdir(files, { recursive: true });
 
 // Ortamdaki gerçek anahtarlar (LLM, SMTP, Telegram, Google) bilerek okunmaz
-const cfg = loadConfig({ NODE_ENV: 'development', AUTH_MODE: 'mock', PORT: process.env.PORT, DATABASE_URL: url, STORAGE_DIR: storage, STAJ_BUROSU_EMAIL: 'buro@ornek.invalid', STUDENT_DAILY_CHECKS: '100' });
+const cfg = loadConfig({ NODE_ENV: 'development', AUTH_MODE: 'mock', PORT: process.env.PORT, DATABASE_URL: url, STORAGE_DIR: storage, STAJ_BUROSU_EMAIL: 'buro@ornek.invalid', PUBLIC_URL: process.env.E2E_WEB_URL, STUDENT_DAILY_CHECKS: '100' });
 const sql = createSql(url);
 await sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
 await migrate(sql);

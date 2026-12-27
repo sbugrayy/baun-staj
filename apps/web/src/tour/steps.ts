@@ -105,7 +105,7 @@ function staff(user: User, sample: string | null): TourStep[] {
       target: 'main .admin-users',
       menu: 'Yönetim',
       title: 'Yönetim',
-      text: 'Hesapları buradan açar, düzenler ve kapatırsınız. "Parola bağlantısı" kişiye ileteceğiniz tek kullanımlık bağlantıyı üretir. Bu sayfayı yalnız siz görürsünüz.',
+      text: 'Akademisyenleri "Davet et" ile e-postayla çağırır, hesapları düzenler ve kapatırsınız; öğrenciler kendileri kaydolur. "Parola bağlantısı", e-posta ulaşmazsa elden ileteceğiniz bağlantıyı üretir. Bu sayfayı yalnız siz görürsünüz.',
     },
     {
       path: '/basvurular',

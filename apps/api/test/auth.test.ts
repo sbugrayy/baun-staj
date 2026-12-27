@@ -48,7 +48,7 @@ async function admin() {
 describe('parolalı giriş', () => {
   it('parolasız test girişi kapalıdır ve üretimde açılamaz', async () => {
     await start();
-    expect((await get('/api/auth/config')).json()).toEqual({ mode: 'password' });
+    expect((await get('/api/auth/config')).json()).toMatchObject({ mode: 'password' });
     expect((await get('/api/auth/mock-users')).statusCode).toBe(404);
     expect((await post('/api/auth/mock-login', { email: KOMISYON })).statusCode).toBe(404);
     expect(() => loadConfig({ NODE_ENV: 'production', AUTH_MODE: 'mock' } as NodeJS.ProcessEnv)).toThrow(/üretimde/);

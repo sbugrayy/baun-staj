@@ -10,9 +10,17 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
   stajda), EK-3 xlsx (zorunlu, A–U sütunları), OBS transkripti (e-imzalı ya da ıslak imzalı, dönem içi staj için).
 - AI ön kontrol → komisyon kararı → staj bürosuna toplu e-posta → staj defteri + AI özet → sicil fişi → arşiv →
   Google Sheets aktarımı → RAG sohbet asistanı → evrak sayfası (ceng.balikesir.edu.tr/staj).
-- Giriş: e-posta ve parola. Okul hesabıyla girişten vazgeçildi (Buğra, 2026-12-24). Kendi kendine kayıt yoktur: hesabı
-  yönetici açar, kişi yöneticinin verdiği tek kullanımlık bağlantıyla (72 saat) parolasını kendisi belirler. Yönetici
-  kimsenin parolasını görmez. Bağlantı e-postayla gönderilmez (e-posta yalnız staj bürosu ve imzalı EK-1 içindir).
+- Giriş: e-posta ve parola. Okul hesabıyla girişten vazgeçildi (Buğra, 2026-12-24). Yönetici
+  kimsenin parolasını görmez.
+- Hesap açma (Buğra, 2026-12-27; önceden her hesabı yönetici açıp bağlantıyı elden iletiyordu):
+  - **Öğrenci kendisi kaydolur**, yönetici onayı yoktur. Yalnız numarasını yazar; tek kullanımlık bağlantı (24 saat)
+    `numara@baun.edu.tr` adresine gider (alan adı Buğra'dan). Adını ve parolasını bağlantıyı açınca girer; hesap o anda oluşur.
+    Numara, başvuru formundaki denetimle aynı kurala uymalıdır (YYYY13709NNN), yani yalnız bölüm öğrencisi kaydolur.
+    Bu düzene uymayan öğrenciyi (ör. yatay geçiş) yönetici ekler.
+  - **Akademisyen ve staj bürosu davetle girer:** yönetici ad, e-posta ve rolü yazar, davet e-postası (72 saat) kendiliğinden
+    gider. Rol kayıt formundan seçilemez, çünkü komisyon rolü öğrenci belgelerini açar.
+  - **"Parolamı unuttum"** herkese açıktır (yönetici dahil); bağlantı 1 saat geçerlidir.
+  - Paneldeki **Parola bağlantısı** yedek yoldur: e-posta ulaşmazsa yönetici elden iletir.
 - Yönetici: sistemde tek kişidir (Buğra, 2026-12-24). Komisyonun gördüğü ve yaptığı her şey ona açıktır, komisyon
   bildirimlerini de alır; işlemleri kendi adıyla kaydedilir. **Yönetim** panelini komisyon üyeleri dahil başka kimse açamaz.
 - **Kapsam dışı:** firma doğrulama, e-Devlet doğrulaması.
@@ -135,14 +143,15 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 ## Bildirim, e-posta, dışa aktarım
 
 - Her bildirim sistem içinde kaydedilir; kullanıcı Telegram'ı bağladıysa bota da gider (`/start KOD`, 15 dk).
-- E-posta yalnız staj bürosuna: komisyon `/gonderimler`'den butonla tek mail = toplu EK-3 xlsx + onaylı EK-1/1A.
+- E-posta yalnız şunlar için gider: staj bürosu gönderimi, imzalı EK-1'in öğrenciye dönüşü ve hesap e-postaları (kayıt, davet,
+  parola yenileme; Buğra, 2026-12-27). Diğer bildirimler e-postayla gitmez.
+- Staj bürosuna: komisyon `/gonderimler`'den butonla tek mail = toplu EK-3 xlsx + onaylı EK-1/1A.
 - Büroya giden EK-3 satırında öğrenci, staj ve işletme adı **onaylanan formdan**, işletme ayrıntıları (adres, personel, vergi,
   banka, IBAN) öğrencinin EK-3'ünden gelir; ikisi farklıysa "Gönderim özeti" sayfasına not düşer (2026-12-27).
 - **İmzalı EK-1'in dönüşü** (2026-12-21, Buğra'nın isteği): staj bürosu ya da komisyon, başvuru staj bürosuna
   iletildikten sonra (gönderim `gonderildi`/`kaydedildi`) imzalı EK-1/1A'yı başvuru sayfasından yükler (PDF/PNG/JPEG;
   yeniden yükleme eskisinin yerine geçer). Öğrenci yükleyemez, yalnız kendi başvurusundakini indirir. Öğrenciye sistem
-  içi + Telegram bildirimi ve dosya ekli tek e-posta (hesabındaki adrese) gider; staj bürosu dışında e-postanın tek
-  istisnası budur. E-posta gitmezse yükleme geçerli kalır, hata başvuru geçmişine yazılır.
+  içi + Telegram bildirimi ve dosya ekli tek e-posta (hesabındaki adrese) gider. E-posta gitmezse yükleme geçerli kalır, hata başvuru geçmişine yazılır.
 - Google Sheets aktarımında TC, doğum tarihi, telefon aktarılmaz.
 - Google Sheets'e her zaman taslak dışındaki bütün başvurular yazılır, listede seçili süzgeç aktarımı etkilemez (2026-12-25; önceden süzgeç
   "Komisyon onayı bekliyor"dayken tablo yalnız bekleyenlerle baştan yazılıyordu). Excel ve CSV seçili süzgeci indirir.

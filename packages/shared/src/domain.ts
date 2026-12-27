@@ -11,6 +11,10 @@ export const ROLE_LABELS: Record<Role, string> = {
   staj_burosu: 'Staj Bürosu',
 };
 
+/** Okulun öğrenci e-postası: öğrenci numarası + bu alan adı (Buğra, 2026-12-27). */
+export const STUDENT_EMAIL_DOMAIN = 'baun.edu.tr';
+export const studentEmail = (studentNo: string): string => `${studentNo}@${STUDENT_EMAIL_DOMAIN}`;
+
 export const APPLICATION_STATUSES = [
   'taslak',
   'on_kontrolde',
