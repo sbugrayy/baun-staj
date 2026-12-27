@@ -1,12 +1,9 @@
-import { execFile } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import ExcelJS from 'exceljs';
 import type { DocumentImage } from '../llm/types.js';
-
-const run = promisify(execFile);
+import { parsePageSizes, runPoppler } from './poppler.js';
+import { openXlsx } from './xlsx.js';
 
 export const ALLOWED_MIME = {
   'application/pdf': 'pdf',
@@ -27,16 +24,22 @@ export function sniffMime(buf: Buffer): AllowedMime | null {
   return null;
 }
 
+/** Sayfa görüntüsünün uzun kenarı bu pikseli aşmaz; daha büyük sayfa düşük çözünürlükte çizilir. */
+const MAX_PAGE_PX = 4000;
+
 /** PDF'in ilk sayfalarını PNG'ye çevirir (poppler-utils / pdftoppm gerekir). */
 export async function pdfToImages(file: string, maxPages = 2, opts: { dpi?: number; firstPage?: number; jpeg?: boolean } = {}): Promise<DocumentImage[]> {
   const dir = await mkdtemp(path.join(tmpdir(), 'staj-pdf-'));
   const first = opts.firstPage ?? 1;
+  const range = ['-f', String(first), '-l', String(first + maxPages - 1)];
   try {
     // JPEG: telefonla çekilmiş/taranmış çok sayfalı defterlerde PNG'den çok daha küçük
     const fmt = opts.jpeg ? ['-jpeg', '-jpegopt', 'quality=80'] : ['-png'];
-    await run('pdftoppm', [...fmt, '-r', String(opts.dpi ?? 130), '-f', String(first), '-l', String(first + maxPages - 1), file, path.join(dir, 'p')], {
-      timeout: 120_000,
-    });
+    const { stdout } = await runPoppler('pdfinfo', [...range, file], { timeout: 15_000 });
+    const longest = Math.max(1, ...[...parsePageSizes(stdout).values()].flatMap((s) => [s.w, s.h]));
+    const dpi = Math.min(opts.dpi ?? 130, (MAX_PAGE_PX * 72) / longest);
+    // -cropbox: pdfinfo'nun bildirdiği ve görüntüleyicilerin gösterdiği alan çizilir
+    await runPoppler('pdftoppm', [...fmt, '-cropbox', '-r', String(dpi), ...range, file, path.join(dir, 'p')], { timeout: 120_000 });
     const pages = (await readdir(dir)).filter((f) => /\.(png|jpg)$/.test(f)).sort();
     return Promise.all(
       pages.map(async (p) => ({
@@ -62,20 +65,7 @@ export interface XlsxSummary {
 
 /** xlsx dosyasını açar ve ilk sayfanın dolu satırlarını metin olarak döndürür. */
 export async function readXlsx(file: string, maxRows = 40): Promise<XlsxSummary> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(file);
-  const ws = wb.worksheets[0];
-  const rows: string[][] = [];
-  ws?.eachRow({ includeEmpty: false }, (row) => {
-    if (rows.length >= maxRows) return;
-    const values = (row.values as unknown[]).slice(1).map((v) => {
-      if (v == null) return '';
-      if (v instanceof Date) return v.toISOString().slice(0, 10);
-      if (typeof v === 'object' && v && 'text' in v) return String((v as { text: unknown }).text);
-      if (typeof v === 'object' && v && 'result' in v) return String((v as { result: unknown }).result);
-      return String(v);
-    });
-    rows.push(values);
-  });
-  return { sheetCount: wb.worksheets.length, rows };
+  const wb = await openXlsx(await readFile(file));
+  const rows = (wb.sheets[0]?.rows ?? []).slice(0, maxRows);
+  return { sheetCount: wb.sheets.length, rows: rows.map((r) => r.map((v) => (v == null ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v)))) };
 }

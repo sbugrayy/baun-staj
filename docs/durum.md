@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #41 | Öğrencinin kendi kaydı, akademisyen daveti, "Parolamı unuttum" (göç `015_ogrenci_kaydi`) | VPS `.env`'inde `PUBLIC_URL` dolu olmalı; gerçek `@baun.edu.tr` kutusuna ulaşma denenmedi |
+| #42 | Güvenlik sıkılaştırması: dosya okuma sınırları, öğrenci kotaları, EK-3 ile form karşılaştırması, giriş sınırı, nodemailer 10, API kök olmayan kullanıcıda, CSP | Elle adım yok; birleşme Buğra'nın onayını bekliyor. Sonra canlıda sahte bir belge ve test e-postası denenmeli |
 
 ## VPS (157.173.119.163:8080, `~/baun-staj`)
 
@@ -83,4 +83,6 @@ E01–E10 (göç `009_belge_denetimi`) · #13 CLAUDE.md, docs/, graphify · #14 
 bağımsız, canlı denemede bulunan üç inceleme kusuru (E07, E09, D07/D13) ·
 #38 sol üstte ve sekme simgesinde üniversitenin logosu ·
 #39 site rehberi, koyu tema, telefonda açılış takviminin yazıya binmesi ·
-#40 asistan arayüzü yeni tasarımda, "Girişe dön" en üste çıkar, sekme başlığı "Baun Ceng Staj".
+#40 asistan arayüzü yeni tasarımda, "Girişe dön" en üste çıkar, sekme başlığı "Baun Ceng Staj" ·
+#41 öğrencinin kendi kaydı, akademisyen daveti, "Parolamı unuttum" (göç `015_ogrenci_kaydi`; VPS `.env`'inde `PUBLIC_URL` dolu olmalı,
+gerçek `@baun.edu.tr` kutusuna ulaşma denenmedi).

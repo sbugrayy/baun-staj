@@ -87,6 +87,10 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 
 - Bir başvuruya aynı anda iki komisyon üyesi karar verirse yalnız ilki geçerlidir, ikincisi 409 alır.
 - Bitişi başlangıcından önce ya da bir yıldan uzun olan başvuru kaydedilmez.
+- **Kotalar** (Buğra onayı, 2026-12-27; sayılar Claude'un seçimi, değiştirilebilir): öğrencinin komisyona ulaşmamış en çok 5
+  başvurusu olur; 24 saatte en çok 10 ön kontrol gönderimi ve 10 defter yüklemesi yapar (`STUDENT_DAILY_CHECKS`).
+- **EK-3 ile form** (2026-12-27): E07, öğrencinin EK-3 satırındaki TC, öğrenci no, tarih ve gün sayısını formla kodla karşılaştırır,
+  tutmuyorsa geri çevirir. Boş ya da biçimi tanınmayan hücre farklı sayılmaz.
 
 ## Başvuruyu silme ve geri çekme
 
@@ -127,7 +131,8 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 ## Sicil fişi
 
 - İşyeri doldurur, kapalı zarfla öğrenciye verir; öğrenci zarfı komisyona teslim eder; **yalnız komisyon** açar,
-  "zarf kapalı ve mühürlü" kutusunu işaretler, tarayıp yükler. Öğrenci fişi göremez.
+  "zarf kapalı ve mühürlü" kutusunu işaretler, tarayıp yükler. Öğrenci fişi göremez;
+  danışman yalnız alındığını görür, içeriği (işyeri görüşü, not, AI raporu) komisyona ve staj bürosuna açıktır.
 - İnceleme defterdeki gibi arka plandadır; aynı stajın defteri inceleniyorsa onu bekler (E09 için). Fiş önce
   incelenmişse E09, defter incelenince AI çağrılmadan eklenir ve komisyona bildirilir.
 - AI fişi okur ve başvuruyla karşılaştırır (bu `E` kodları ön kontrolün `E` kodlarından ayrıdır, sicil ekranına
@@ -141,6 +146,8 @@ uyar; çelişki görürsen burayı esas al ve çelişkiyi aynı PR'da düzelt. K
 - E-posta yalnız şunlar için gider: staj bürosu gönderimi, imzalı EK-1'in öğrenciye dönüşü ve hesap e-postaları (kayıt, davet,
   parola yenileme; Buğra, 2026-12-27). Diğer bildirimler e-postayla gitmez.
 - Staj bürosuna: komisyon `/gonderimler`'den butonla tek mail = toplu EK-3 xlsx + onaylı EK-1/1A.
+- Büroya giden EK-3 satırında öğrenci, staj ve işletme adı **onaylanan formdan**, işletme ayrıntıları (adres, personel, vergi,
+  banka, IBAN) öğrencinin EK-3'ünden gelir; ikisi farklıysa "Gönderim özeti" sayfasına not düşer (2026-12-27).
 - **İmzalı EK-1'in dönüşü** (2026-12-21, Buğra'nın isteği): staj bürosu ya da komisyon, başvuru staj bürosuna
   iletildikten sonra (gönderim `gonderildi`/`kaydedildi`) imzalı EK-1/1A'yı başvuru sayfasından yükler (PDF/PNG/JPEG;
   yeniden yükleme eskisinin yerine geçer). Öğrenci yükleyemez, yalnız kendi başvurusundakini indirir. Öğrenciye sistem

@@ -27,6 +27,8 @@ COPY --from=build /app/apps/api/package.json ./apps/api/
 COPY --from=build /app/config ./config
 WORKDIR /app/apps/api
 ENV MIGRATIONS_DIR=/app/apps/api/migrations CHECKLIST_PATH=/app/config/kontrol-listesi.yaml KNOWLEDGE_DIR=/app/config/bilgi-tabani STORAGE_DIR=/data/storage
+# Birim compose'daki depo-izni servisiyle bu kullanıcıya verilir (uid 1000)
+USER node
 EXPOSE 3000
 CMD ["node", "dist/server.js"]
 

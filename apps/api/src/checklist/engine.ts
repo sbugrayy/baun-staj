@@ -5,6 +5,9 @@ import type { LlmProvider } from '../llm/types.js';
 import { type Checklist, type ChecklistItem, usesModel } from './load.js';
 import { type CheckContext, type CheckDocument, RULES } from './rules.js';
 
+/** Modele gönderilen EK-3 metninin üst sınırı; doldurulmuş şablon bunun çok altındadır. */
+const EK3_TEXT_CHARS = 20_000;
+
 /** Maddedeki 'evrak' metinlerinden ilgili belge türlerini çıkarır. */
 export function documentKindsForItem(item: ChecklistItem): DocumentKind[] {
   const kinds = new Set<DocumentKind>();
@@ -89,7 +92,7 @@ export async function runCheck({ checklist, provider, ctx, inspect, log }: RunCh
     let findings: Finding[];
     try {
       const images = await loadImages(doc.path, doc.mimeType);
-      const text = doc.kind === 'ek3' ? (await readXlsx(doc.path)).rows.map((r) => r.join(' | ')).join('\n') : undefined;
+      const text = doc.kind === 'ek3' ? (await readXlsx(doc.path)).rows.map((r) => r.join(' | ')).join('\n').slice(0, EK3_TEXT_CHARS) : undefined;
       const p = pdf[doc.kind];
       const res = await provider.reviewDocument({
         kind: doc.kind,

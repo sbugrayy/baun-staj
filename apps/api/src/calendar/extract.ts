@@ -1,14 +1,11 @@
-import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { type AkademikTakvim, isValidIso, validateTakvim } from '@baun-staj/shared';
 import { z } from 'zod';
+import { runPoppler } from '../lib/poppler.js';
 import { extractJson } from '../llm/prompts.js';
 import type { LlmProvider } from '../llm/types.js';
-
-const run = promisify(execFile);
 
 /** PDF metnini sayfa düzenini koruyarak çıkarır (poppler-utils / pdftotext). */
 export async function pdfToText(pdf: Buffer): Promise<string> {
@@ -16,7 +13,7 @@ export async function pdfToText(pdf: Buffer): Promise<string> {
   try {
     const file = path.join(dir, 'takvim.pdf');
     await writeFile(file, pdf);
-    const { stdout } = await run('pdftotext', ['-layout', '-enc', 'UTF-8', file, '-'], { maxBuffer: 20 * 1024 * 1024, timeout: 60_000 });
+    const { stdout } = await runPoppler('pdftotext', ['-layout', '-enc', 'UTF-8', file, '-'], { maxBuffer: 20 * 1024 * 1024, timeout: 60_000 });
     return stdout;
   } finally {
     await rm(dir, { recursive: true, force: true });

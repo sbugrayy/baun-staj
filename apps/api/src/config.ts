@@ -13,6 +13,8 @@ const envSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().default(10),
   /** Staj defteri ve sicil fişi için üst sınır (taranmış defterler büyük olabilir). */
   LOGBOOK_MAX_MB: z.coerce.number().min(1).default(30),
+  /** Bir öğrencinin 24 saatte ön kontrole gönderebileceği başvuru ve yükleyebileceği defter sayısı (ikisi ayrı sayılır). */
+  STUDENT_DAILY_CHECKS: z.coerce.number().int().min(1).default(10),
   CHECKLIST_PATH: z.string().optional(),
 
   /**

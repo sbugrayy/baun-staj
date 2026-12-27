@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import {
   analyzeLogbook,
   type ApplicationForm,
@@ -12,9 +10,8 @@ import {
 } from '@baun-staj/shared';
 import type { Sql, Tx } from '../db.js';
 import { pdfToImages } from '../lib/documents.js';
+import { runPoppler } from '../lib/poppler.js';
 import type { LlmProvider } from '../llm/types.js';
-
-const run = promisify(execFile);
 
 /** Okuma da yapılamazsa özet için AI'a gönderilecek en fazla sayfa görüntüsü. */
 export const LOGBOOK_IMAGE_PAGES = 6;
@@ -24,7 +21,7 @@ export const LOGBOOK_OCR_BATCH = 6;
 
 /** PDF'in metnini (okuma sırasıyla) ve sayfa sayısını çıkarır. pdftotext her sayfanın sonuna \f koyar. */
 export async function readPdfText(file: string): Promise<{ text: string; pageCount: number }> {
-  const { stdout } = await run('pdftotext', ['-enc', 'UTF-8', file, '-'], { maxBuffer: 50 * 1024 * 1024, timeout: 60_000 });
+  const { stdout } = await runPoppler('pdftotext', ['-enc', 'UTF-8', file, '-'], { maxBuffer: 50 * 1024 * 1024, timeout: 60_000 });
   const pages = stdout.split('\f');
   if (pages.length > 1 && pages[pages.length - 1]!.trim() === '') pages.pop();
   return { text: stdout.replace(/\f/g, '\n'), pageCount: Math.max(1, pages.length) };

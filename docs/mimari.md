@@ -31,7 +31,7 @@ LLM yalnız belge okur/özetler. Yeni bir kural önce shared'e, sonra API'ye.
 - **Açılış takvimi, dar ekran:** takvim, metnin üstünde ayrılmış gerçek bir boşluğa (`.calc-flat`) iner ve orada sayfayla
   birlikte kayar (`effects.ts` `dockCalendar`). Yeri ekran yüksekliğine oranla verme: adres çubuğu açık telefonda yazıya biner.
 - **Tema:** açık/koyu renkler `styles.css` başındaki değişkenlerde (`:root` ve `:root[data-theme='dark']`); bileşende sabit renk
-  yazma. Seçim `theme.ts`'te (`localStorage` `tema`; yoksa cihazın ayarı), ilk boyamadan önce `index.html`'deki betik uygular.
+  yazma. Seçim `theme.ts`'te (`localStorage` `tema`; yoksa cihazın ayarı), ilk boyamadan önce `public/tema.js` uygular (satır içi betik değil: CSP yalnız kendi dosyalarımıza izin verir).
   3D takvimin renkleri `calendar-scene.ts` `PALETTE`.
 - **Site rehberi** (`src/tour/`): adımlar role göre `steps.ts`'te, hedefler CSS seçicisidir. Menüye sayfa eklenir ya da bir bölümün
   sınıfı değişirse adımı da güncelle; `e2e/tema-rehber.spec.ts` yeri bulunamayan adımda düşer. Bildirimler sayfası bilerek
@@ -76,7 +76,8 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
 - **Giriş ve yönetici** (göç `014_giris_ve_yonetici`, `auth.ts`, `lib/password.ts`, `lib/accounts.ts`, `routes/admin.ts`):
   parola scrypt özeti; oturum çerezinde 256 bit rastgele anahtar, `sessions` tablosunda yalnız SHA-256'sı (12 saat). Bu
   yüzden imza anahtarı (`SESSION_SECRET`) yoktur. Çıkış, parola değişikliği ve hesap kapatma oturumu sunucuda bitirir.
-  Deneme sınırı bellekte (`lib/rate-limit.ts`): 15 dakikada adres + hesap başına 8, adres başına 40. GET dışı isteklerde
+  Deneme sınırı bellekte (`lib/rate-limit.ts`): 15 dakikada adres + hesap başına 8, adres başına 150,
+  hesap başına 50 (hesabın son 90 günde giriş yaptığı adresler sayılmaz). GET dışı isteklerde
   `Origin` adresle aynı olmalı. Yönetici `role = 'komisyon'` + `is_admin`'dir: `requireUser(req, 'komisyon')` onu da
   kapsar, panel uçları `requireAdmin` kullanır. Yöneticiyi yalnız `dist/scripts/yonetici.js` açar; ikinci yöneticiyi
   veritabanı reddeder. `AUTH_MODE=mock` (parolasız kullanıcı seçimi) yalnız geliştirme ve testtedir, `NODE_ENV=production`
@@ -101,6 +102,11 @@ Seçim gerekçeleri README'deki "Model seçimi" tablosunda.
   `logbooks` / `evaluation_forms` satırıdır (`review_requested_at` dolu = bekliyor ya da sürüyor). İki kuyruğun ortak
   tabanı `lib/job-queue.ts` `JobQueue`; süre ve paralellik ayarları ortaktır, her kuyruk ayrı sayar. Seed aynı incelemeyi
   kuyruksuz, `reviewLogbook` / `reviewEvaluation` ile yapar. Testlerde `app.reviews.idle()`.
+- **Yüklenen dosyayı okuma:** poppler araçları yalnız `lib/poppler.ts` `runPoppler` ile (süre, bellek ve dosya sınırı), Office
+  dosyaları yalnız `lib/xlsx.ts` `openXlsx` / `openOfficeZip` ile açılır (boyut sınırı; exceljs süre ve bellek sınırlı ayrı iş
+  parçacığında). Yüklenen dosyada `execFile` ya da `ExcelJS` doğrudan çağrılmaz. Sınırı aşan dosya 413 alır.
+- **Konteyner:** API `node` kullanıcısıyla (uid 1000) çalışır; `depo-izni` servisi `storage` biriminin sahibini her `up`'ta ona
+  verir. CSP `infra/site.caddy`'de, yalnız `/api` dışı yollarda; dışarıdan betik, yazı tipi ya da istek eklenirse orası da değişir.
 - **Silme / geri çekme** (`lib/remove-application.ts`, göç `013`): önce başvuru satırı kilitlenir (`FOR UPDATE`), sonra
   gönderim durumuna bakılır; `createDispatch` da aynı satırları kilitler, böylece geri çekilen başvuru büroya gitmez.
   Dosyalar kayıt silindikten sonra kaldırılır. Yüklemeler `lib/files.ts` `storeFile` ile yazılır (kayıt açılamazsa dosya kalmaz).

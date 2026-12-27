@@ -300,6 +300,9 @@ bunları silmez (`down -v` siler). `docker-compose.yml` API'ye her zaman `STORAG
 `.env` değeri birimi eziyordu: dosyalar container içine yazılıp her `--build`'de siliniyordu.) Birimin dolu olduğunu
 görmek için: `docker compose exec api ls /data/storage`.
 
+API kök kullanıcıyla çalışmaz (uid 1000). `depo-izni` servisi her `docker compose up`'ta `storage` biriminin sahibini ayarlayıp
+kapanır; `docker compose ps -a`'da "Exited (0)" görünmesi normaldir. API'nin belleği 3 GB ile sınırlıdır (`mem_limit`).
+
 ## Yedekler
 
 `yedek` servisi her gece 03.00'te (TR) veritabanını ve yüklenen dosyaları birlikte yedekler; ek kurulum gerekmez. Sunucu o

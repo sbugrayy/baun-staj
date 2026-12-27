@@ -453,12 +453,16 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
           <dd>
             {trDate(ev.receivedOn)} · {ev.receivedVia ? EVALUATION_FORM_CHANNEL_LABELS[ev.receivedVia] : ''}
           </dd>
-          <dt>Zarf</dt>
-          <dd className={ev.envelopeSealed === false ? 'warn' : ''}>
-            {ev.envelopeSealed === true ? 'Kapalı ve mühürlü teslim alındı' : ev.envelopeSealed === false ? 'Kapalı/mühürlü DEĞİLDİ' : '—'}
-          </dd>
-          <dt>İşyeri görüşü</dt>
-          <dd>{ev.employerResult === 'olumlu' ? 'Olumlu' : ev.employerResult === 'olumsuz' ? 'Olumsuz' : '—'}</dd>
+          {staff && (
+            <>
+              <dt>Zarf</dt>
+              <dd className={ev.envelopeSealed === false ? 'warn' : ''}>
+                {ev.envelopeSealed === true ? 'Kapalı ve mühürlü teslim alındı' : ev.envelopeSealed === false ? 'Kapalı/mühürlü DEĞİLDİ' : '—'}
+              </dd>
+              <dt>İşyeri görüşü</dt>
+              <dd>{ev.employerResult === 'olumlu' ? 'Olumlu' : ev.employerResult === 'olumsuz' ? 'Olumsuz' : '—'}</dd>
+            </>
+          )}
           {ev.note && (
             <>
               <dt>Not</dt>
@@ -472,23 +476,23 @@ function EvaluationCard({ c, base, role, busy, act }: { c: Closing; base: string
                 {ev.originalName}
               </a>
             ) : (
-              <span className="muted">Komisyon ve staj bürosu görebilir</span>
+              <span className="muted">İçeriğini yalnız komisyon ve staj bürosu görebilir</span>
             )}
             {ev.uploadedByName && <small className="muted"> · arşive ekleyen: {ev.uploadedByName}</small>}
           </dd>
         </dl>
       )}
-      {ev && role !== 'ogrenci' && ev.reviewPending && (
+      {ev && staff && ev.reviewPending && (
         <p>
           <span className="pill pill-inceleniyor">AI fişi inceliyor</span> <span className="muted">Birkaç dakika sürebilir; sayfadan ayrılabilirsiniz.</span>
         </p>
       )}
-      {ev && role !== 'ogrenci' && !ev.reviewPending && (ev.reviewError || !ev.aiReport) && (
+      {ev && staff && !ev.reviewPending && (ev.reviewError || !ev.aiReport) && (
         <p className="warn">
           {ev.reviewError ?? 'Bu fiş için AI incelemesi yok.'} {canEdit && !ev.aiReport && <RerunButton busy={busy} onClick={rerun} />}
         </p>
       )}
-      {ev && role !== 'ogrenci' && ev.aiReport && <EvaluationReview report={ev.aiReport} canRerun={canEdit && !ev.reviewPending} busy={busy} onRerun={rerun} />}
+      {ev && staff && ev.aiReport && <EvaluationReview report={ev.aiReport} canRerun={canEdit && !ev.reviewPending} busy={busy} onRerun={rerun} />}
       {canEdit && !open && (
         <button className="btn" onClick={() => setOpen(true)}>
           {ev ? 'Sicil fişini değiştir' : 'Zarfı açtım, sicil fişini yükle'}
