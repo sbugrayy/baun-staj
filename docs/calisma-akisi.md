@@ -2,7 +2,8 @@
 
 ## Branch ve commit
 
-- Her iş `main`'den açılan kendi branch'inde (`claude/<konu>` ya da oturumun verdiği ad). `main`'e doğrudan push yok.
+- Her iş `main`'den açılan kendi branch'inde (`claude/<konu>` ya da oturumun verdiği ad). Küçük işler (belge, metin, yorum) doğrudan
+  `main`'e commit edilir (Buğra, 2026-12-27); davranışı değiştiren iş PR ister.
 - Commit mesajı Türkçe, emir kipinde, tek konu ("Defter son teslim tarihini ayarlardan oku").
 - `.env`, anahtar, gerçek kişisel veri, `graphify-out/`, `storage/` commit'e girmez (`.gitignore`'da).
 

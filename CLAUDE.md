@@ -70,6 +70,7 @@ Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API mal
   80/443 ortak Caddy'de). **Oradaki Minecraft sunucusuna (25565) dokunma, sunucuyu yeniden başlatma.**
 - Eski VPS `157.173.119.163`: staj API'si durdurulmuş, verisi yedek olarak duruyor. **API'yi yeniden açma (Telegram botu çakışır); 80
   (nginx) ve 443 (game jam) uygulamalarına dokunma.**
-- `main`'e doğrudan push yok; her iş kendi `claude/...` branch'inde, taslak PR ile.
+- Küçük işler (belge, metin, yorum) PR açılmadan doğrudan `main`'e commit edilir (Buğra, 2026-12-27). Davranışı değiştiren işler
+  kendi `claude/...` branch'inde, taslak PR ile.
   `main`'e birleşen her commit CI geçince canlıya otomatik dağıtılır (`.github/workflows/deploy.yml`).
 - Evren API anahtarı yalnız sunucudaki `.env`'de durur; sohbete, koda, issue'ya yazılmaz.

@@ -7,7 +7,6 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #45 | Belgeler yeni sunucuya göre güncellendi | Elle adım yok |
 
 ## Canlı (https://staj.bugrayildirim.tr, Oracle `130.162.62.55`, `~/baun-staj`)
 
@@ -94,4 +93,5 @@ kayıt e-postası gerçek `@baun.edu.tr` kutusuna ulaştı, spam'e düşmedi, 20
 #42 güvenlik sıkılaştırması: dosya okuma sınırları, öğrenci kotaları, EK-3 ile form karşılaştırması, giriş sınırı, nodemailer 10,
 API kök olmayan kullanıcıda, CSP (canlıda sahte bir belge ve test e-postası denenmeli) ·
 #43 öğrenci okul e-postası dışındaki adreslerle de kaydolur (göç `016_her_epostayla_kayit`) ·
-#44 kendi alan adında HTTPS düzeni, ortak Caddy ve Oracle'a taşıma adımları.
+#44 kendi alan adında HTTPS düzeni, ortak Caddy ve Oracle'a taşıma adımları ·
+#45 belgeler yeni canlı adrese göre güncellendi.
