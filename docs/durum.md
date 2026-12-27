@@ -7,14 +7,13 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #45 | Belgeler yeni sunucuya göre güncellendi | Önce GitHub secret'ları Oracle'a çevrilmeli (`docs/kurulum.md` 7) |
+| #45 | Belgeler yeni sunucuya göre güncellendi | Elle adım yok |
 
 ## Canlı (https://staj.bugrayildirim.tr, Oracle `130.162.62.55`, `~/baun-staj`)
 
 - 2026-12-27'de eski VPS'ten taşındı (`docs/kurulum.md` 8). Eski VPS'te API durduruldu, veriler duruyor.
-- GitHub secret'ları (`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`) Oracle'a çevrilmeden `main`'e PR birleştirilmez: dağıtım eski
-  sunucudaki API'yi yeniden açar.
-- Kampüs ağından açılış, girişli kullanım ve yeni parola denenmedi (Buğra'dan bekleniyor).
+- Otomatik dağıtım Oracle'a çevrildi, 2026-12-27'de elle çalıştırılarak denendi (yeşil).
+- Buğra yeni adreste giriş yaptı ve yönetici parolasını yeniledi (2026-12-27). Kampüs ağından açılış henüz bildirilmedi.
 
 Eski sunucudan kalan notlar (kayıtlar yeni sunucuya aynen geçti):
 
@@ -47,7 +46,7 @@ Eski sunucudan kalan notlar (kayıtlar yeni sunucuya aynen geçti):
 
 Backend (2026-12-24 taraması, öncelik sırasıyla):
 
-1. **Game jam uygulamasını Oracle'a taşımak** (`jam.bugrayildirim.tr`): kendi reposunda; burada yalnız `infra/kapi/Caddyfile`'daki
+1. **Game jam uygulamasını Oracle'a taşımak** (`jam.bugrayildirim.tr`; Buğra: sonra yapılacak): kendi reposunda; burada yalnız `infra/kapi/Caddyfile`'daki
    blok açılır. `jam` DNS kaydı 2026-12-27'de henüz yayında değildi.
 2. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
 
