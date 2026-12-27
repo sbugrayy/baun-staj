@@ -7,9 +7,16 @@ Son güncelleme: 2026-12-27.
 
 | PR | Konu | Not |
 | --- | --- | --- |
-| #44 | Kendi alan adında HTTPS düzeni ve Oracle'a taşıma adımları | Taşıma elle: `docs/kurulum.md` 8 |
+| (bu PR) | Belgeler yeni sunucuya göre güncellendi | Önce GitHub secret'ları Oracle'a çevrilmeli (`docs/kurulum.md` 7) |
 
-## VPS (157.173.119.163:8080, `~/baun-staj`)
+## Canlı (https://staj.bugrayildirim.tr, Oracle `130.162.62.55`, `~/baun-staj`)
+
+- 2026-12-27'de eski VPS'ten taşındı (`docs/kurulum.md` 8). Eski VPS'te API durduruldu, veriler duruyor.
+- GitHub secret'ları (`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`) Oracle'a çevrilmeden `main`'e PR birleştirilmez: dağıtım eski
+  sunucudaki API'yi yeniden açar.
+- Kampüs ağından açılış, girişli kullanım ve yeni parola denenmedi (Buğra'dan bekleniyor).
+
+Eski sunucudan kalan notlar (kayıtlar yeni sunucuya aynen geçti):
 
 - Otomatik dağıtım (PR #20, #21) çalışıyor: secret'lar eklendi (2026-12-21), ilk başarılı dağıtım `db4d951` (PR #21).
   `main`'e birleşen her PR CI geçince VPS'e çekilir, derlenir, seed çalışır. Sonuç: Actions → Deploy.
@@ -40,10 +47,8 @@ Son güncelleme: 2026-12-27.
 
 Backend (2026-12-24 taraması, öncelik sırasıyla):
 
-1. **Oracle'a taşıma ve HTTPS** (Buğra kararı, 2026-12-27): uygulama Oracle sunucusunda `https://staj.bugrayildirim.tr`
-   adresinden açılacak; adımlar `docs/kurulum.md` 8. Sunucu uygun (ARM, 80/443 boş).
-   Bekleyen: alan adının aktifleşmesi. Game jam uygulaması da oraya taşınacak; 80/443 ortak Caddy'de (`infra/kapi/Caddyfile`).
-   Taşınana kadar parolalar ağda şifresiz gider. Tailscale Funnel düzeni (6b) kullanılmadı, yedek seçenek olarak duruyor.
+1. **Game jam uygulamasını Oracle'a taşımak** (`jam.bugrayildirim.tr`): kendi reposunda; burada yalnız `infra/kapi/Caddyfile`'daki
+   blok açılır. `jam` DNS kaydı 2026-12-27'de henüz yayında değildi.
 2. **Yedeklerin sunucu dışına kopyası:** yedekler aynı diskte; disk kaybına karşı düzenli dış kopya yok (isteğe bağlı).
 
 Frontend: tasarımı Buğra onayladı (2026-12-26); bilinen açık iş yok. Açılış takvimi gerçek telefonda düzeltmeden sonra denenmedi.
@@ -89,4 +94,5 @@ bağımsız, canlı denemede bulunan üç inceleme kusuru (E07, E09, D07/D13) ·
 kayıt e-postası gerçek `@baun.edu.tr` kutusuna ulaştı, spam'e düşmedi, 2026-12-27) ·
 #42 güvenlik sıkılaştırması: dosya okuma sınırları, öğrenci kotaları, EK-3 ile form karşılaştırması, giriş sınırı, nodemailer 10,
 API kök olmayan kullanıcıda, CSP (canlıda sahte bir belge ve test e-postası denenmeli) ·
-#43 öğrenci okul e-postası dışındaki adreslerle de kaydolur (göç `016_her_epostayla_kayit`).
+#43 öğrenci okul e-postası dışındaki adreslerle de kaydolur (göç `016_her_epostayla_kayit`) ·
+#44 kendi alan adında HTTPS düzeni, ortak Caddy ve Oracle'a taşıma adımları.

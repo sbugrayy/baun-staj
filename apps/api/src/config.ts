@@ -84,7 +84,7 @@ const envSchema = z.object({
   /** Bot mesajlarını getUpdates (long polling) ile dinle. Aynı anahtarla iki sunucu çalışıyorsa birinde false yapın. */
   TELEGRAM_POLLING: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   TELEGRAM_API_BASE: z.string().url().default('https://api.telegram.org'),
-  /** Uygulamanın dış adresi (ör. http://157.173.119.163:8080): bildirim ve hesap e-postası bağlantıları. Boşsa kayıt kapalıdır. */
+  /** Uygulamanın dış adresi (ör. https://staj.bugrayildirim.tr): bildirim ve hesap e-postası bağlantıları. Boşsa kayıt kapalıdır. */
   PUBLIC_URL: z.string().url().optional(),
 
   /**

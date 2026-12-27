@@ -44,7 +44,7 @@ Dil tercihi henüz kesinleşmedi; iskelet **TypeScript** ile kuruldu (tek dil, f
 - **Web:** React 19 + Vite + React Router; açılış sayfasında three.js ve GSAP
 - **Paylaşılan paket** (`packages/shared`): iş günü hesabı, resmi tatiller, TCKN / VKN / IBAN doğrulama, form şeması
 - **Veritabanı:** PostgreSQL 16 + pgvector (sohbet asistanı; yoksa vektör benzerliği uygulamada hesaplanır)
-- **Dağıtım:** Docker Compose + Caddy (otomatik HTTPS), VPS (8 GB RAM / 100 GB disk)
+- **Dağıtım:** Docker Compose + Caddy (otomatik HTTPS), Oracle Cloud (ARM), `https://staj.bugrayildirim.tr`
 
 ```
 apps/api        Fastify API, kural motoru, LLM katmanı, göçler
@@ -82,7 +82,7 @@ Uçtan uca duman testi (Playwright; her rolle sayfaları gezer, veri yazmaz). Uy
 
 ```bash
 pnpm e2e                                         # yerel pnpm dev
-BASE_URL=http://157.173.119.163:8080 pnpm e2e    # canlı
+BASE_URL=https://staj.bugrayildirim.tr pnpm e2e    # canlı
 pnpm e2e:akis                                    # tam akış: kendi sunucusu ve staj_e2e veritabanıyla, veri yazar
 ```
 

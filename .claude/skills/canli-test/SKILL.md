@@ -9,7 +9,7 @@ Bu repoda "sistemi test et", "canlıyı dene", "uçtan uca test" denince kullan.
 
 ## 0. Nereden erişilir
 
-- Bulut konteyner canlının `157.173.119.163:8080` portuna **erişemez** (443 dışı portlar kapalı). Canlı test
+- Bulut konteyner canlıya (`https://staj.bugrayildirim.tr`) **erişemez** (ağ politikası). Canlı test
   Buğra'nın bilgisayarından yapılır: Claude masaüstündeki Playwright MCP eklentisi
   (`mcp__remote-devices__plugin_*_playwright__*`) ya da Remote Control. Yerelde `pnpm dev` (:5173) yeter.
 - Dosya yüklemek için sahte belgeleri `/mnt/project-files/e2e-test/` altına üret, `device_commit_files` ile

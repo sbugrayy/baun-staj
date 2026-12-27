@@ -28,7 +28,7 @@
 
 ## Uçtan uca test
 
-- **Duman testi** (veri yazmaz): `pnpm e2e` yerel `pnpm dev`'e (:5173), `BASE_URL=http://157.173.119.163:8080 pnpm e2e`
+- **Duman testi** (veri yazmaz): `pnpm e2e` yerel `pnpm dev`'e (:5173), `BASE_URL=https://staj.bugrayildirim.tr pnpm e2e`
   canlıya bakar (canlıda parolalı giriş vardır: yönetici panelinden dört örnek hesaba aynı parola verilip `E2E_PAROLA`
   ile geçirilir, yoksa testler atlanır). Her rolle sayfaları gezer (5xx, konsol hatası, yanlış role açılan sayfa), staj bürosuna gidecek
   belgelerin diskte olduğunu ve asistanın defter son teslimini hesapladığını denetler. `e2e/responsive.spec.ts` sayfaların

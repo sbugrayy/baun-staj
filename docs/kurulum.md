@@ -95,7 +95,7 @@ Anahtarı henüz eklemek istemiyorsanız bu adımı atlayın: uygulama `LLM_PROV
 Komisyon **Staj bürosu** ekranından onaylı başvuruları toplu gönderir: tek e-postada tüm öğrencileri içeren EK-3
 Excel listesi ve her öğrencinin onaylı EK-1/EK-1A formu. Aynı SMTP ayarı imzalı EK-1'i öğrenciye
 göndermek ve hesap e-postaları (öğrenci kaydı, akademisyen daveti, "Parolamı unuttum") için de kullanılır. Hesap e-postaları ayrıca
-`PUBLIC_URL` ister (sitenin dış adresi, ör. `http://157.173.119.163:8080`); biri eksikse giriş sayfasında kayıt ve parola yenileme görünmez.
+`PUBLIC_URL` ister (sitenin dış adresi, ör. `https://staj.bugrayildirim.tr`); biri eksikse giriş sayfasında kayıt ve parola yenileme görünmez.
 
 SMTP ayarlanmazsa e-posta gönderilmez, ekleriyle birlikte `.eml` dosyası olarak saklanır (ekrandan indirilebilir,
 Outlook/Thunderbird ile açılır). Gerçek gönderim için `.env`'e ekleyin ve `docker compose up -d api` çalıştırın:
@@ -164,7 +164,7 @@ docker compose exec api node -e "require('nodemailer').createTransport({host:pro
 ```bash
 TELEGRAM_BOT_TOKEN=123456789:AA...
 TELEGRAM_BOT_USERNAME=baun_staj_bot        # boşsa açılışta bottan öğrenilir
-PUBLIC_URL=http://157.173.119.163:8080     # mesajdaki "Sistemde aç" bağlantısı için
+PUBLIC_URL=https://staj.bugrayildirim.tr     # mesajdaki "Sistemde aç" bağlantısı için
 ```
 
    `.env` `.env.example`'dan kopyalandıysa bu anahtarlar boş satır olarak zaten vardır: yenisini eklemeyin, o satırları
@@ -190,7 +190,7 @@ modunda çalışır; Excel/CSV indirme her durumda vardır.
 3. Aktarılacak Google E-Tablosunu açın, *Paylaş* ile hizmet hesabının e-postasını (`...@...iam.gserviceaccount.com`)
    **Düzenleyici** olarak ekleyin.
 4. Anahtar Windows bilgisayarınızda iner; sunucuya kendi bilgisayarınızdan kopyalayın (PowerShell):
-   `scp $env:USERPROFILE\Downloads\<anahtar>.json <kullanıcı>@157.173.119.163:~/anahtar.json`
+   `scp $env:USERPROFILE\Downloads\<anahtar>.json <kullanıcı>@130.162.62.55:~/anahtar.json`
    Sonra sunucuda `~/baun-staj/.env`'i düzenleyin (anahtarı sohbete ya da repoya koymayın). `.env`
    `.env.example`'dan kopyalandıysa `GOOGLE_*` satırları boş olarak zaten vardır: yenisini eklemeyin, onları doldurun.
    **İki değişken de gerekir** (`GOOGLE_SHEETS_ID` ve anahtar); biri boşsa uyarı vermeden deneme modunda kalır.
@@ -285,7 +285,7 @@ kullanır. Geri dönmek için eklenen satırları silip `docker compose up -d --
 docker compose logs -f api                # API günlükleri
 git pull && docker compose up -d --build  # güncelleme (göçler açılışta otomatik uygulanır)
 docker compose exec api node dist/scripts/seed.js   # yeni başlangıç verisini ekler, örneklerin kaybolan dosyalarını onarır
-E2E_PAROLA=... BASE_URL=http://157.173.119.163:8080 pnpm e2e        # (kendi bilgisayarınızdan) canlıya duman testi, veri yazmaz
+E2E_PAROLA=... BASE_URL=https://staj.bugrayildirim.tr pnpm e2e        # (kendi bilgisayarınızdan) canlıya duman testi, veri yazmaz
 docker compose exec yedek bash /yedek/yedekle.sh     # hemen yedek al (her gece 03.00'te kendiliğinden alınır)
 ```
 
@@ -345,15 +345,15 @@ Bir kez yapılacak kurulum (sunucuya her zamanki kullanıcınızla SSH ile girip
    ssh-keygen -t ed25519 -N "" -C github-deploy-baun-staj -f ~/.ssh/baun_staj_deploy
    cat ~/.ssh/baun_staj_deploy.pub >> ~/.ssh/authorized_keys
    whoami                                  # VPS_USER
-   ssh-keyscan 157.173.119.163 2>/dev/null # VPS_KNOWN_HOSTS (tüm satırlar)
+   ssh-keyscan 130.162.62.55 2>/dev/null # VPS_KNOWN_HOSTS (tüm satırlar)
    cat ~/.ssh/baun_staj_deploy             # VPS_SSH_KEY (BEGIN/END satırları dahil)
    ```
 2. GitHub → repo **Settings → Secrets and variables → Actions → New repository secret** ile ekleyin:
 
    | Secret | Değer |
    | --- | --- |
-   | `VPS_HOST` | `157.173.119.163` |
-   | `VPS_USER` | `whoami` çıktısı (`docker` grubunda olmalı) |
+   | `VPS_HOST` | `130.162.62.55` |
+   | `VPS_USER` | `whoami` çıktısı (`ubuntu`; `docker` grubunda olmalı) |
    | `VPS_SSH_KEY` | `cat ~/.ssh/baun_staj_deploy` çıktısının tamamı |
    | `VPS_KNOWN_HOSTS` | `ssh-keyscan` çıktısı (isteğe bağlı; yoksa her seferinde taranır, uyarı verir) |
    | `VPS_PORT` | yalnız SSH 22 değilse |
@@ -372,17 +372,14 @@ bakıp temizleyin (`.env` git'te olmadığından etkilenmez).
 
 ## 8. Oracle'a taşıma ve `staj.bugrayildirim.tr`
 
-Karar (Buğra, 2026-12-27): uygulama `157.173.119.163`'ten Oracle sunucusuna taşınır ve `https://staj.bugrayildirim.tr`
-adresinden açılır. Game jam uygulaması da sonra aynı sunucuya, `jam.bugrayildirim.tr`'ye taşınacak; bu yüzden 80 ve 443 bu
-projenin değil, sunucuya kurulu ortak bir Caddy'nindir (`infra/kapi/Caddyfile`). Uygulama yalnız `127.0.0.1:8080`'i dinler.
+Uygulama 2026-12-27'de `157.173.119.163:8080`'den bu adımlarla Oracle sunucusuna (`130.162.62.55`, Ubuntu 24.04, ARM, kullanıcı
+`ubuntu`) taşındı: kesinti 86 sn, 30 tablonun sayıları ve 26 dosya birebir aynı. Adımlar yeniden taşıma ya da felaket
+kurtarma için duruyor. 80 ve 443 bu projenin değil, sunucuya kurulu ortak bir Caddy'nindir (`infra/kapi/Caddyfile`); game jam uygulaması da
+sonra `jam.bugrayildirim.tr` adıyla oraya gelecek. Uygulama yalnız `127.0.0.1:8080`'i dinler.
 
-Oracle sunucusu (2026-12-27): Ubuntu 24.04, ARM (`aarch64`), 11 GB bellek (8,3 GB kullanılabilir), 89 GB boş disk, 80 ve 443 boş,
-kullanıcı `ubuntu`. **25565'teki Minecraft (`java`) çalışmaya devam etmeli:** durdurmayın, sunucuyu yeniden başlatmayın,
-güvenlik duvarı kurallarını topluca silip yeniden yüklemeyin (`iptables -F`, `iptables-restore`, `ufw enable`).
-
-Hazır olanlar (2026-12-27): genel IP `130.162.62.55`, Docker ve Caddy kurulu, 3. adım yapıldı, 4 GB takas alanı eklendi (Minecraft 8 GB'a,
-API 3 GB'a çıkabilir), kod `~/baun-staj`'da ve imajlar ARM'da derlendi. Kalanlar: 1, 2 ve 5-10. Yedekle taşıma ve ortak Caddy
-düzeni aynı makinede iki Compose projesiyle denendi; Oracle'da ve gerçek sertifikayla denenmedi. Komutlarda `<yedek adı>` 5. adımın çıktısıdır.
+**25565'teki Minecraft (`minecraft.service`) çalışmaya devam etmeli:** durdurmayın, sunucuyu yeniden başlatmayın, güvenlik duvarı
+kurallarını topluca silip yeniden yüklemeyin (`iptables -F`, `iptables-restore`, `ufw enable`). Minecraft 8 GB'a, API 3 GB'a
+çıkabilir; bu yüzden 4 GB takas alanı eklendi. Komutlarda `<yedek adı>` 5. adımın çıktısıdır.
 
 1. **Oracle ağı** (panel). *Subnet → Security List → Add Ingress Rules*: kaynak `0.0.0.0/0`, TCP, hedef port `80,443`. Var olan
    kuralları silmeyin. Sunucunun genel IP'si *Reserved* değilse sunucu durdurulup açılınca değişebilir.

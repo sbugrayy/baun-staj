@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * Uçtan uca duman testi. Hedef BASE_URL (varsayılan yerel `pnpm dev`: http://localhost:5173).
- * Canlıya karşı: BASE_URL=http://157.173.119.163:8080 pnpm e2e
+ * Canlıya karşı: BASE_URL=https://staj.bugrayildirim.tr pnpm e2e
  * Testler veri yazmaz (yalnız mock girişle sayfaları gezer, asistana bir soru sorar).
  * Chromium başka yerdeyse: PW_CHROMIUM_PATH=/yol/chromium pnpm e2e
  */

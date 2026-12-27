@@ -66,9 +66,10 @@ Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API mal
 
 ## Dokunma
 
-- VPS `157.173.119.163`: uygulama `:8080`'de (`~/baun-staj`, Docker Compose). **80 (nginx) ve 443 (başka proje)
-  portlarına, oradaki container'lara ve yapılandırmalara dokunma.** Uygulama Oracle sunucusuna, `https://staj.bugrayildirim.tr`
-  adresine taşınacak (Buğra, 2026-12-27; `docs/kurulum.md` 8); oradaki Minecraft sunucusuna da dokunma.
+- Canlı: `https://staj.bugrayildirim.tr`, Oracle sunucusu `130.162.62.55` (`~/baun-staj`, Docker Compose, yalnız `127.0.0.1:8080`;
+  80/443 ortak Caddy'de). **Oradaki Minecraft sunucusuna (25565) dokunma, sunucuyu yeniden başlatma.**
+- Eski VPS `157.173.119.163`: staj API'si durdurulmuş, verisi yedek olarak duruyor. **API'yi yeniden açma (Telegram botu çakışır); 80
+  (nginx) ve 443 (game jam) uygulamalarına dokunma.**
 - `main`'e doğrudan push yok; her iş kendi `claude/...` branch'inde, taslak PR ile.
-  `main`'e birleşen her commit CI geçince VPS'e otomatik dağıtılır (`.github/workflows/deploy.yml`).
+  `main`'e birleşen her commit CI geçince canlıya otomatik dağıtılır (`.github/workflows/deploy.yml`).
 - Evren API anahtarı yalnız sunucudaki `.env`'de durur; sohbete, koda, issue'ya yazılmaz.

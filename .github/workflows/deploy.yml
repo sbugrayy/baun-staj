@@ -1,6 +1,6 @@
 # VPS'e otomatik dağıtım: main'deki CI başarıyla bitince SSH ile sunucuda günceller.
 # Kurulum (secret'lar, deploy anahtarı): docs/kurulum.md → "7. Otomatik dağıtım".
-# Yalnız ~/baun-staj içindeki Compose projesine dokunur; 80 (nginx) ve 443 (başka proje) etkilenmez.
+# Yalnız ~/baun-staj içindeki Compose projesine dokunur; ortak Caddy (80/443) ve sunucudaki diğer uygulamalar etkilenmez.
 name: Deploy
 
 on:

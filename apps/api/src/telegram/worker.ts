@@ -12,7 +12,7 @@ interface Logger {
  * Sunucu içinde iki döngü çalıştırır:
  *  - iletim: kuyruktaki bildirimleri gönderir (yeni bildirimde hemen, ayrıca 15 sn'de bir yeniden denemeler için);
  *  - dinleme: bot anahtarı varsa getUpdates (long polling) ile /start, /durum, /ayril komutlarını alır.
- * Webhook kullanılmaz: VPS'te alan adı/HTTPS yok, long polling dışarıya açık port gerektirmez.
+ * Webhook kullanılmaz: long polling dışarıya açık port ve alan adı gerektirmez, yerelde de çalışır.
  */
 export class TelegramWorker {
   private stopped = false;
