@@ -1,0 +1,11 @@
+# Sunucunun ortak HTTPS kapısı (80 ve 443): her alt adı kendi uygulamasına iletir, sertifikaları alır ve yeniler.
+# Docker'ın dışında, sunucuya kurulu Caddy kullanır: /etc/caddy/Caddyfile (docs/kurulum.md → 8).
+# Uygulamalar yalnız 127.0.0.1'i dinler; yeni uygulama için yeni bir blok yeter.
+staj.bugrayildirim.tr {
+	reverse_proxy 127.0.0.1:8080
+}
+
+# Game jam uygulaması taşınınca: portu yazıp # işaretlerini kaldırın.
+#jam.bugrayildirim.tr {
+#	reverse_proxy 127.0.0.1:PORT
+#}

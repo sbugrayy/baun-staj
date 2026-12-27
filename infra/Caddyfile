@@ -1,5 +1,6 @@
 {
-	# 8081 dışarı açılmaz, yalnız Docker ağındaki tailscale servisi ulaşır (docker-compose.tailscale.yml).
+	# 8081 dışarı açılmaz: yalnız sunucudaki ortak Caddy (docker-compose.https.yml, 127.0.0.1) ya da Docker ağındaki
+	# tailscale servisi (docker-compose.tailscale.yml) ulaşır.
 	# Ziyaretçinin gerçek IP'si ve https bilgisi onun başlıklarından alınır; 80'de bu başlıklara güvenilmez.
 	servers :8081 {
 		trusted_proxies static private_ranges
