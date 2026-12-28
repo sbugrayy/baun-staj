@@ -71,7 +71,7 @@ Kodu değiştirdikten sonra `graphify update .` çalıştır (yerel AST, API mal
   `127.0.0.1:4000/4001`; ayrı repo) ve portfolyo (`~/portfolyo`, `bugrayildirim.tr`, `127.0.0.1:4100`; ayrı repo). **Oradaki Minecraft sunucusuna (25565) dokunma, sunucuyu yeniden başlatma.**
 - Eski VPS `157.173.119.163`: staj API'si durdurulmuş, verisi yedek olarak duruyor. **API'yi yeniden açma (Telegram botu çakışır); 80
   (nginx) uygulamasına dokunma.** 443 yalnız eski game jam adreslerini yenisine yönlendirir.
-- Küçük işler (belge, metin, yorum) PR açılmadan doğrudan `main`'e commit edilir (Buğra, 2026-12-27). Davranışı değiştiren işler
-  kendi `claude/...` branch'inde, taslak PR ile.
+- Küçük düzeltmeler (belge, metin, yorum, küçük kod düzeltmesi) PR açılmadan doğrudan `main`'e commit edilir (Buğra, 2026-12-28);
+  kod değiştiyse önce testler geçer. Yeni özellik, göç ve büyük değişiklikler kendi `claude/...` branch'inde, taslak PR ile.
   `main`'e birleşen her commit CI geçince canlıya otomatik dağıtılır (`.github/workflows/deploy.yml`).
 - Evren API anahtarı yalnız sunucudaki `.env`'de durur; sohbete, koda, issue'ya yazılmaz.

@@ -2,8 +2,9 @@
 
 ## Branch ve commit
 
-- Her iş `main`'den açılan kendi branch'inde (`claude/<konu>` ya da oturumun verdiği ad). Küçük işler (belge, metin, yorum) doğrudan
-  `main`'e commit edilir (Buğra, 2026-12-27); davranışı değiştiren iş PR ister.
+- Her iş `main`'den açılan kendi branch'inde (`claude/<konu>` ya da oturumun verdiği ad). Küçük düzeltmeler (belge, metin,
+  yorum, küçük kod düzeltmesi) PR'sız doğrudan `main`'e commit edilir (Buğra, 2026-12-28). `main` canlıya çıktığı için kod
+  değiştiyse önce `pnpm typecheck && pnpm test && pnpm build` geçer. Yeni özellik, göç ve büyük değişiklik PR ister.
 - Commit mesajı Türkçe, emir kipinde, tek konu ("Defter son teslim tarihini ayarlardan oku").
 - `.env`, anahtar, gerçek kişisel veri, `graphify-out/`, `storage/` commit'e girmez (`.gitignore`'da).
 
