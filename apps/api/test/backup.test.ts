@@ -104,10 +104,11 @@ describe('otomatik yedek ve geri yükleme', () => {
     expect(left).toContain('elle-kopya');
     expect(await readdir(backups)).not.toContain('.gecici-yarim');
     const old = left.filter((f) => f.endsWith('Z') && f < day(2));
-    // Bugünkü yedekler 7 günün birini doldurur; kalan 6 gün + en çok 3 eski hafta
-    expect(old.slice(-6)).toEqual([8, 7, 6, 5, 4, 3].map(day));
-    expect(old.length).toBeGreaterThanOrEqual(8);
-    expect(old.length).toBeLessThanOrEqual(9);
+    // Bugünkü yedekler 7 günün birini doldurur: kalan 6 gün + önceki 3 haftanın pazarları. Pazartesi günü bu
+    // pazarlardan biri (8 gün önce) günlüklerle çakışır, bu yüzden sayı haftanın gününe göre değişir.
+    const monday = (new Date().getUTCDay() + 6) % 7;
+    const sundays = [monday + 1, monday + 8, monday + 15].filter((n) => n > 8);
+    expect(old).toEqual([...sundays.reverse(), 8, 7, 6, 5, 4, 3].map(day));
   });
 
   it('yer yoksa yedek almaz; komisyona günde bir kez haber verir', async () => {

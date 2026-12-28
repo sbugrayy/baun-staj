@@ -1,6 +1,6 @@
 # BAÜ Staj — Claude talimatları
 
-Balıkesir Üniversitesi Bilgisayar Mühendisliği zorunlu staj sürecini yürüten web uygulaması (İnternet Programlama
+Balıkesir Üniversitesi Bilgisayar Mühendisliği zorunlu staj sürecini yürüten web uygulaması (İleri İnternet Programlama
 ders projesi, hoca kapsamlı istiyor). Sahibi Buğra (`sbugrayy`). Arayüz, kod yorumları, commit ve PR metinleri Türkçe.
 
 Buğra rahatsız edilmek istemiyor: yalnız kararı onun olan soruları sor, gerisini kendin bitir ve sonucu bildir.

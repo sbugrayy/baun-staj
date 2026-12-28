@@ -1,12 +1,13 @@
 # Durum
 
 Her PR bu belgeyi günceller: biten işi "Tamam"a taşı, yeni açık işi ve VPS'e gereken adımı ekle.
-Son güncelleme: 2026-12-27.
+Son güncelleme: 2026-12-28.
 
 ## Açık PR'lar
 
 | PR | Konu | Not |
 | --- | --- | --- |
+| `claude/project-thread-4noswf` | Ders adı "İleri İnternet Programlama" (Buğra, 2026-12-28), game jam reposunun yeni adı | Yalnız belge ve yorum |
 
 ## Canlı (https://staj.bugrayildirim.tr, Oracle `130.162.62.55`, `~/baun-staj`)
 

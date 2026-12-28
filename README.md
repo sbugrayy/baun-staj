@@ -1,7 +1,7 @@
 # BAÜ Staj — Bilgisayar Mühendisliği staj yönetim sistemi
 
 Balıkesir Üniversitesi Bilgisayar Mühendisliği öğrencilerinin zorunlu staj sürecini uçtan uca yürüten web uygulaması
-(İnternet Programlama dersi projesi). Öğrenci başvurusunu ve evrakını yükler, sistem evrakı 24+ maddelik kontrol
+(İleri İnternet Programlama dersi projesi). Öğrenci başvurusunu ve evrakını yükler, sistem evrakı 24+ maddelik kontrol
 listesine göre yapay zekâ destekli ön kontrolden geçirir, Staj Komisyonu son kararı verir.
 
 > **Önemli ilke:** Yapay zekâ başvuruyu **kabul etmez**. Yalnızca hata bulursa gerekçesiyle geri çevirir. Öğrenci
