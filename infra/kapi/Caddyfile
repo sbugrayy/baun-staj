@@ -5,7 +5,7 @@ staj.bugrayildirim.tr {
 	reverse_proxy 127.0.0.1:8080
 }
 
-# Game jam uygulaması (repo Game_Jam_Donem_Projesi, ~/jamhane). Oyunlar ayrı adreste: oturum çerezine erişemezler.
+# Game jam uygulaması (repo sbugrayy/jamhane, ~/jamhane). Oyunlar ayrı adreste: oturum çerezine erişemezler.
 jam.bugrayildirim.tr {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:4000
